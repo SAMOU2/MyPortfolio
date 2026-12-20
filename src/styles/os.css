@@ -2922,3 +2922,123 @@ kbd {
   .drop-label { font-size: 9.5px; }
   .app-tile { padding: 7px 6px; font-size: 11.5px; }
 }
+
+/* ==========================================================================
+   TÉLÉPHONES — paliers calés sur les formats réels du marché
+   --------------------------------------------------------------------------
+   ≤ 480 px   tous les téléphones en portrait (5,8" → 6,9")
+   ≤ 430 px   « grands formats » et en dessous (iPhone 17 Pro Max, S25 Ultra)
+   ≤ 390 px   « compacts » et en dessous (iPhone 16e, Galaxy S25, Pixel 8a)
+   ≤ 360 px   « très compacts » (iPhone SE, Galaxy A0x)
+   hauteur ≤ 520 px : téléphones tenus en paysage (844 × 390, 932 × 430)
+   ========================================================================== */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 480px) {
+  /* encoches et barre gestuelle : les panneaux respectent les zones sûres */
+  :root {
+    --panel-top: calc(32px + env(safe-area-inset-top, 0px));
+    --panel-bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* barres de menus des fenêtres : défilement au lieu d'une coupe */
+  .win-menu { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .win-menu::-webkit-scrollbar { display: none; }
+  .win-menu-item { flex: none; white-space: nowrap; }
+
+  /* menus flottants bornés à l'écran */
+  .app-menu, .desktop-menu { min-width: 0; max-width: calc(100vw - 16px); }
+
+  /* textes longs (URL, e-mails, chemins, identifiants) : coupure propre */
+  .site-card-desc, .site-lead, .pj-head p, .about-info, .wel-text, .ai-bubble,
+  .term-line, .br-status, .cc-sec-note, .drop-row span, .set-row small,
+  .net-host-txt, .fm-place-lbl, .ct-tile span { overflow-wrap: anywhere; }
+
+  /* grilles qui débordaient avec des colonnes `1fr` (min-content) */
+  .theme-grid, .wp-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  .contact-site-grid, .site-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* titres fluides : ni écrasés sur un 6,1", ni énormes sur un 6,9" */
+  .site-hero h1 { font-size: clamp(21px, 7.6vw, 30px); }
+  .wel-intro h1 { font-size: clamp(18px, 6.2vw, 23px); }
+  .login-user { font-size: clamp(17px, 5.2vw, 21px); }
+  .pj-head h2 { font-size: clamp(16px, 5vw, 19px); }
+
+  .pj-modal-layer { padding: 8px; }
+  .pj-modal { max-height: calc(100vh - 70px); }
+}
+
+@media (max-width: 430px) {
+  /* iPhone 17 Pro Max / Galaxy S25 Ultra et en dessous */
+  .contact-site-grid, .site-stats { grid-template-columns: 1fr; }
+  .panel { padding: 0 5px; gap: 2px; }
+  .panel-btn { padding: 5px 5px; font-size: 10px; }
+  .site-hero, .site-section, .proj-hero, .proj-body, .site-foot { padding-left: 12px; padding-right: 12px; }
+  .wel, .about-main, .set-main, .sys { padding: 12px; }
+  .ct-form { max-width: none; }
+  .set-key { min-width: 0; }
+  .dicon-label { font-size: 9px; }
+}
+
+@media (max-width: 390px) {
+  /* iPhone 16e / Galaxy S25 / Pixel 8a : 3 colonnes d'icônes compactes */
+  .desktop-icons { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 84px; }
+  .dicon-tile { width: 40px; height: 40px; }
+  .dicon-tile .ico { width: 23px; height: 23px; }
+  .newtab-search { height: 38px; padding: 0 6px 0 10px; }
+  .newtab-go { padding: 5px 8px; }
+  .site-hero h1 { font-size: clamp(19px, 6.8vw, 25px); }
+  .login-card { padding: 18px 14px; }
+}
+
+@media (max-width: 360px) {
+  /* iPhone SE / Galaxy A0x */
+  .desktop-icons { grid-auto-rows: 78px; }
+  .dicon-tile { width: 36px; height: 36px; }
+  .dicon-tile .ico { width: 21px; height: 21px; }
+  .panel-btn { padding: 4px 4px; font-size: 9.5px; }
+  .tray-btn { width: 24px; }
+  .task { max-width: 32px; }
+  .wel-intro h1 { font-size: 18px; }
+}
+
+/* --- téléphone en paysage : hauteur très réduite ------------------------- */
+@media (max-height: 520px) and (max-width: 1000px) {
+  :root {
+    --panel-top: calc(28px + env(safe-area-inset-top, 0px));
+    --panel-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+  .desktop-icons {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: 62px;
+    right: 12px;
+    width: auto;
+    justify-items: center;
+  }
+  .dicon { padding: 2px; }
+  .dicon-tile { width: 34px; height: 34px; }
+  .dicon-tile .ico { width: 20px; height: 20px; }
+  .dicon-label { font-size: 8.5px; }
+  .login-card { padding: 14px; }
+  .login-user { font-size: 17px; margin-bottom: 10px; }
+  .site-hero { padding-top: 20px; padding-bottom: 20px; }
+  .panel-drop { max-height: calc(100vh - var(--panel-top) - 12px); }
+  .toasts { bottom: calc(var(--panel-bottom) + 8px); }
+}
+
+/* iOS : un champ de moins de 16 px déclenche un zoom qui casse la mise en page */
+@supports (-webkit-touch-callout: none) {
+  .newtab-search input,
+  .br-url input,
+  .drop-search input,
+  .pj-search input,
+  .ct-form input,
+  .ct-form textarea,
+  .cal-event-form input {
+    font-size: 16px;
+  }
+}

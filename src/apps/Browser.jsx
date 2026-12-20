@@ -9,32 +9,38 @@ import {
 } from '../os/data.js';
 import { Sparkline } from '../components/Charts.jsx';
 
+/* Domaine du portfolio : une seule source, les données du profil (CV). */
+const SITE_HOST = String(profile.website || 'samoumegharba.vercel.app')
+  .replace(/^https?:\/\//i, '')
+  .replace(/\/+$/, '');
+const SITE_URL = 'https://' + SITE_HOST;
+
 const HOME = {
   id: 'home',
   kind: 'home',
   title: 'Accueil — Megharba Samou',
-  url: 'https://samou2.github.io/',
+  url: SITE_URL + '/',
   icon: 'globe'
 };
 const LIVE = {
   id: 'live',
   kind: 'live',
   title: 'Live Research',
-  url: 'https://samou2.github.io/#recherche',
+  url: SITE_URL + '/#recherche',
   icon: 'chart'
 };
 const PROJECTS_PAGE = {
   id: 'projects-page',
   kind: 'projects',
   title: 'Projets',
-  url: 'https://samou2.github.io/#projets',
+  url: SITE_URL + '/#projets',
   icon: 'projects'
 };
 const CONTACT_PAGE = {
   id: 'contact-page',
   kind: 'contact',
   title: 'Contact',
-  url: 'https://samou2.github.io/#contact',
+  url: SITE_URL + '/#contact',
   icon: 'mail'
 };
 
@@ -43,7 +49,7 @@ const projectTab = (p) => ({
   kind: 'project',
   projectId: p.id,
   title: p.short + ' — ' + profile.website,
-  url: p.links.site || 'https://samou2.github.io/',
+  url: p.links.site || SITE_URL + '/',
   icon: 'globe'
 });
 
@@ -148,7 +154,7 @@ function NewTabPage({ os, tabs, setActive, siteTab, openProject, webSearch, prof
         <div className="newtab-brand">
           <img src="/assets/sharingan.png" alt="" className="newtab-logo" />
           <div>
-            <b>samou2.github.io</b>
+            <b>{SITE_HOST}</b>
             <span>Portfolio de Megharba Samou</span>
           </div>
         </div>
@@ -202,7 +208,7 @@ function NewTabPage({ os, tabs, setActive, siteTab, openProject, webSearch, prof
         )}
 
         <div className="newtab-foot">
-          <span>samou2.github.io</span>
+          <span>{SITE_HOST}</span>
         </div>
       </div>
     </div>
@@ -284,7 +290,12 @@ export default function Browser({ win }) {
       return;
     }
     const host = v.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
-    if (host === 'samou2.github.io' || host === 'samou2.github.io.') {
+    if (
+      host === SITE_HOST ||
+      host === SITE_HOST + '.' ||
+      host === 'samou2.github.io' ||
+      host === 'samou2.github.io.'
+    ) {
       openTab(HOME);
       return;
     }

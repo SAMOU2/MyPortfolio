@@ -230,6 +230,20 @@ scripts/smoke-test.mjs   test de fumée jsdom
   les menus Système/Assistant s'effacent sous 520 px ; les **menus du panneau**
   (Applications, Places, Système, centre de contrôle, notifications, calendrier) sont bornés à la
   largeur de l'écran et passent en **pleine largeur avec une seule colonne** sous 560 px.
+
+### Téléphones : paliers calés sur les formats réels
+
+| Palier CSS | Formats couverts | Exemples | Ce qui change |
+| --- | --- | --- | --- |
+| `≤ 480 px` | tous les téléphones en portrait | 5,8" → 6,9" | zones sûres (encoche, barre gestuelle), barres de menus défilantes, menus flottants bornés, `overflow-wrap` sur les textes longs, titres en `clamp()` |
+| `≤ 430 px` | grands formats et en dessous | iPhone 17 Pro Max, Galaxy S25 Ultra | grilles de contact/statistiques sur une colonne, panneau plus serré, marges de site réduites |
+| `≤ 390 px` | compacts et en dessous | iPhone 16e, Galaxy S25, Pixel 8a | icônes du bureau en 3 colonnes compactes, recherche du navigateur réduite |
+| `≤ 360 px` | très compacts | iPhone SE, Galaxy A0x | tuiles et boutons de panneau encore réduits, tâche 32 px |
+| `hauteur ≤ 520 px` | téléphones en paysage | 844 × 390, 932 × 430 | panneaux amincis, icônes en 6 colonnes, accueil de connexion compact |
+
+Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome et casse la mise en page)
+et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
+bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).
@@ -245,4 +259,4 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
-[github.com/SAMOU2](https://github.com/SAMOU2) · [samou2.github.io](https://samou2.github.io)
+[github.com/SAMOU2](https://github.com/SAMOU2) · [samoumegharba.vercel.app](https://samoumegharba.vercel.app)
