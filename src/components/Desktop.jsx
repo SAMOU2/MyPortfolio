@@ -5,6 +5,7 @@ import TopPanel from './TopPanel.jsx';
 import BottomPanel from './BottomPanel.jsx';
 import DesktopIcons from './DesktopIcons.jsx';
 import Window from './Window.jsx';
+import RinneganWallpaper from './RinneganWallpaper.jsx';
 import Toasts from './Toasts.jsx';
 
 export default function Desktop() {
@@ -76,7 +77,11 @@ export default function Desktop() {
         if (!e.target.closest('.desktop-menu')) setMenu(null);
       }}
     >
-      <div className="wallpaper" style={{ background: wall.css }} />
+      {wall.animated ? (
+        <RinneganWallpaper />
+      ) : (
+        <div className="wallpaper" style={{ background: wall.css }} />
+      )}
       <div className="wallpaper-vignette" />
 
       {entering && (

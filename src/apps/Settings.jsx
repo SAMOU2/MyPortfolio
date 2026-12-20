@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import RinneganWallpaper from '../components/RinneganWallpaper.jsx';
 import { system, themes, wallpapers } from '../os/data.js';
 
 const SECTIONS = [
@@ -122,9 +123,11 @@ export default function Settings({ win }) {
                   onClick={() => setPrefs({ wallpaper: w.id })}
                 >
                   <span
-                    className="wp-prev"
-                    style={{ background: w.css, backgroundSize: 'cover' }}
-                  />
+                    className={'wp-prev' + (w.animated ? ' animated' : '')}
+                    style={w.animated ? undefined : { background: w.css, backgroundSize: 'cover' }}
+                  >
+                    {w.animated && <RinneganWallpaper preview />}
+                  </span>
                   <span className="wp-name">{w.name}</span>
                   {prefs.wallpaper === w.id && (
                     <span className="theme-check"><Icon name="check" /></span>
@@ -137,7 +140,7 @@ export default function Settings({ win }) {
               <p className="muted">
                 Revient au thème Echo et au fond « Neon Parrot » d’origine.
               </p>
-              <button className="btn btn-ghost" onClick={() => setPrefs({ theme: 'echo', wallpaper: 'neon' })}>
+              <button className="btn btn-ghost" onClick={() => setPrefs({ theme: 'echo', wallpaper: 'rinnegan' })}>
                 <Icon name="refresh" /> Restaurer l’apparence par défaut
               </button>
             </div>
