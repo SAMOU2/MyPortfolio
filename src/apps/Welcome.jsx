@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile, system } from '../os/data.js';
+import { getUserName } from '../os/session.js';
 
 const TIPS = [
   { icon: 'folder', title: 'Explorez les dossiers', text: 'Double-cliquez sur « Dossier personnel » pour parcourir Documents → Projets.' },
@@ -34,7 +35,9 @@ export default function Welcome({ win }) {
           <span className="wel-status" />
         </div>
         <div className="wel-intro">
-          <p className="wel-kicker">SESSION OUVERTE · {system.distro}</p>
+          <p className="wel-kicker">
+            SESSION OUVERTE · {getUserName() ? `Bonjour ${getUserName()}` : system.distro}
+          </p>
           <h1>Bonjour, je suis Samuel.</h1>
           <p className="wel-role">{profile.title} · {profile.subtitle}</p>
           <p className="wel-text">{profile.tagline}</p>

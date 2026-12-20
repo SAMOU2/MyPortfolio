@@ -59,11 +59,10 @@ export const themes = [
 
 export const wallpapers = [
   {
-    id: 'rinnegan',
-    name: 'Rinnegan',
-    animated: true,
-    thumb: null,
-    css: 'radial-gradient(circle at 50% 45%, #3a1656, #1d0b2e 38%, #070410 72%), #040309'
+    id: 'sharingan',
+    name: 'Sharingan · Rinnegan',
+    thumb: '/assets/wallpaper-sharingan.jpg',
+    css: "url('/assets/wallpaper-sharingan.jpg') center / cover no-repeat, #05030a"
   },
   {
     id: 'parrot75',
@@ -593,9 +592,9 @@ export const fsTree = dir('/', [
           kind: 'image', src: '/assets/samuel.jpg', size: '187 Kio', icon: 'image',
           open: { app: 'image', args: { src: '/assets/samuel.jpg', title: 'samuel.jpg' } }
         }),
-        file('wallpaper-parrot.jpg', {
+        file('wallpaper-sharingan.jpg', {
           kind: 'image', src: '/assets/wallpaper.jpg', size: '95 Kio', icon: 'image',
-          open: { app: 'image', args: { src: '/assets/wallpaper.jpg', title: 'wallpaper-parrot.jpg' } }
+          open: { app: 'image', args: { src: '/assets/wallpaper-sharingan.jpg', title: 'wallpaper-sharingan.jpg' } }
         })
       ]),
       dir('Téléchargements', [
@@ -638,7 +637,7 @@ export const fsTree = dir('/', [
   dir('srv', [], { sys: true }),
   dir('sys', [], { sys: true }),
   dir('tmp', [], { sys: true }),
-  dir('usr', [dir('share', [dir('parrot', [file('logo.svg', { kind: 'image', size: '4,2 Kio' })])])], { sys: true }),
+  dir('usr', [dir('share', [dir('samuel', [file('sharingan.svg', { kind: 'image', size: '4,5 Kio' })])])], { sys: true }),
   dir('var', [dir('log', [file('syslog', { kind: 'binary', size: '1,4 Mio' })])], { sys: true })
 ]);
 

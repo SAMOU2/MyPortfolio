@@ -4,11 +4,14 @@ import registry from './apps/index.jsx';
 import Boot from './components/Boot.jsx';
 import Login from './components/Login.jsx';
 import Desktop from './components/Desktop.jsx';
+import Greeting from './components/Greeting.jsx';
+import { getUserName } from './os/session.js';
 import { OffScreen, SleepScreen } from './components/PowerScreen.jsx';
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   const [stage, setStage] = useState(() => (params.get('boot') === '0' ? 'login' : 'boot'));
+  const [name, setName] = useState(() => getUserName());
   const [locked, setLocked] = useState(false);
   const [power, setPower] = useState(null);
 
@@ -31,7 +34,15 @@ export default function App() {
       onSleep={() => setPower('sleep')}
     >
       {stage === 'boot' && <Boot onDone={() => setStage('login')} />}
-      {stage === 'login' && <Login onLogin={() => setStage('desktop')} />}
+      {stage === 'login' && (
+        <Login
+          onLogin={(who) => {
+            if (who) setName(who);
+            setStage(who ? 'greet' : 'desktop');
+          }}
+        />
+      )}
+      {stage === 'greet' && <Greeting name={name} onDone={() => setStage('desktop')} />}
       {stage === 'desktop' && <Desktop />}
 
       {locked && stage === 'desktop' && (

@@ -9,8 +9,9 @@ navigateur qui affiche le site.
 - **Interface et contenu en français**, utilisateur `samuel@parrot`, dossier personnel `/home/samuel`.
 - **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
-- Repères visuels repris de ParrotOS 7.5 : logo cyan au perroquet noir, panneau KDE translucide
-  avec pager 1–4, contrôles de fenêtre à droite, fonds cyberpunk bleu nuit / cyan / magenta.
+- Repères visuels repris de ParrotOS 7.5 : panneau KDE translucide avec pager 1–4, contrôles de
+  fenêtre à droite, fonds sombres ; identité visuelle remplacée par un **Sharingan** rouge (logo,
+  favicon, démarrage) et un fond d'écran **Sharingan / Rinnegan** fourni par le propriétaire.
 
 ---
 
@@ -31,10 +32,10 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 
 | Étape | Ce qui se passe |
 | --- | --- |
-| **GRUB** | 4 entrées de démarrage (Parrot, mode recovery, mémoire, firmware) ; flèches + Entrée, ou « Passer ». |
+| **Démarrage** | Direct : écran de veille Sharingan puis connexion, sans menu ni choix technique. |
 | **Kernel** | Journal de démarrage ligne à ligne (`systemd`, `parrot`, `NetworkManager`…). |
-| **Splash** | Logo Parrot, barre de progression, puis écran de session. |
-| **Connexion** | Carte de session « Samuel », mot de passe libre, bouton « Se connecter ». |
+| **Splash** | Logo Sharingan qui tourne, barre de progression et étapes, puis écran de connexion. |
+| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
@@ -152,7 +153,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Sortie de **ParrotOS 7.5 « Echo »** début décembre 2026 : base Debian 13.6 « Trixie », noyau
   7.2.11, KDE Plasma par défaut, nouveau spin Hyprland « Cyberpunk », `parrot-upgrade` en place.
 - Captures de bureau reprises : panneau KDE translucide avec pager 1–4 et horloge empilée,
-  contrôles de fenêtre à droite, menu catégorisé, logo rond cyan au perroquet noir.
+  contrôles de fenêtre à droite, menu catégorisé.
 - Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
   notification de session à la première connexion.
 
