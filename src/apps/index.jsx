@@ -11,6 +11,7 @@ import CV from './CV.jsx';
 import Welcome from './Welcome.jsx';
 import Assistant from './Assistant.jsx';
 import Network from './Network.jsx';
+import Media from './Media.jsx';
 import Terminal from './Terminal.jsx';
 
 const goTo = (win, path) =>
@@ -21,6 +22,11 @@ const filesMenus = (os, win) => [
     label: 'Fichier',
     items: [
       { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+N', run: () => os.openApp('files', { path: win.args?.path || '/home/samuel' }) },
+      {
+        label: 'Importer un média…',
+        shortcut: 'Ctrl+I',
+        run: () => window.dispatchEvent(new CustomEvent('samuel:files-import', { detail: { id: win.id } }))
+      },
       { label: 'Ouvrir dans un terminal', shortcut: 'F4', run: () => window.dispatchEvent(new CustomEvent('samuel:files-terminal', { detail: { id: win.id } })) },
       { sep: true },
       { label: 'Fermer', shortcut: 'Ctrl+W', action: 'close' }
@@ -171,6 +177,10 @@ const apps = {
   network: {
     title: 'Réseau', icon: 'network', width: 800, height: 640, chip: 'Connexions', group: 'Système',
     component: Network
+  },
+  media: {
+    title: 'Lecteur multimédia', icon: 'play', width: 940, height: 640, chip: 'Celluloid', group: 'Accessoires',
+    component: Media, keyOf: (args) => 'media:' + ((args && args.id) || 'default')
   }
 };
 

@@ -583,8 +583,20 @@ export const fsTree = dir('/', [
         file('dorkls_v3_linux_x64.tar.gz', { kind: 'archive', size: '7,4 Mio', toast: 'Archive DorkLS — voir le dépôt GitHub pour les sources.' }),
         file('CV.pdf', { kind: 'pdf', open: { app: 'cv' }, icon: 'pdf' })
       ]),
-      dir('Musique', [file('focus-mix.ogg', { kind: 'media', size: '3,1 Mio', toast: 'Aucun lecteur audio installé sur cette session.' })]),
-      dir('Vidéos', [file('demo-gtb.mp4', { kind: 'media', size: '24,6 Mio', toast: 'Lecteur vidéo non installé sur cette session.' })]),
+      dir('Musique', [
+        file('focus-mix.ogg', {
+          kind: 'media',
+          size: '3,1 Mio',
+          open: { app: 'media', args: { demoName: 'focus-mix.ogg' } }
+        })
+      ]),
+      dir('Vidéos', [
+        file('demo-gtb.mp4', {
+          kind: 'media',
+          size: '24,6 Mio',
+          open: { app: 'media', args: { demoName: 'demo-gtb.mp4' } }
+        })
+      ]),
       dir('Public', []),
       dir('Modèles', []),
       textFile('README.md', home + '/README.md', { icon: 'md' }),

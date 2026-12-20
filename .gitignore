@@ -4,3 +4,5 @@ dist/
 .DS_Store
 server/data/messages.jsonl
 npm-debug.log*
+
+server/uploads/

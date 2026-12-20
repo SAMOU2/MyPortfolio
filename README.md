@@ -49,13 +49,14 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 
 | Application | Ce qu'elle contient |
 | --- | --- |
-| **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Dossiers réels, fil d'Ariane, vue liste/grille, fichiers cachés. |
+| **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
 | **Navigateur** | Le portfolio **comme un site web** : accueil, Live Research, 7 projets, compétences, contact, CV — onglets, historique, barre d'URL. |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
 | **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
 | **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |
-| **Visionneuse** | Images du dossier `/home/samuel/Images`. |
+| **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
+| **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
 | **Paramètres** | Thèmes avec aperçu, fonds d'écran, options du bureau, réinitialisation. |
@@ -119,6 +120,9 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/skills` | Compétences, parcours, langues, statistiques |
 | `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
+| `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
+| `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
+| `DELETE /api/media/:id` | Supprime le fichier et son entrée |
 
 Le serveur sert `dist/` avec repli SPA, et renvoie une 404 JSON pour les routes API inconnues.
 
@@ -133,7 +137,8 @@ src/os/data.js           source de vérité : profil, projets, compétences, th�
 src/os/os.jsx            contexte bureau : fenêtres, espaces, préférences, notifications
 src/os/icons.jsx         icônes SVG (aucune dépendance)
 src/components/          Boot, Login, Window, panneaux, icônes, toasts, graphiques
-src/apps/                les 14 applications + registre
+src/apps/                les 15 applications + registre
+src/os/media.js          médiathèque : import, liste, suppression, repli local
 src/styles/os.css        feuille unique (bureau + applications + responsive)
 public/assets/           parrot.png, samuel.jpg, wallpaper.jpg
 public/legacy/           ancienne version du site, toujours accessible
@@ -148,8 +153,11 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
-  connexion, les 14 applications, les commandes du terminal, le formulaire, les thèmes,
-  le verrouillage, les fenêtres, les espaces de travail et l'affichage mobile.
+  connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
+  le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
+  média et l'affichage mobile.
+- L'ancien README du bureau a été retiré : le fichier reste consultable dans
+  Fichiers → Dossier personnel.
 
 ## Contact
 

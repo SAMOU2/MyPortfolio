@@ -212,7 +212,10 @@ export default function Boot({ onDone }) {
       {stage === 'splash' && (
         <div className="splash">
           <div className="splash-glow" />
-          <img src="/assets/parrot.png" alt="Parrot OS" className="splash-logo" />
+          <div className="splash-bird">
+            <span className="splash-trail" aria-hidden="true" />
+            <img src="/assets/parrot.png" alt="Parrot OS" className="splash-logo" />
+          </div>
           <h1 className="splash-title">Samuel OS</h1>
           <p className="splash-sub">Parrot GNU/Linux 6.2 “Lorikeet” · {profile.fullName}</p>
           <div className="splash-bar">

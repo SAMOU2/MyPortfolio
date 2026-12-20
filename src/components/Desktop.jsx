@@ -10,8 +10,15 @@ import Toasts from './Toasts.jsx';
 export default function Desktop() {
   const os = useOS();
   const [menu, setMenu] = useState(null);
+  const [entering, setEntering] = useState(true);
   const opened = useRef(false);
   const wall = os.wallpapers.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
+
+  /* le perroquet termine son vol puis laisse place au bureau */
+  useEffect(() => {
+    const t = setTimeout(() => setEntering(false), 1250);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (opened.current) return;
@@ -43,7 +50,7 @@ export default function Desktop() {
 
   return (
     <div
-      className="desktop"
+      className={'desktop' + (entering ? ' entering' : '')}
       onContextMenu={(e) => {
         if (e.target.closest('.win, .panel, .desktop-icons')) return;
         e.preventDefault();
@@ -55,6 +62,13 @@ export default function Desktop() {
     >
       <div className="wallpaper" style={{ background: wall.css }} />
       <div className="wallpaper-vignette" />
+
+      {entering && (
+        <div className="entry-bird" aria-hidden="true">
+          <span className="entry-trail" />
+          <img src="/assets/parrot.png" alt="" />
+        </div>
+      )}
 
       <TopPanel />
 

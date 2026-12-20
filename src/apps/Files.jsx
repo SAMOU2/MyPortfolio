@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { isMobile, useOS } from '../os/os.jsx';
 import {
@@ -9,6 +9,7 @@ import {
   humanSize,
   resolvePath
 } from '../os/data.js';
+import { MEDIA_FOLDERS, humanMediaSize, listMedia, uploadMediaList } from '../os/media.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -52,6 +53,10 @@ export default function Files({ win }) {
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('');
   const [showHidden, setShowHidden] = useState(false);
+  const [media, setMedia] = useState([]);
+  const [importing, setImporting] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const fileRef = useRef(null);
 
   const nav = useCallback(
     (target) => {
@@ -82,6 +87,11 @@ export default function Files({ win }) {
       nav(full);
       return;
     }
+    if (node.media) {
+      if (node.media.kind === 'image') os.openApp('image', { src: node.media.url, title: node.name });
+      else os.openApp('media', { id: node.media.id });
+      return;
+    }
     if (node.open) {
       os.openApp(node.open.app, node.open.args || {});
       return;
@@ -101,9 +111,29 @@ export default function Files({ win }) {
     os.toast(node.name, 'Aucune application associée à ce type de fichier.', 'warning');
   };
 
+  const mediaKind = Object.keys(MEDIA_FOLDERS).find((k) => MEDIA_FOLDERS[k] === path);
+
   const items = useMemo(() => {
     if (path === '/corbeille') return [];
     let list = listDir(path, showHidden);
+    if (mediaKind) {
+      const existing = new Set(list.map((n) => n.name));
+      media
+        .filter((m) => m.kind === mediaKind)
+        .forEach((m) => {
+          let name = m.name;
+          let n = 2;
+          while (existing.has(name)) name = m.name.replace(/(\.[^.]+)?$/, ` (${n++})$1`);
+          existing.add(name);
+          list.push({
+            name,
+            type: 'file',
+            kind: mediaKind === 'image' ? 'image' : 'media',
+            media: m,
+            size: humanMediaSize(m.size)
+          });
+        });
+    }
     if (filter) {
       const f = filter.toLowerCase();
       list = list.filter((n) => n.name.toLowerCase().includes(f));
@@ -112,7 +142,46 @@ export default function Files({ win }) {
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
       return a.name.localeCompare(b.name, 'fr');
     });
-  }, [path, filter, showHidden]);
+  }, [path, filter, showHidden, media, mediaKind]);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => listMedia().then((l) => alive && setMedia(l));
+    refresh();
+    window.addEventListener('samuel:media-changed', refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('samuel:media-changed', refresh);
+    };
+  }, []);
+
+  const importFiles = async (files) => {
+    if (!files || !files.length) return;
+    setImporting(true);
+    const { done, errors } = await uploadMediaList(files);
+    setImporting(false);
+    if (done.length) {
+      const folders = [...new Set(done.map((d) => d.folder))];
+      os.toast(
+        done.length > 1 ? `${done.length} fichiers importés` : 'Fichier importé',
+        folders.join(', '),
+        'success'
+      );
+      const list = await listMedia();
+      setMedia(list);
+      if (folders.length === 1 && folders[0] !== path) nav(folders[0]);
+    }
+    if (errors.length) os.toast('Import impossible', errors[0].message, 'warning');
+  };
+
+  useEffect(() => {
+    const onImport = (e) => {
+      if (e.detail?.id !== win.id) return;
+      fileRef.current?.click();
+    };
+    window.addEventListener('samuel:files-import', onImport);
+    return () => window.removeEventListener('samuel:files-import', onImport);
+  }, [win.id]);
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'Fichiers — ' + prettyPath(path));
@@ -189,7 +258,21 @@ export default function Files({ win }) {
         </div>
       </aside>
 
-      <div className="fm-main">
+      <div
+        className={'fm-main' + (dragOver ? ' drop-target' : '')}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!dragOver) setDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          importFiles(e.dataTransfer.files);
+        }}
+      >
         <div className="fm-toolbar">
           <button className="tb-btn" onClick={() => go(-1)} disabled={hi <= 0} title="Précédent">
             <Icon name="back" />
@@ -210,6 +293,25 @@ export default function Files({ win }) {
           >
             <Icon name="eye" />
           </button>
+          <button
+            className={'tb-btn tb-import' + (importing ? ' active' : '')}
+            onClick={() => fileRef.current?.click()}
+            title="Importer une image, un son ou une vidéo"
+            disabled={importing}
+          >
+            <Icon name="upload" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,audio/*,video/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              importFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
           <span className="tb-sep" />
           <label className="fm-search">
             <Icon name="search" />
@@ -299,8 +401,22 @@ export default function Files({ win }) {
           )}
         </div>
 
+        {dragOver && (
+          <div className="fm-drop">
+            <Icon name="upload" />
+            <b>Déposez pour importer</b>
+            <span>Images → Images · Sons → Musique · Vidéos → Vidéos</span>
+          </div>
+        )}
+
         <div className="fm-status">
-          <span>{path === '/corbeille' ? 'Corbeille vide' : `${dirCount} dossier${dirCount > 1 ? 's' : ''}, ${fileCount} fichier${fileCount > 1 ? 's' : ''}`}</span>
+          <span>
+            {path === '/corbeille'
+              ? 'Corbeille vide'
+              : importing
+                ? 'Import en cours…'
+                : `${dirCount} dossier${dirCount > 1 ? 's' : ''}, ${fileCount} fichier${fileCount > 1 ? 's' : ''}`}
+          </span>
           <span className="fm-selinfo">{selected || ''}</span>
         </div>
       </div>
