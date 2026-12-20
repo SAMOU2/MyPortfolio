@@ -5,11 +5,13 @@ qui démarre, demande une session, puis laisse explorer le parcours, les projets
 comme on fouille un vrai disque dur — avec un terminal, un gestionnaire de fichiers et un
 navigateur qui affiche le site.
 
-- **ParrotOS 7.5 « Echo »** simulé : KDE Plasma 6.8, noyau 7.2.11, base Debian 13.6 « Trixie ».
-- **Interface et contenu en français**, utilisateur `samuel@parrot`, dossier personnel `/home/samuel`.
+- **Interface et contenu en français**, habillage ParrotOS ; **les informations système affichées
+  (distribution, noyau, hôte, IP, disque, mémoire, uptime, latences) sont mesurées sur la machine
+  qui héberge le serveur**, jamais écrites en dur.
+- Dossier personnel simulé `/home/samuel` ; le nom d'hôte affiché est le vrai (`user@hôte`).
 - **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
-- Repères visuels repris de ParrotOS 7.5 : panneau KDE translucide avec pager 1–4, contrôles de
+- Repères visuels repris de Parrot GNU/Linux : panneau translucide avec pager 1–4, contrôles de
   fenêtre à droite, fonds sombres ; identité visuelle remplacée par un **Sharingan** rouge (logo,
   favicon) et fonds d'écran ParrotOS / Neon / Aurore (les anciens fonds Sharingan·Rinnegan ont
   été retirés de la galerie).
@@ -163,14 +165,12 @@ public/legacy/           ancienne version du site, toujours accessible
 scripts/smoke-test.mjs   test de fumée jsdom
 ```
 
-## Références visuelles (ParrotOS 7.5)
+## Références visuelles
 
-- Sortie de **ParrotOS 7.5 « Echo »** début décembre 2026 : base Debian 13.6 « Trixie », noyau
-  7.2.11, KDE Plasma par défaut, nouveau spin Hyprland « Cyberpunk », `parrot-upgrade` en place.
-- Captures de bureau reprises : panneau KDE translucide avec pager 1–4 et horloge empilée,
-  contrôles de fenêtre à droite, menu catégorisé.
-- Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
-  notification de session à la première connexion.
+- Habillage repris des captures ParrotOS : panneau translucide avec pager 1–4 et horloge empilée,
+  contrôles de fenêtre à droite, menu catégorisé, fonds sombres.
+- Aucun numéro de version de distribution n'est affiché en dur dans l'interface : ces libellés
+  ont été retirés au profit des valeurs réelles.
 
 ## Centre de contrôle (réglages réels)
 

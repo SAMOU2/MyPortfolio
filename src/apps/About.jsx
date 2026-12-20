@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, system } from '../os/data.js';
+import { profile } from '../os/data.js';
+import { bytes, duration, useSystemInfo } from '../os/sysinfo.js';
 
 export default function About({ win }) {
   const os = useOS();
+  const { data: host } = useSystemInfo();
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'À propos de Samuel OS');
@@ -16,13 +18,6 @@ export default function About({ win }) {
       <aside className="about-side">
         <img src="/assets/sharingan.png" alt="Logo Samuel OS" className="about-logo" />
         <h2>Samuel OS</h2>
-        <p className="about-version">Version {system.version}</p>
-        <p className="about-distro">{system.distro}</p>
-        <div className="about-badges">
-          <span>{system.distro.split(' ')[0]} {system.version}</span>
-          <span>KDE Plasma</span>
-          <span>Wayland</span>
-        </div>
         <div className="about-side-actions">
           <button className="btn btn-sm" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
             <Icon name="terminal" /> Terminal
@@ -38,10 +33,8 @@ export default function About({ win }) {
           <h1>Un portfolio, présenté comme un système d’exploitation.</h1>
           <p>
             Bienvenue sur <b>Samuel OS</b> : une mise en scène interactive du portfolio de{' '}
-            <b>{profile.fullName}</b>, inspirée de <b>ParrotOS 7.5 « Echo »</b> (KDE Plasma 6.8,
-            noyau 7.2.11). Le démarrage, le bureau,
-            le terminal et les applications sont entièrement navigables, directement dans le
-            navigateur.
+            <b>{profile.fullName}</b>. Le démarrage, le bureau, le terminal et les applications
+            sont entièrement navigables, directement dans le navigateur.
           </p>
         </header>
 
@@ -57,20 +50,22 @@ export default function About({ win }) {
         <section className="about-block">
           <h3><Icon name="monitor" /> Informations système</h3>
           <dl className="sys-info about-info">
-            <div><dt>Distribution</dt><dd>{system.distro} · {system.arch}</dd></div>
-            <div><dt>Noyau</dt><dd>{system.kernel}</dd></div>
-            <div><dt>Bureau</dt><dd>{system.desktop} ({system.wm})</dd></div>
-            <div><dt>Shell</dt><dd>{system.shell}</dd></div>
-            <div><dt>Processeur</dt><dd>{system.cpu}</dd></div>
-            <div><dt>Mémoire</dt><dd>{system.ram}</dd></div>
+            <div><dt>Distribution</dt><dd>{host ? host.host.distro : '—'}</dd></div>
+            <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
+            <div><dt>Hôte</dt><dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd></div>
+            <div><dt>Shell</dt><dd>{host ? host.host.shell : '—'}</dd></div>
+            <div><dt>Processeur</dt><dd>{host ? `${host.cpu.model} · ${host.cpu.cores} cœurs` : '—'}</dd></div>
+            <div><dt>Mémoire</dt><dd>{host ? `${bytes(host.memory.used)} / ${bytes(host.memory.total)}` : '—'}</dd></div>
+            <div><dt>Disque</dt><dd>{host ? `${bytes(host.disk.used)} / ${bytes(host.disk.total)}` : '—'}</dd></div>
+            <div><dt>Uptime</dt><dd>{host ? duration(host.host.uptime) : '—'}</dd></div>
           </dl>
         </section>
 
         <section className="about-block">
           <h3><Icon name="info" /> Crédits</h3>
           <p>
-            Interface inspirée de <b>ParrotOS 7.5 « Echo »</b>. Logo et nom Parrot appartiennent à
-            Parrot Security ; ils servent uniquement d’habillage dans ce projet de démonstration.
+            Logo et nom Parrot appartiennent à Parrot Security ; ils servent uniquement
+            d’habillage dans ce projet personnel.
           </p>
         </section>
 

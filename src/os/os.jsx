@@ -32,7 +32,7 @@ const DEFAULT_PREFS = {
   v: 7
 };
 
-/* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
+/* v2 : thème cyan et nouveau fond par défaut */
 const PREFS_VERSION = 7;
 
 /* fonds retirés de la galerie : on bascule proprement les anciennes préférences */

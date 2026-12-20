@@ -18,6 +18,7 @@ import {
   uploadMediaList
 } from '../os/media.js';
 import ContextMenu from '../components/ContextMenu.jsx';
+import { bytes, useSystemInfo } from '../os/sysinfo.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -54,6 +55,7 @@ function nodeIcon(node) {
 
 export default function Files({ win }) {
   const os = useOS();
+  const { data: host } = useSystemInfo();
   const initial = win.args?.path || '/home/samuel';
   const [path, setPath] = useState(initial);
   const [history, setHistory] = useState([initial]);
@@ -263,11 +265,13 @@ export default function Files({ win }) {
           <span className="fm-place-ico"><Icon name="trash" /></span>
           <span className="fm-place-lbl">Corbeille</span>
         </button>
-        <div className="fm-side-foot">
-          <span>512 Gio</span>
-          <div className="fm-disk"><i style={{ width: '38%' }} /></div>
-          <small>186 Gio utilisés</small>
-        </div>
+        {host && host.disk && host.disk.total > 0 && (
+          <div className="fm-side-foot">
+            <span>{bytes(host.disk.total)}</span>
+            <div className="fm-disk"><i style={{ width: host.disk.percent + '%' }} /></div>
+            <small>{bytes(host.disk.used)} utilisés</small>
+          </div>
+        )}
       </aside>
 
       <div

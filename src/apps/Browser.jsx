@@ -7,7 +7,6 @@ import {
   profile,
   projects,
   stats,
-  system
 } from '../os/data.js';
 import { Sparkline } from '../components/Charts.jsx';
 
@@ -605,7 +604,6 @@ export default function Browser({ win }) {
           )}
 
           <div className="newtab-foot">
-            <span><i /> {system.distro} · {system.desktop}</span>
             <span>samou2.github.io</span>
           </div>
         </div>

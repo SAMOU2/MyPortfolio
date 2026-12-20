@@ -176,7 +176,6 @@ export default function CV({ win }) {
 
           <footer className="cv-foot">
             <span>Portfolio : samou2.github.io</span>
-            <span>Samuel OS 7.5 · Echo</span>
           </footer>
         </article>
       </div>
