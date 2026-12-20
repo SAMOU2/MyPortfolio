@@ -74,7 +74,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
 | **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
-| **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
+| **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |

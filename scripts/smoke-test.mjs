@@ -351,16 +351,18 @@ try {
   check(!!$('.win.app-projects'), 'Projets ouvert');
   check(!!$('.win.app-browser'), 'Navigateur ouvert');
   check(!!$('.win.app-cv'), 'CV ouvert');
-  const cvText = $('.win.app-cv')?.textContent || '';
+  const cvWin = $('.win.app-cv');
   check(
-    /MS-Transformer/.test(cvText) && /CodeAlpha/.test(cvText) && /Ghidra/.test(cvText),
-    'CV aligné sur le vrai curriculum (projets, stages, certifications)'
+    (cvWin.querySelector('.cv-frame iframe')?.getAttribute('src') || '').startsWith(
+      '/assets/CV_Megharba_Samou.pdf'
+    ),
+    'CV : le PDF d’origine est affiché tel quel'
   );
   check(
-    !!$('.win.app-cv a[href="/assets/CV_Megharba_Samou.pdf"]'),
-    'CV : PDF d’origine téléchargeable'
+    !!cvWin.querySelector('a[href="/assets/CV_Megharba_Samou.pdf"][download]'),
+    'CV : PDF téléchargeable'
   );
-  check(/\+213 799 655 134/.test(cvText), 'CV : téléphone réel du curriculum');
+  check(!cvWin.querySelector('.cv-doc'), 'CV : plus de reconstitution HTML du curriculum');
   check(!!$('.win.app-contact'), 'Contact ouvert');
   check(!!$('.win.app-network'), 'Réseau ouvert');
 
