@@ -1,6 +1,7 @@
 /* Test de fumée : démarre l'app dans jsdom et clique dans le bureau.
    Usage : node scripts/smoke-test.mjs
    Ce script n'est pas inclus dans le build de production. */
+import { spawn } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import fs from 'node:fs';
@@ -171,7 +172,54 @@ const setValue = (input, value) => {
 const key = (el, k) =>
   el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
+/* Le serveur Express est un vrai processus Node : on le démarre pour vérifier
+   qu'il s'importe et répond (un export manquant dans data.js casse tout ici). */
+const checkServer = async () => {
+  log('\n0. Serveur Express (processus réel)');
+  const port = 4300 + Math.floor(Math.random() * 400);
+  const child = spawn(process.execPath, ['server/index.js'], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let stderr = '';
+  child.stderr.on('data', (d) => {
+    stderr += d;
+  });
+  const get = async (route) => {
+    const res = await fetch(`http://127.0.0.1:${port}${route}`);
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    let up = false;
+    for (let i = 0; i < 60 && !up; i++) {
+      try {
+        const h = await get('/api/health');
+        up = h.status === 200;
+      } catch {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+    check(up, 'le serveur démarre (aucun export manquant)');
+    if (!up) {
+      log('    ' + (stderr.split('\n').filter(Boolean)[0] || 'aucune réponse'));
+      return;
+    }
+    const prof = await get('/api/profile');
+    check(
+      prof.status === 200 && typeof prof.body.profile?.fullName === 'string',
+      '/api/profile renvoie le profil'
+    );
+    const st = await get('/api/status');
+    check(st.status === 200 && /^Node /.test(st.body.stack || ''), '/api/status expose une pile réelle');
+    const sys = await get('/api/system');
+    check(sys.status === 200 && !!sys.body.host?.distro, '/api/system renvoie une mesure réelle');
+  } finally {
+    child.kill('SIGKILL');
+  }
+};
+
 try {
+  await checkServer();
   log('\n1. Démarrage');
   await wait(150);
   check(!!$('.bash-term') && !!$('.boot'), 'démarrage en console (bash)');
@@ -310,6 +358,7 @@ try {
   key(input, 'Enter');
   await wait(120);
   let out = term.querySelector('.term-out').textContent;
+  check(!/Dernière connexion|portfolio de|— noyau /.test(out), 'bannière du terminal épurée (aucun libellé en double)');
   check(out.includes('Commandes disponibles'), 'commande help');
   setValue(input, 'ls');
   key(input, 'Enter');

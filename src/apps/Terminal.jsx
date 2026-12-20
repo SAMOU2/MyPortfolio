@@ -163,34 +163,23 @@ export default function Terminal({ win }) {
 
   const [hostInfo, setHostInfo] = useState(null);
 
-  /* bannière d'accueil : le système affiché vient du serveur, pas d'un texte figé */
+  /* bannière d'accueil : une seule ligne utile, aucun libellé système en double */
   useEffect(() => {
     let alive = true;
-    const banner = [
-      [txt('Samuel OS · portfolio de ' + profile.fullName, 't-strong')],
-      [
-        txt(
-          'Dernière connexion : ' +
-            new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
-          't-dim'
-        )
-      ],
-      [txt('Tapez ', ''), txt('help', 't-accent'), txt(' pour la liste des commandes, ', ''), txt('neofetch', 't-accent'), txt(' pour le système.', '')],
-      [txt('')]
-    ];
-    banner.forEach((segs) => push('', segs));
+    push('', [
+      txt('Tapez ', ''),
+      txt('help', 't-accent'),
+      txt(' pour la liste des commandes, ', ''),
+      txt('neofetch', 't-accent'),
+      txt(' pour le système.', '')
+    ]);
     (async () => {
       try {
         const h = await probeJson('/api/system');
         if (!alive || !h) return;
         setHostInfo(h);
-        const label = `${h.host.distro.replace(/\s*\(.*\)$/, '')} — noyau ${h.host.kernel} · ${h.host.hostname}`;
-        setLines((prev) => [
-          { id: ++lineSeq, kind: '', segments: [{ text: label, cls: 't-accent' }] },
-          ...prev
-        ]);
       } catch {
-        /* serveur arrêté : on n'affiche simplement pas la ligne système */
+        /* serveur arrêté : l'invite reste neutre */
       }
     })();
     return () => {
