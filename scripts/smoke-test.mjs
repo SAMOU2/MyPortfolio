@@ -694,6 +694,25 @@ try {
   }
 
   log('\n12b. Panneaux et tiroirs');
+  check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
+  check(
+    !!$('.tray-pill .tray-battery') && !!$('.tray-pill .tray-clock') && !!$('.tray-pill .tray-more'),
+    'pastille : batterie, horloge et menu « toutes les commandes »'
+  );
+  const moreBtn = $('.tray-more');
+  click(moreBtn);
+  await wait(120);
+  check(!!$('.menu-more'), 'menu du panneau accessible');
+  const moreRows = $$('.menu-more .drop-row').map((r) => r.textContent.trim());
+  check(
+    moreRows.some((t) => /Notifications/.test(t)) &&
+      moreRows.some((t) => /Corbeille/.test(t)) &&
+      moreRows.some((t) => /Éteindre/.test(t)),
+    'menu du panneau : notifications, corbeille, extinction'
+  );
+  click(moreBtn);
+  await wait(80);
+  check(!$('.menu-more'), 'menu du panneau refermé');
   const notifBtn = $$('.tray-btn').find((b) => b.title === 'Notifications');
   click(notifBtn);
   await wait(100);
@@ -826,9 +845,14 @@ try {
       prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
     'fond importé sélectionné automatiquement'
   );
+  const fitImg = doc.querySelector('.wallpaper-fit img');
   check(
-    ((doc.querySelector('.wallpaper')?.getAttribute('style') || '') + doc.body.innerHTML).includes('/uploads/image/mon-fond.png'),
+    (fitImg?.getAttribute('src') || '').includes('/uploads/image/mon-fond.png'),
     'fond importé appliqué au bureau'
+  );
+  check(
+    !doc.querySelector('.wallpaper-fit img')?.getAttribute('style'),
+    'fond importé affiché à sa taille réelle (aucun agrandissement)'
   );
   const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
     type: 'video/mp4'

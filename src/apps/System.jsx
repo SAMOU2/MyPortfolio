@@ -106,10 +106,6 @@ export default function SystemApp({ win }) {
               </small>
             </div>
           </div>
-          <p className="sys-note">
-            Relevés exécutés sur le serveur (<code>bash</code> : <code>/proc</code>, <code>df</code>,{' '}
-            <code>uname</code>) puis transmis par Express — rafraîchis toutes les 6 s.
-          </p>
         </section>
 
         <section className="sys-panel">
@@ -191,10 +187,6 @@ export default function SystemApp({ win }) {
               <b>{host && host.network.interface ? host.network.interface : 'aucune'}</b>
             </div>
           </div>
-          <p className="sys-note">
-            Moniteur alimenté par les relevés réels du serveur : uptime {uptime}, noyau{' '}
-            {host ? host.host.kernel : '—'}. Aucune valeur n’est simulée.
-          </p>
           <div className="sys-actions">
             <button className="btn btn-sm btn-primary" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
               <Icon name="terminal" /> Ouvrir le terminal
