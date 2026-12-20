@@ -59,6 +59,13 @@ export const themes = [
 
 export const wallpapers = [
   {
+    id: 'rinnegan',
+    name: 'Rinnegan',
+    animated: true,
+    thumb: null,
+    css: 'radial-gradient(circle at 50% 45%, #3a1656, #1d0b2e 38%, #070410 72%), #040309'
+  },
+  {
     id: 'parrot75',
     name: 'ParrotOS 7.5',
     thumb: '/assets/wallpaper-75.jpg',

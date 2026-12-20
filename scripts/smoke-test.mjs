@@ -129,7 +129,9 @@ try {
   await wait(1200);
   check(!!$('.desktop'), 'bureau affiché');
   check($$('.dicon').length >= 8, 'icônes du bureau');
-  check(($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'), 'fond ParrotOS 7.5 par défaut');
+  check(!!$('.rinnegan-wall'), 'fond Rinnegan animé par défaut');
+  check($$('.rin-rings circle').length >= 16, 'anneaux du Rinnegan');
+  check($$('.rin-ripples circle').length === 3, 'ondes animées');
   check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
@@ -333,10 +335,24 @@ try {
   click(themeCard);
   await wait(120);
   check(doc.documentElement.dataset.theme === 'twilight', 'thème appliqué');
-  const wpCard = settings.querySelectorAll('.wp-card')[2];
-  click(wpCard);
-  await wait(80);
-  check(!!settings.querySelector('.theme-card.active'), 'fond d’écran sélectionné');
+  const wallTab = [...settings.querySelectorAll('.set-side button')].find((b) =>
+    b.textContent.includes('Fond d’écran')
+  );
+  click(wallTab);
+  await wait(120);
+  check(!!settings.querySelector('.wp-grid'), 'section fonds d’écran');
+  check(!!settings.querySelector('.wp-prev.animated .rinnegan-wall'), 'aperçu animé dans les paramètres');
+  check(!!settings.querySelector('.wp-card.active'), 'Rinnegan sélectionné par défaut');
+  const parrotCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('ParrotOS 7.5'));
+  click(parrotCard);
+  await wait(120);
+  check(
+    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
+    'changement de fond appliqué au bureau'
+  );
+  click([...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Rinnegan')));
+  await wait(120);
+  check((doc.querySelector('.wp-card.active') || {}).textContent?.includes('Rinnegan'), 'retour au fond Rinnegan');
 
   log('\n11. Projets / filtres');
   const projectsWin = $('.win.app-projects');
