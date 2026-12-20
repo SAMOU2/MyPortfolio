@@ -119,7 +119,8 @@ try {
   log('\n1. Démarrage (GRUB)');
   await wait(150);
   check(!!$('.grub'), 'écran GRUB affiché');
-  check(fs.existsSync('public/assets/parrot-fly.gif'), 'perroquet animé (GIF) disponible');
+  check(fs.existsSync('public/assets/sharingan.png'), 'logo Sharingan disponible');
+  check(fs.existsSync('public/assets/wallpaper-sharingan.jpg'), 'fond Sharingan disponible');
   check($$('.grub-entry').length === 4, '4 entrées de démarrage');
   click($('.boot-skip'));
   await wait(250);
@@ -131,9 +132,11 @@ try {
   await wait(1200);
   check(!!$('.desktop'), 'bureau affiché');
   check($$('.dicon').length >= 8, 'icônes du bureau');
-  check(!!$('.rinnegan-wall'), 'fond Rinnegan animé par défaut');
-  check($$('.rin-rings circle').length >= 16, 'anneaux du Rinnegan');
-  check($$('.rin-ripples circle').length === 3, 'ondes animées');
+  check(
+    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-sharingan'),
+    'fond Sharingan / Rinnegan par défaut'
+  );
+  check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
   check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
@@ -143,7 +146,7 @@ try {
     (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
     'accent cyan ParrotOS 7.5'
   );
-  check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('parrot-75'), 'logo 7.5 dans le panneau');
+  check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('sharingan'), 'logo Sharingan dans le panneau');
   const deskText = doc.querySelector('.desktop')?.textContent || '';
   check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
   check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
@@ -348,8 +351,11 @@ try {
   click(wallTab);
   await wait(120);
   check(!!settings.querySelector('.wp-grid'), 'section fonds d’écran');
-  check(!!settings.querySelector('.wp-prev.animated .rinnegan-wall'), 'aperçu animé dans les paramètres');
-  check(!!settings.querySelector('.wp-card.active'), 'Rinnegan sélectionné par défaut');
+  check(!!settings.querySelector('.wp-grid'), 'galerie de fonds d’écran');
+  check(
+    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('Sharingan'),
+    'Sharingan sélectionné par défaut'
+  );
   const parrotCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('ParrotOS 7.5'));
   click(parrotCard);
   await wait(120);
@@ -357,9 +363,9 @@ try {
     ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
     'changement de fond appliqué au bureau'
   );
-  click([...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Rinnegan')));
+  click([...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Sharingan')));
   await wait(120);
-  check((doc.querySelector('.wp-card.active') || {}).textContent?.includes('Rinnegan'), 'retour au fond Rinnegan');
+  check((doc.querySelector('.wp-card.active') || {}).textContent?.includes('Sharingan'), 'retour au fond Sharingan');
 
   log('\n11. Projets / filtres');
   const projectsWin = $('.win.app-projects');

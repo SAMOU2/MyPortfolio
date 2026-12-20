@@ -5,7 +5,6 @@ import TopPanel from './TopPanel.jsx';
 import BottomPanel from './BottomPanel.jsx';
 import DesktopIcons from './DesktopIcons.jsx';
 import Window from './Window.jsx';
-import RinneganWallpaper from './RinneganWallpaper.jsx';
 import Toasts from './Toasts.jsx';
 
 export default function Desktop() {
@@ -15,7 +14,7 @@ export default function Desktop() {
   const opened = useRef(false);
   const wall = os.wallpapers.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
 
-  /* le perroquet termine son vol puis laisse place au bureau */
+  /* le bureau apparaît en fondu après la connexion */
   useEffect(() => {
     const t = setTimeout(() => setEntering(false), 1250);
     return () => clearTimeout(t);
@@ -77,19 +76,8 @@ export default function Desktop() {
         if (!e.target.closest('.desktop-menu')) setMenu(null);
       }}
     >
-      {wall.animated ? (
-        <RinneganWallpaper />
-      ) : (
-        <div className="wallpaper" style={{ background: wall.css }} />
-      )}
+      <div className="wallpaper" style={{ background: wall.css }} />
       <div className="wallpaper-vignette" />
-
-      {entering && (
-        <div className="entry-bird" aria-hidden="true">
-          <span className="entry-trail" />
-          <img src="/assets/parrot-fly.gif" alt="" />
-        </div>
-      )}
 
       <TopPanel />
 
@@ -181,7 +169,7 @@ export default function Desktop() {
       )}
 
       <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/parrot-fly.gif" alt="" />
+        <img src="/assets/sharingan.png" alt="" />
         <span>Samuel OS 7.5 · Echo</span>
       </div>
     </div>

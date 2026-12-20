@@ -9,8 +9,9 @@ navigateur qui affiche le site.
 - **Interface et contenu en français**, utilisateur `samuel@parrot`, dossier personnel `/home/samuel`.
 - **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
-- Repères visuels repris de ParrotOS 7.5 : logo cyan au perroquet noir, panneau KDE translucide
-  avec pager 1–4, contrôles de fenêtre à droite, fonds cyberpunk bleu nuit / cyan / magenta.
+- Repères visuels repris de ParrotOS 7.5 : panneau KDE translucide avec pager 1–4, contrôles de
+  fenêtre à droite, fonds sombres ; identité visuelle remplacée par un **Sharingan** rouge (logo,
+  favicon, démarrage) et un fond d'écran **Sharingan / Rinnegan** fourni par le propriétaire.
 
 ---
 
@@ -152,7 +153,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Sortie de **ParrotOS 7.5 « Echo »** début décembre 2026 : base Debian 13.6 « Trixie », noyau
   7.2.11, KDE Plasma par défaut, nouveau spin Hyprland « Cyberpunk », `parrot-upgrade` en place.
 - Captures de bureau reprises : panneau KDE translucide avec pager 1–4 et horloge empilée,
-  contrôles de fenêtre à droite, menu catégorisé, logo rond cyan au perroquet noir.
+  contrôles de fenêtre à droite, menu catégorisé.
 - Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
   notification de session à la première connexion.
 

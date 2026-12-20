@@ -14,7 +14,7 @@ export default function About({ win }) {
   return (
     <div className="about">
       <aside className="about-side">
-        <img src="/assets/parrot-75.png" alt="Logo Samuel OS" className="about-logo" />
+        <img src="/assets/sharingan.png" alt="Logo Samuel OS" className="about-logo" />
         <h2>Samuel OS</h2>
         <p className="about-version">Version {system.version}</p>
         <p className="about-distro">{system.distro}</p>
@@ -75,9 +75,10 @@ export default function About({ win }) {
         </section>
 
         <p className="about-legal">
-          Projet personnel de fan, non affilié à Parrot Security. Le logo ParrotOS 7.5 est utilisé comme
-          icône du système dans un cadre de démonstration. Toutes les données affichées sont celles
-          du portfolio de {profile.fullName}.
+          Projet personnel de fan, non affilié à Parrot Security ni aux ayants droit de Naruto.
+          « ParrotOS » est un habillage de démonstration ; le Sharingan est un hommage à l’univers
+          de Masashi Kishimoto. Toutes les données affichées sont celles du portfolio de{' '}
+          {profile.fullName}.
         </p>
       </div>
     </div>

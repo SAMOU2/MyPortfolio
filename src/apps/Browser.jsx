@@ -456,7 +456,7 @@ export default function Browser({ win }) {
       <div className="site newtab">
         <div className="newtab-inner">
           <div className="newtab-brand">
-            <img src="/assets/parrot-75.png" alt="" className="newtab-logo" />
+            <img src="/assets/sharingan.png" alt="" className="newtab-logo" />
             <div>
               <b>samou2.github.io</b>
               <span>Portfolio de Megharba Samou</span>

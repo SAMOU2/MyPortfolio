@@ -272,7 +272,7 @@ const PORT = Number(process.env.PORT) || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
-  console.log(`\n🦜  Samuel OS — serveur Express`);
+  console.log(`\n👁  Samuel OS — serveur local`);
   console.log(`    http://${HOST}:${PORT}  ${hasBuild ? '(interface compilée)' : '(API seule — lancez npm run build)'}`);
   console.log(`    API : /api/health · /api/profile · /api/projects · /api/status · /api/media\n`);
 });

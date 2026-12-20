@@ -91,7 +91,7 @@ export default function TopPanel() {
   return (
     <header className="panel top" ref={rootRef}>
       <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu Samuel OS" aria-label="Menu principal">
-        <img src="/assets/parrot-75.png" alt="" />
+        <img src="/assets/sharingan.png" alt="" />
       </button>
 
       <nav className="panel-menus">

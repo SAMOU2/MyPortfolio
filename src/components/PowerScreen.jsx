@@ -5,7 +5,7 @@ import { profile } from '../os/data.js';
 export function OffScreen() {
   return (
     <div className="power-screen off">
-      <img src="/assets/parrot-75.png" alt="" className="power-logo" />
+      <img src="/assets/sharingan.png" alt="" className="power-logo" />
       <h1>Système arrêté</h1>
       <p>Merci de votre visite. Il est maintenant possible de fermer cet onglet.</p>
       <div className="power-actions">

@@ -157,7 +157,7 @@ export default function Boot({ onDone }) {
       {stage === 'grub' && (
         <div className="grub">
           <div className="grub-head">
-            <img src="/assets/parrot-75.png" alt="" className="grub-logo" />
+            <img src="/assets/sharingan.png" alt="" className="grub-logo" />
             <div className="grub-titles">
               <strong>GNU GRUB version 2.12</strong>
               <span>ParrotOS 7.5 “Echo” — {system.kernel}</span>
@@ -213,8 +213,8 @@ export default function Boot({ onDone }) {
         <div className="splash">
           <div className="splash-glow" />
           <div className="splash-bird">
-            <span className="splash-trail" aria-hidden="true" />
-            <img src="/assets/parrot-fly.gif" alt="Perroquet en vol" className="splash-logo" />
+            <span className="splash-ring" aria-hidden="true" />
+            <img src="/assets/sharingan.png" alt="" className="splash-logo" />
           </div>
           <h1 className="splash-title">ParrotOS 7.5</h1>
           <p className="splash-sub">Echo · KDE Plasma 6.8 · {profile.fullName}</p>

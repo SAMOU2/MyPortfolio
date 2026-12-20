@@ -45,7 +45,7 @@ export default function Login({ onLogin, locked = false }) {
 
       <header className="login-top">
         <span className="login-os">
-          <img src="/assets/parrot-75.png" alt="" /> ParrotOS 7.5 (Echo) · KDE Plasma
+          <img src="/assets/sharingan.png" alt="" /> ParrotOS 7.5 (Echo) · KDE Plasma
         </span>
         <span className="login-clock">
           {date} · {time}
