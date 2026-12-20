@@ -1856,7 +1856,13 @@ kbd {
 .cv-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 11px; color: #a9bcc3; flex-wrap: wrap; }
 .cv-file { display: flex; align-items: center; gap: 7px; color: #dbe7ec; }
 .cv-file .ico { color: #ef7d7d; width: 16px; height: 16px; }
-.cv-scroll { flex: 1; overflow: auto; padding: 20px; background: #111821; }
+.cv-frame { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #111821; }
+.cv-frame iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+.cv-fallback {
+  position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 5px 12px;
+  font-size: 10.5px; color: #93a7ae; background: rgba(10, 15, 19, 0.9);
+}
+.cv-fallback a { color: var(--accent); }
 
 /* --------------------------------------------------------------- BIENVENUE */
 .wel { height: 100%; overflow: auto; padding: 26px 28px 18px; background: radial-gradient(700px 400px at 85% -10%, rgba(0, 210, 255, 0.12), transparent 60%); }
@@ -2037,7 +2043,7 @@ kbd {
   .site-hero h1 { font-size: 28px; }
   .site-hero { padding-top: 32px; }
   .pj-grid { grid-template-columns: 1fr; }
-  .cv-scroll { padding: 10px; }
+  .cv-fallback { font-size: 10px; padding: 4px 8px; }
   .cal-drop { width: min(300px, calc(100vw - 16px)); }
 }
 
