@@ -13,7 +13,7 @@ function useClock() {
   return now;
 }
 
-export default function Login({ onLogin, locked = false }) {
+export default function Login({ onLogin, locked = false, onPowerOff }) {
   const { data: host } = useSystemInfo();
   const osLabel = host && host.host
     ? `${host.host.distro.replace(/\s*\(.*\)$/, '')} · noyau ${host.host.kernel}`
@@ -114,10 +114,14 @@ export default function Login({ onLogin, locked = false }) {
         <button
           className="login-power"
           onClick={() => {
+            if (onPowerOff) {
+              onPowerOff();
+              return;
+            }
             setShake(true);
             setTimeout(() => setShake(false), 400);
           }}
-          title="Éteindre (démo)"
+          title="Éteindre"
         >
           <Icon name="power" />
         </button>

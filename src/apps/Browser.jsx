@@ -684,9 +684,9 @@ export default function Browser({ win }) {
       </div>
 
       <div className="br-status">
-        <span>{current.url.startsWith('https') ? 'Connexion sécurisée' : 'Page locale'}</span>
+        <span>{current.url.startsWith('https') ? 'Page interne' : 'Page locale'}</span>
         <span className="ed-spacer" />
-        <span>Affichage simulé</span>
+        <span>{current.url}</span>
       </div>
     </div>
   );

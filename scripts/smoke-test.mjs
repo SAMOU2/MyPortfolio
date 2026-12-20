@@ -392,6 +392,68 @@ try {
   await wait(160);
   check($$('.win').some((w) => w.textContent.includes('GTB')), 'open gtb');
 
+  log('\n6b. Menus et raccourcis de fenêtre');
+  const menuBtn = (w, label) =>
+    [...w.querySelectorAll('.win-menu-item')].find((b) => b.textContent.trim() === label);
+  const menuRow = (w, label) =>
+    [...w.querySelectorAll('.app-menu-row')].find((b) => b.textContent.includes(label));
+  const termCount = () => $$('.win.app-terminal').length;
+  const termBefore = termCount();
+  const termA = $('.win.app-terminal');
+  click(menuBtn(termA, 'Fichier'));
+  await wait(60);
+  check(!!menuRow(termA, 'Nouvelle fenêtre'), 'menu Fichier du terminal listé');
+  click(menuRow(termA, 'Nouvelle fenêtre'));
+  await wait(200);
+  check(termCount() === termBefore + 1, '« Nouvelle fenêtre » ouvre vraiment une 2e fenêtre');
+  const termB = $$('.win.app-terminal').pop();
+  click(menuBtn(termB, 'Fichier'));
+  await wait(60);
+  click(menuRow(termB, 'Fermer'));
+  await wait(200);
+  check(termCount() === termBefore, '« Fermer » ferme la fenêtre depuis le menu');
+
+  const termC = $('.win.app-terminal');
+  termC.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+  await wait(60);
+  click(menuBtn(termC, 'Affichage'));
+  await wait(60);
+  click(menuRow(termC, 'Agrandir'));
+  await wait(200);
+  check(termC.className.includes('max'), '« Agrandir » agrandit réellement la fenêtre');
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F11', bubbles: true }));
+  await wait(200);
+  check(!termC.className.includes('max'), 'raccourci F11 annoncé par le menu : fonctionne');
+  setValue(termC.querySelector('.term-input'), 'ls');
+  key(termC.querySelector('.term-input'), 'Enter');
+  await wait(150);
+  check(
+    termC.querySelector('.term-out').textContent.includes('README.md'),
+    'sortie du terminal présente avant Ctrl+L'
+  );
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'l', ctrlKey: true, bubbles: true }));
+  await wait(150);
+  check(
+    !termC.querySelector('.term-out').textContent.includes('README.md'),
+    'raccourci Ctrl+L efface réellement le terminal'
+  );
+
+  const filesA = $('.win.app-files');
+  const filesCount = () => $$('.win.app-files').length;
+  const filesBefore = filesCount();
+  filesA.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+  click(menuBtn(filesA, 'Fichier'));
+  await wait(60);
+  click(menuRow(filesA, 'Nouvelle fenêtre'));
+  await wait(200);
+  check(filesCount() === filesBefore + 1, '« Nouvelle fenêtre » fonctionne aussi dans Fichiers');
+  const filesB = $$('.win.app-files').pop();
+  click(menuBtn(filesB, 'Fichier'));
+  await wait(60);
+  click(menuRow(filesB, 'Fermer'));
+  await wait(200);
+  check(filesCount() === filesBefore, 'Fichiers : « Fermer » referme la nouvelle fenêtre');
+
   log('\n7. Fichiers');
   const filesWin = $('.win.app-files');
   const homeBtn = [...filesWin.querySelectorAll('.fm-place')].find((n) =>
@@ -430,6 +492,32 @@ try {
   dbl(readme);
   await wait(160);
   check($$('.win.app-editor').length >= 1, 'README ouvert dans l’éditeur');
+  const edWin = $$('.win.app-editor').pop();
+  const edInput = edWin.querySelector('.ed-input');
+  check(!!edInput, 'éditeur : zone de texte réellement modifiable');
+  const saveBtnOf = (w) => [...w.querySelectorAll('.btn')].find((b) => b.textContent.includes('Enregistrer'));
+  check(saveBtnOf(edWin)?.disabled === true, '« Enregistrer » inactif tant que le fichier est intact');
+  setValue(edInput, '# README GTB\n\nmodifié pendant le test');
+  await wait(120);
+  check(saveBtnOf(edWin)?.disabled === false, '« Enregistrer » devient actif après modification');
+  click(saveBtnOf(edWin));
+  await wait(200);
+  check(
+    (window.localStorage.getItem('samuel-os-files-v1') || '').includes('modifié pendant le test'),
+    'enregistrement réel du fichier dans le stockage du navigateur'
+  );
+  click([...edWin.querySelectorAll('.btn')].find((b) => b.textContent.trim() === 'Fermer'));
+  await wait(200);
+  const readmeAgain = [...filesWin.querySelectorAll('.file-item')].find((n) => n.textContent.includes('README'));
+  dbl(readmeAgain);
+  await wait(250);
+  const edAgain = $$('.win.app-editor').pop();
+  check(
+    (edAgain?.querySelector('.ed-input')?.value || '').includes('modifié pendant le test'),
+    'fichier rouvert avec le contenu enregistré'
+  );
+  click([...edAgain.querySelectorAll('.btn')].find((b) => b.textContent.trim() === 'Fermer'));
+  await wait(200);
 
   log('\n7b. Import d’un média');
   const videosPlace = [...filesWin.querySelectorAll('.fm-place')].find((n) => n.textContent.includes('Vidéos'));

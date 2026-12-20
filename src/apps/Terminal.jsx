@@ -67,7 +67,7 @@ const COMMANDS = [
   ['ping <hôte>, nmap <hôte>', 'connexions testées pour de vrai'],
   ['theme <id>, wallpaper <id>', 'personnaliser le bureau'],
   ['clear, history, exit', 'terminal'],
-  ['reboot, poweroff, lock', 'session (démo)']
+  ['reboot, poweroff, lock', 'session']
 ];
 
 const ART_COLOR = '#3ddc84';

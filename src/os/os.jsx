@@ -75,7 +75,9 @@ function windowsReducer(state, action) {
   switch (action.type) {
     case 'open': {
       const { appId, meta, args = {}, opts = {}, vw, vh, ws } = action;
-      const key = meta.keyOf ? meta.keyOf(args) : appId;
+      /* opts.fresh : ouvre toujours une fenêtre supplémentaire (menu « Nouvelle fenêtre ») */
+      const baseKey = meta.keyOf ? meta.keyOf(args) : appId;
+      const key = opts.fresh ? baseKey + '#' + (state.seq + 1) : baseKey;
       const existingIndex = state.wins.findIndex((w) => w.key === key);
       const z = state.z + 1;
 
