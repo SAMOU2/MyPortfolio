@@ -138,10 +138,10 @@ try {
   check(!!$('.desktop'), 'bureau affiché');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
-  check(
-    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-sharingan'),
-    'fond Sharingan / Rinnegan par défaut'
-  );
+  check(!!$('.eyes-wall'), 'fond animé des deux yeux par défaut');
+  check($$('.eyes-wall .iris-spin').length === 2, 'iris animés (Sharingan + Rinnegan)');
+  check($$('.eyes-wall .blink').length === 2, 'clignement des paupières');
+  check($$('.eyes-wall .iris-spin path').length >= 3, 'tomoe du Sharingan');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
   check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
@@ -360,9 +360,10 @@ try {
   check(!!settings.querySelector('.wp-grid'), 'section fonds d’écran');
   check(!!settings.querySelector('.wp-grid'), 'galerie de fonds d’écran');
   check(
-    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('Sharingan'),
-    'Sharingan sélectionné par défaut'
+    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('animé'),
+    'fond animé sélectionné par défaut'
   );
+  check(!!settings.querySelector('.wp-prev.animated .eyes-wall'), 'aperçu animé dans les paramètres');
   const parrotCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('ParrotOS 7.5'));
   click(parrotCard);
   await wait(120);

@@ -2313,3 +2313,54 @@ kbd {
   .greet-char, .greeting.leaving .greet-char, .greeting-halo { animation: none !important; }
   .greet-char { opacity: 1; transform: none; }
 }
+
+/* ==========================================================================
+   FOND D'ÉCRAN — LES DEUX YEUX ANIMÉS (SHARINGAN / RINNEGAN)
+   ========================================================================== */
+.eyes-wall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #030207;
+}
+.eyes-wall svg { display: block; width: 100%; height: 100%; }
+.eyes-wall .blink,
+.eyes-wall .iris-spin,
+.eyes-wall .iris-look,
+.eyes-wall .rin-waves circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.eyes-wall .iris-spin { animation: eyeSpin 18s linear infinite; }
+.eyes-wall .iris-spin.slow { animation-duration: 30s; }
+.eyes-wall .iris-look { animation: eyeLook 13s ease-in-out infinite; }
+.eyes-wall .blink { animation: eyeBlink 9.4s ease-in-out infinite; }
+.eyes-wall .rin-waves circle { animation: rinWave 5.6s ease-out infinite; }
+.eyes-wall .rin-waves circle:nth-child(2) { animation-delay: 2.8s; }
+
+@keyframes eyeSpin { to { transform: rotate(360deg); } }
+@keyframes eyeLook {
+  0%, 38%, 100% { transform: translate(0, 0); }
+  52%, 68% { transform: translate(7px, -3px); }
+  84% { transform: translate(-5px, 2px); }
+}
+@keyframes eyeBlink {
+  0%, 90%, 95%, 100% { transform: scaleY(1); }
+  92% { transform: scaleY(0.04); }
+}
+@keyframes rinWave {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(5.4); opacity: 0; }
+}
+
+.wp-prev.animated { position: relative; overflow: hidden; }
+.wp-prev.animated .eyes-wall { position: absolute; inset: 0; }
+
+@media (max-width: 760px) {
+  .eyes-wall .rin-waves { display: none; }
+  .eyes-wall .iris-look { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyes-wall * { animation: none !important; }
+}
