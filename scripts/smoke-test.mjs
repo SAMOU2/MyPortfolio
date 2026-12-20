@@ -116,21 +116,27 @@ const key = (el, k) =>
   el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
 try {
-  log('\n1. Démarrage (GRUB)');
+  log('\n1. Démarrage');
   await wait(150);
-  check(!!$('.grub'), 'écran GRUB affiché');
+  check(!!$('.splash'), 'écran de démarrage');
+  check(!$('.grub') && $$('.grub-entry').length === 0, 'aucun menu GRUB');
   check(fs.existsSync('public/assets/sharingan.png'), 'logo Sharingan disponible');
   check(fs.existsSync('public/assets/wallpaper-sharingan.jpg'), 'fond Sharingan disponible');
-  check($$('.grub-entry').length === 4, '4 entrées de démarrage');
-  click($('.boot-skip'));
-  await wait(250);
+  check((doc.querySelector('.splash-logo')?.getAttribute('src') || '').includes('sharingan'), 'logo au démarrage');
+  await wait(2700);
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
-  check($('.login-user')?.textContent.includes('Samuel'), 'utilisateur Samuel');
+  const nameInput = $('.login-name');
+  check(!!nameInput, 'champ prénom');
+  setValue(nameInput, 'Amine');
   click($('.login-submit'));
-  await wait(1200);
+  await wait(1400);
+  check(!!$('.greeting'), 'animation « Bonjour »');
+  check(($('.greeting')?.textContent || '').includes('Amine'), 'prénom affiché dans l’accueil');
+  await wait(1900);
   check(!!$('.desktop'), 'bureau affiché');
+  check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
   check(
     ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-sharingan'),
@@ -156,6 +162,7 @@ try {
   check(!!$('.win.app-welcome'), 'fenêtre de bienvenue ouverte');
   const welcomeText = $('.win.app-welcome')?.textContent || '';
   check(welcomeText.includes('Samuel'), 'contenu de bienvenue');
+  check(welcomeText.includes('Bonjour Amine'), 'prénom repris dans la bienvenue');
 
   log('\n4. Menu Applications');
   const appBtn = $$('.panel-btn').find((b) => b.textContent.trim() === 'Applications');

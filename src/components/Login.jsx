@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { profile, system } from '../os/data.js';
+import { getUserName, setUserName } from '../os/session.js';
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -12,9 +13,8 @@ function useClock() {
 }
 
 export default function Login({ onLogin, locked = false }) {
-  const [password, setPassword] = useState('');
+  const [name, setName] = useState(() => getUserName());
   const [busy, setBusy] = useState(false);
-  const [show, setShow] = useState(false);
   const [shake, setShake] = useState(false);
   const inputRef = useRef(null);
   const now = useClock();
@@ -27,12 +27,20 @@ export default function Login({ onLogin, locked = false }) {
   const submit = (e) => {
     e && e.preventDefault();
     if (busy) return;
+    const clean = name.trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!locked && clean.length < 2) {
+      setShake(true);
+      setTimeout(() => setShake(false), 420);
+      inputRef.current && inputRef.current.focus();
+      return;
+    }
     setBusy(true);
     setTimeout(() => {
       setBusy(false);
       if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('samuel-os:booted', '1');
-      onLogin();
-    }, 850);
+      if (!locked) setUserName(clean);
+      onLogin(locked ? null : clean);
+    }, 700);
   };
 
   const time = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -57,40 +65,42 @@ export default function Login({ onLogin, locked = false }) {
           <img src={profile.photo} alt={profile.display} />
           <span className="login-status" />
         </div>
-        <h1>{locked ? 'Session verrouillée' : 'Bienvenue'}</h1>
-        <div className="login-user">
-          {profile.display} <span>@{profile.user}</span>
-        </div>
+        <h1>{locked ? 'Session verrouillée' : 'Quel est votre nom ?'}</h1>
+        {locked ? (
+          <div className="login-user">
+            {getUserName() || profile.display} <span>@{profile.user}</span>
+          </div>
+        ) : (
+          <p className="login-sub">Votre prénom s’affichera à l’ouverture de la session.</p>
+        )}
 
         <form onSubmit={submit}>
-          <label className="login-field">
-            <Icon name="lock" />
-            <input
-              ref={inputRef}
-              type={show ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={locked ? 'Mot de passe' : 'Mot de passe (ou Entrée)'}
-              aria-label="Mot de passe"
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              className="login-reveal"
-              onClick={() => setShow((s) => !s)}
-              aria-label={show ? 'Masquer' : 'Afficher'}
-              title={show ? 'Masquer' : 'Afficher'}
-            >
-              <Icon name="eye" />
-            </button>
-          </label>
+          {!locked && (
+            <label className="login-field">
+              <Icon name="user" />
+              <input
+                ref={inputRef}
+                className="login-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Votre prénom"
+                aria-label="Votre prénom"
+                autoComplete="given-name"
+                maxLength={24}
+                spellCheck="false"
+              />
+            </label>
+          )}
           <button type="submit" className="login-submit" disabled={busy}>
-            {busy ? 'Authentification…' : locked ? 'Déverrouiller' : 'Se connecter'}
+            {busy ? 'Ouverture de la session…' : locked ? 'Déverrouiller' : 'Entrer'}
           </button>
         </form>
 
         <p className="login-hint">
-          Aucun mot de passe n’est requis — appuyez sur <kbd>Entrée</kbd> pour {locked ? 'revenir sur le bureau' : 'démarrer la session'}.
+          {locked
+            ? 'Aucun mot de passe n’est requis — appuyez sur Entrée pour revenir sur le bureau.'
+            : 'Aucun mot de passe n’est requis — votre prénom suffit pour cette démonstration.'}
         </p>
 
         <div className="login-meta">

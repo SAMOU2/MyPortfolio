@@ -32,10 +32,10 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 
 | Étape | Ce qui se passe |
 | --- | --- |
-| **GRUB** | 4 entrées de démarrage (Parrot, mode recovery, mémoire, firmware) ; flèches + Entrée, ou « Passer ». |
+| **Démarrage** | Direct : écran de veille Sharingan puis connexion, sans menu ni choix technique. |
 | **Kernel** | Journal de démarrage ligne à ligne (`systemd`, `parrot`, `NetworkManager`…). |
-| **Splash** | Logo Parrot, barre de progression, puis écran de session. |
-| **Connexion** | Carte de session « Samuel », mot de passe libre, bouton « Se connecter ». |
+| **Splash** | Logo Sharingan qui tourne, barre de progression et étapes, puis écran de connexion. |
+| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
