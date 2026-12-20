@@ -231,6 +231,13 @@ scripts/smoke-test.mjs   test de fumée jsdom
   (Applications, Places, Système, centre de contrôle, notifications, calendrier) sont bornés à la
   largeur de l'écran et passent en **pleine largeur avec une seule colonne** sous 560 px.
 
+### Nom de domaine
+
+Le nom de domaine affiché dans le navigateur (`samoumegharba.com`) vient de `profile.domain`, et
+l'adresse réellement déployée — utilisée par le bouton « Ouvrir », par la sonde réseau et par la
+documentation — de `profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une
+ligne** dans `src/os/data.js`.
+
 ### Téléphones : paliers calés sur les formats réels
 
 | Palier CSS | Formats couverts | Exemples | Ce qui change |
@@ -259,4 +266,4 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 
 MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
-[github.com/SAMOU2](https://github.com/SAMOU2) · [samoumegharba.vercel.app](https://samoumegharba.vercel.app)
+[samoumegharba.com](https://samoumegharba.com) · [samoumegharba.vercel.app](https://samoumegharba.vercel.app) · [github.com/SAMOU2](https://github.com/SAMOU2)

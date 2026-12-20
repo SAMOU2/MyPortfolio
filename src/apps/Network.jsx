@@ -29,7 +29,6 @@ export default function Network({ win }) {
     <div className="net">
       <header className="net-head">
         <div>
-          <p className="net-kicker">CONNEXIONS · MESURES RÉELLES</p>
           <h2>Réseau</h2>
         </div>
         <button
