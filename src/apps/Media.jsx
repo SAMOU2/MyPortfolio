@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import {
+  FOLDER_LABELS,
   KIND_LABELS,
-  MEDIA_FOLDERS,
   deleteMedia,
+  folderLabel,
   humanMediaSize,
   listMedia,
   uploadMediaList
@@ -19,6 +20,7 @@ export default function Media({ win }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [broken, setBroken] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -47,7 +49,7 @@ export default function Media({ win }) {
 
   useEffect(() => {
     setBroken(false);
-  }, [current?.id]);
+  }, [current?.id, attempt]);
 
   const importFiles = async (files) => {
     if (!files || !files.length) return;
@@ -59,7 +61,7 @@ export default function Media({ win }) {
       const first = done[0];
       const fresh = list.find((i) => i.id === first.id) || first;
       setCurrentId(fresh.id);
-      const folders = [...new Set(done.map((d) => d.folder))].join(', ');
+      const folders = [...new Set(done.map((d) => folderLabel(d.folder)))].join(', ');
       os.toast(
         done.length > 1 ? `${done.length} fichiers importés` : 'Fichier importé',
         `${folders} · ${done.map((d) => d.name).join(', ')}`.slice(0, 140),
@@ -128,7 +130,7 @@ export default function Media({ win }) {
               <h3>{demoName ? `« ${demoName} » est un exemple` : 'Aucun média pour le moment'}</h3>
               <p>
                 Importez une vidéo, un son ou une image : le fichier est rangé automatiquement
-                dans <b>~/Vidéos</b>, <b>~/Musique</b> ou <b>~/Images</b>.
+                dans <b>Vidéos</b>, <b>Musique</b> ou <b>Images</b>.
               </p>
               <button className="btn btn-primary" onClick={() => inputRef.current?.click()}>
                 <Icon name="upload" /> Importer un média
@@ -136,12 +138,13 @@ export default function Media({ win }) {
             </div>
           ) : current.kind === 'video' ? (
             <video
-              key={current.id}
+              key={current.id + ':' + attempt}
               className="media-video"
               src={current.url}
               controls
               autoPlay
               playsInline
+              onLoadedData={() => setBroken(false)}
               onError={() => setBroken(true)}
             />
           ) : current.kind === 'audio' ? (
@@ -154,18 +157,40 @@ export default function Media({ win }) {
                 <b>{current.name}</b>
                 <small>{humanMediaSize(current.size)} · {current.mime || 'audio'}</small>
               </div>
-              <audio key={current.id} src={current.url} controls autoPlay onError={() => setBroken(true)} />
+              <audio
+                key={current.id + ':' + attempt}
+                src={current.url}
+                controls
+                autoPlay
+                onLoadedData={() => setBroken(false)}
+                onError={() => setBroken(true)}
+              />
             </div>
           ) : (
-            <img key={current.id} className="media-image" src={current.url} alt={current.name} onError={() => setBroken(true)} />
+            <img
+              key={current.id + ':' + attempt}
+              className="media-image"
+              src={current.url}
+              alt={current.name}
+              onLoad={() => setBroken(false)}
+              onError={() => setBroken(true)}
+            />
           )}
 
           {broken && (
             <div className="media-broken">
               <Icon name="warning" />
-              <span>
-                Fichier d’exemple non lisible ici — importez votre propre média pour le lire.
-              </span>
+              <div className="media-broken-txt">
+                <b>Lecture impossible dans ce navigateur</b>
+                <span>
+                  {current?.local
+                    ? 'Le fichier importé pour cette session n’est plus accessible — réimportez-le.'
+                    : 'Le format ou le codec n’est pas pris en charge. Essayez MP4 (H.264), WebM, MP3, OGG ou WAV.'}
+                </span>
+                <button className="btn btn-sm btn-ghost" onClick={() => setAttempt((a) => a + 1)}>
+                  <Icon name="refresh" /> Réessayer
+                </button>
+              </div>
             </div>
           )}
 
@@ -209,9 +234,9 @@ export default function Media({ win }) {
       </div>
 
       <footer className="media-foot">
-        <span>Import automatique : images → {MEDIA_FOLDERS.image}</span>
-        <span>audio → {MEDIA_FOLDERS.audio}</span>
-        <span>vidéos → {MEDIA_FOLDERS.video}</span>
+        <span>Import automatique : images → {FOLDER_LABELS.image}</span>
+        <span>audio → {FOLDER_LABELS.audio}</span>
+        <span>vidéos → {FOLDER_LABELS.video}</span>
       </footer>
     </div>
   );

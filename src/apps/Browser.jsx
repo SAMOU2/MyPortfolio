@@ -227,7 +227,7 @@ export default function Browser({ win }) {
         <div>
           <h2>Compétences</h2>
           <div className="site-tags">
-            {['Java', 'Python', 'C', 'JavaScript', 'SQL', 'PHP', 'Cybersécurité', 'Oracle DB', 'Linux', 'Git', 'DeepSeek', 'React'].map((s) => (
+            {['Java', 'Python', 'C', 'JavaScript', 'SQL', 'PHP', 'Cybersécurité', 'Oracle DB', 'Linux', 'Git', 'DeepSeek'].map((s) => (
               <span key={s}>{s}</span>
             ))}
           </div>
@@ -510,20 +510,6 @@ export default function Browser({ win }) {
                 ))}
               </div>
 
-              <div className="newtab-block">
-                <div className="newtab-block-head">
-                  <span>Projets</span>
-                  <button className="link-btn" onClick={() => siteTab('projects-page')}>Tout voir →</button>
-                </div>
-                <div className="newtab-chips">
-                  {projects.map((p) => (
-                    <button key={p.id} className="newtab-chip" onClick={() => openProject(p.id)}>
-                      {p.short}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {recent.length > 0 && (
                 <div className="newtab-block">
                   <div className="newtab-block-head"><span>Pages récentes</span></div>
@@ -548,7 +534,7 @@ export default function Browser({ win }) {
 
           <div className="newtab-foot">
             <span><i /> {system.distro} · {system.desktop}</span>
-            <span>React 18 · Express</span>
+            <span>samou2.github.io</span>
           </div>
         </div>
       </div>
@@ -622,7 +608,7 @@ export default function Browser({ win }) {
       <div className="br-status">
         <span>{current.url.startsWith('https') ? 'Connexion sécurisée' : 'Page locale'}</span>
         <span className="ed-spacer" />
-        <span>Affichage simulé · React</span>
+        <span>Affichage simulé</span>
       </div>
     </div>
   );

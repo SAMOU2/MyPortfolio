@@ -1,6 +1,6 @@
 /* ==========================================================================
    Médiathèque — import et lecture des images, sons et vidéos.
-   • Les fichiers sont envoyés à Express (/api/upload) et rangés dans
+   • Les fichiers sont envoyés au service local (/api/upload) et rangés dans
      ~/Images, ~/Musique ou ~/Vidéos selon leur type.
    • Si l'API n'est pas joignable (site statique), on garde les fichiers
      dans la session du navigateur (blob) pour que l'import reste utilisable.
@@ -13,6 +13,16 @@ export const MEDIA_FOLDERS = {
 };
 
 export const KIND_LABELS = { image: 'Image', audio: 'Audio', video: 'Vidéo' };
+
+/* noms affichés dans l'interface — on garde les chemins réels pour la navigation */
+export const FOLDER_LABELS = { image: 'Images', audio: 'Musique', video: 'Vidéos' };
+
+export function folderLabel(kindOrPath) {
+  const kind = MEDIA_FOLDERS[kindOrPath]
+    ? kindOrPath
+    : Object.keys(MEDIA_FOLDERS).find((k) => MEDIA_FOLDERS[k] === kindOrPath);
+  return FOLDER_LABELS[kind] || 'Dossier personnel';
+}
 
 const EXT_KIND = {
   jpg: 'image', jpeg: 'image', png: 'image', webp: 'image', gif: 'image', avif: 'image', svg: 'image',

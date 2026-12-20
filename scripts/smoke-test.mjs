@@ -3,6 +3,7 @@
    Ce script n'est pas inclus dans le build de production. */
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import fs from 'node:fs';
 
 const bundle = await esbuild.build({
   entryPoints: ['src/main.jsx'],
@@ -118,6 +119,7 @@ try {
   log('\n1. Démarrage (GRUB)');
   await wait(150);
   check(!!$('.grub'), 'écran GRUB affiché');
+  check(fs.existsSync('public/assets/parrot-fly.gif'), 'perroquet animé (GIF) disponible');
   check($$('.grub-entry').length === 4, '4 entrées de démarrage');
   click($('.boot-skip'));
   await wait(250);
@@ -142,6 +144,9 @@ try {
     'accent cyan ParrotOS 7.5'
   );
   check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('parrot-75'), 'logo 7.5 dans le panneau');
+  const deskText = doc.querySelector('.desktop')?.textContent || '';
+  check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
+  check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
 
   log('\n3. Fenêtre de bienvenue');
   await wait(900);
@@ -241,6 +246,8 @@ try {
   click(homeBtn);
   await wait(120);
   check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
+  const crumbs = [...filesWin.querySelectorAll('.crumb')].map((n) => n.textContent).join(' › ');
+  check(!/home|samuel/.test(crumbs) && crumbs.includes('Dossier personnel'), 'fil d’Ariane sans chemin');
   const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
     n.textContent.includes('Documents')
   );
@@ -309,7 +316,7 @@ try {
   await wait(180);
   check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
   check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
-  check(browser.querySelectorAll('.newtab-chip').length === 7, '7 raccourcis projets');
+  check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   const ntSearch = browser.querySelector('.newtab-search input');
   setValue(ntSearch, 'gtb');
   await wait(120);
@@ -318,7 +325,7 @@ try {
   await wait(160);
   check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
 
-  log('\n9. Contact (API Express simulée)');
+  log('\n9. Contact');
   const contact = $('.win.app-contact');
   const fields = contact.querySelectorAll('.ct-form input');
   setValue(fields[0], 'Testeur');

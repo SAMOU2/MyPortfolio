@@ -5,11 +5,11 @@ import {
   listDir,
   parentPath,
   joinPath,
-  prettyPath,
+  home,
   humanSize,
   resolvePath
 } from '../os/data.js';
-import { MEDIA_FOLDERS, humanMediaSize, listMedia, uploadMediaList } from '../os/media.js';
+import { MEDIA_FOLDERS, folderLabel, humanMediaSize, listMedia, uploadMediaList } from '../os/media.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -164,7 +164,7 @@ export default function Files({ win }) {
       const folders = [...new Set(done.map((d) => d.folder))];
       os.toast(
         done.length > 1 ? `${done.length} fichiers importés` : 'Fichier importé',
-        folders.join(', '),
+        [...new Set(done.map((d) => folderLabel(d.folder)))].join(', '),
         'success'
       );
       const list = await listMedia();
@@ -184,7 +184,8 @@ export default function Files({ win }) {
   }, [win.id]);
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'Fichiers — ' + prettyPath(path));
+    const where = path === '/corbeille' ? 'Corbeille' : path === home ? 'Dossier personnel' : path.split('/').pop();
+    os.setWindowTitle(win.id, 'Fichiers — ' + where);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
@@ -218,7 +219,9 @@ export default function Files({ win }) {
     };
   }, [nav, os, path, win.id]);
 
-  const parts = path === '/corbeille' ? [] : path.split('/').filter(Boolean);
+  const inHome = path === home || path.startsWith(home + '/');
+  const parts = path === '/corbeille' || path === '/' ? [] : path.split('/').filter(Boolean);
+  const shownParts = inHome ? parts.slice(home.split('/').filter(Boolean).length) : parts;
   const dirCount = items.filter((n) => n.type === 'dir').length;
   const fileCount = items.length - dirCount;
 
@@ -325,15 +328,18 @@ export default function Files({ win }) {
         </div>
 
         <div className="fm-crumbs">
-          <button className="crumb" onClick={() => nav('/')}>Ordinateur</button>
-          {parts.map((part, i) => {
-            const target = '/' + parts.slice(0, i + 1).join('/');
+          <button className="crumb" onClick={() => nav(inHome ? home : '/')}>
+            {inHome ? 'Dossier personnel' : 'Ordinateur'}
+          </button>
+          {shownParts.map((part, i) => {
+            const offset = parts.length - shownParts.length;
+            const target = '/' + parts.slice(0, offset + i + 1).join('/');
             return (
               <React.Fragment key={target}>
                 <span className="crumb-sep">›</span>
                 <button
-                  className={'crumb' + (i === parts.length - 1 ? ' current' : '')}
-                  onClick={() => i < parts.length - 1 && nav(target)}
+                  className={'crumb' + (i === shownParts.length - 1 ? ' current' : '')}
+                  onClick={() => i < shownParts.length - 1 && nav(target)}
                 >
                   {part}
                 </button>

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { education, languages, profile, projects, skills, stats } from '../os/data.js';
+import { education, languages, profile, skills, stats } from '../os/data.js';
 
 const CV_CSS = `
 .cv-doc {
@@ -105,10 +105,6 @@ export default function CV({ win }) {
             </div>
             <div className="cv-contact">
               <span>{profile.location}</span>
-              <span>{profile.phone}</span>
-              <span>{profile.email}</span>
-              <span>github.com/{profile.githubUser}</span>
-              <span>linkedin.com/in/samou-megharba</span>
             </div>
           </header>
 
@@ -137,17 +133,11 @@ export default function CV({ win }) {
           </section>
 
           <section className="cv-section">
-            <h2>Projets sélectionnés</h2>
-            {projects.slice(0, 5).map((p) => (
-              <div className="cv-item" key={p.id}>
-                <div className="cv-item-head">
-                  <b>{p.name}</b>
-                  <span>{p.version} · {p.progress} %</span>
-                </div>
-                <div className="cv-item-sub">{p.stack.join(' · ')}</div>
-                <p>{p.desc}</p>
-              </div>
-            ))}
+            <h2>Projets</h2>
+            <p>
+              Les {stats.projects} projets publics sont détaillés dans le dossier <b>Projets</b> du
+              bureau et dans l’application <b>Projets</b>.
+            </p>
           </section>
 
           <div className="cv-cols">
@@ -186,7 +176,7 @@ export default function CV({ win }) {
 
           <footer className="cv-foot">
             <span>Portfolio : samou2.github.io</span>
-            <span>Samuel OS · React + Express</span>
+            <span>Samuel OS 7.5 · Echo</span>
           </footer>
         </article>
       </div>

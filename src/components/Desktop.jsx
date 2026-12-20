@@ -87,7 +87,7 @@ export default function Desktop() {
       {entering && (
         <div className="entry-bird" aria-hidden="true">
           <span className="entry-trail" />
-          <img src="/assets/parrot-75.png" alt="" />
+          <img src="/assets/parrot-fly.gif" alt="" />
         </div>
       )}
 
@@ -181,8 +181,8 @@ export default function Desktop() {
       )}
 
       <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/parrot-75.png" alt="" />
-        <span>Samuel OS 1.0 · Parrot GNU/Linux</span>
+        <img src="/assets/parrot-fly.gif" alt="" />
+        <span>Samuel OS 7.5 · Echo</span>
       </div>
     </div>
   );

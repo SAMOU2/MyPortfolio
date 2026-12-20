@@ -62,7 +62,7 @@ const COMMANDS = [
   ['open <cible>', 'ouvrir une application / un projet'],
   ['projects, skills, parcours', 'contenu du portfolio'],
   ['neofetch', 'informations système'],
-  ['status', 'état de l’API Express'],
+  ['status', 'état des services'],
   ['ping <hôte>, nmap <hôte>', 'outils réseau (démo)'],
   ['theme <id>, wallpaper <id>', 'personnaliser le bureau'],
   ['clear, history, exit', 'terminal'],
@@ -398,7 +398,7 @@ export default function Terminal({ win }) {
       case 'about':
       case 'apropos':
         out(txt('Samuel OS 1.0 — portfolio interactif de ' + profile.fullName, 't-strong'));
-        out(txt('Frontend React 18 + Vite · API Express · inspiré de Parrot GNU/Linux.', 't-dim'));
+        out(txt('Samuel OS 7.5 « Echo » · inspiré de Parrot GNU/Linux.', 't-dim'));
         openApp('about');
         break;
       case 'status':
@@ -409,7 +409,7 @@ export default function Terminal({ win }) {
           .then((d) => {
             Object.entries(d).forEach(([k, v]) => out(txt(k.padEnd(15, ' '), 't-accent'), txt(String(v))));
           })
-          .catch(() => err(txt('API Express injoignable (lancez « npm start »).')));
+          .catch(() => err(txt('Service du portfolio injoignable (lancez « npm start »).')));
         break;
       }
       case 'ping': {

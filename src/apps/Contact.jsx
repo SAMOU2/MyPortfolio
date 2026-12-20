@@ -124,13 +124,13 @@ export default function Contact({ win }) {
                 <Icon name="mail" /> Écrire un e-mail
               </a>
             </div>
-            <small>Le message a été transmis à l’API Express de Samuel OS.</small>
+            <small>Le message a été transmis au service de Samuel OS.</small>
           </div>
         ) : (
           <form className="ct-form" onSubmit={submit}>
             <div className="ct-form-head">
               <h3>Envoyer un message</h3>
-              <span className="ct-api"><i /> API Express</span>
+              <span className="ct-api"><i /> Service du portfolio</span>
             </div>
 
             <label className="field">
