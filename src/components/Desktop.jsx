@@ -1,0 +1,154 @@
+import React, { useEffect, useRef, useState } from 'react';
+import Icon from '../os/icons.jsx';
+import { useOS } from '../os/os.jsx';
+import TopPanel from './TopPanel.jsx';
+import BottomPanel from './BottomPanel.jsx';
+import DesktopIcons from './DesktopIcons.jsx';
+import Window from './Window.jsx';
+import Toasts from './Toasts.jsx';
+
+export default function Desktop() {
+  const os = useOS();
+  const [menu, setMenu] = useState(null);
+  const opened = useRef(false);
+  const wall = os.wallpapers.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
+
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    const t = setTimeout(() => {
+      let seen = false;
+      try {
+        seen = sessionStorage.getItem('samuel-os:welcome') === '1';
+        sessionStorage.setItem('samuel-os:welcome', '1');
+      } catch {
+        seen = false;
+      }
+      if (!seen) os.openApp('welcome');
+    }, 550);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
+
+  const visible = os.windows
+    .filter((w) => w.ws === os.workspace)
+    .sort((a, b) => a.z - b.z);
+
+  return (
+    <div
+      className="desktop"
+      onContextMenu={(e) => {
+        if (e.target.closest('.win, .panel, .desktop-icons')) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+      onPointerDown={(e) => {
+        if (!e.target.closest('.desktop-menu')) setMenu(null);
+      }}
+    >
+      <div className="wallpaper" style={{ background: wall.css }} />
+      <div className="wallpaper-vignette" />
+
+      <TopPanel />
+
+      {os.prefs.showIcons && <DesktopIcons />}
+
+      <div className="windows">
+        {visible.map((w) => (
+          <Window key={w.id} win={w} />
+        ))}
+      </div>
+
+      <BottomPanel />
+      <Toasts />
+
+      {menu && (
+        <div
+          className="desktop-menu"
+          style={{
+            left: Math.min(menu.x, window.innerWidth - 250),
+            top: Math.min(menu.y, window.innerHeight - 300)
+          }}
+        >
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.openApp('terminal', { cwd: '/home/samuel' });
+              setMenu(null);
+            }}
+          >
+            <Icon name="terminal" /> <span>Ouvrir un terminal ici</span>
+          </button>
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.openApp('files', { path: '/home/samuel' });
+              setMenu(null);
+            }}
+          >
+            <Icon name="folder" /> <span>Ouvrir les fichiers</span>
+          </button>
+          <div className="app-menu-sep" />
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.openApp('settings');
+              setMenu(null);
+            }}
+          >
+            <Icon name="palette" /> <span>Changer le fond d’écran</span>
+          </button>
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.openApp('settings');
+              setMenu(null);
+            }}
+          >
+            <Icon name="gear" /> <span>Paramètres</span>
+          </button>
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.openApp('about');
+              setMenu(null);
+            }}
+          >
+            <Icon name="info" /> <span>À propos de Samuel OS</span>
+          </button>
+          <div className="app-menu-sep" />
+          <button
+            className="drop-row"
+            onClick={() => {
+              os.toast('Bureau actualisé', 'Les icônes sont à jour.', 'refresh');
+              setMenu(null);
+            }}
+          >
+            <Icon name="refresh" /> <span>Actualiser le bureau</span>
+          </button>
+          <button
+            className="drop-row"
+            onClick={() => {
+              setMenu(null);
+              window.location.reload();
+            }}
+          >
+            <Icon name="restart" /> <span>Rejouer le démarrage</span>
+          </button>
+        </div>
+      )}
+
+      <div className="desktop-watermark" aria-hidden="true">
+        <img src="/assets/parrot.png" alt="" />
+        <span>Samuel OS 1.0 · Parrot GNU/Linux</span>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Samuel OS — serveur Express
+   • API du portfolio  (profil, projets, compétences, contact, statut)
+   • Sert l'application React compilée par Vite (dist/)
+   ========================================================================== */
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  profile,
+  projects,
+  skills,
+  system,
+  stats,
+  education,
+  languages,
+  techChart
+} from '../src/os/data.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const distDir = path.join(rootDir, 'dist');
+const dataDir = path.join(__dirname, 'data');
+const messagesFile = path.join(dataDir, 'messages.jsonl');
+const startedAt = new Date();
+
+fs.mkdirSync(dataDir, { recursive: true });
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '100kb' }));
+
+/* En-têtes de sécurité (sans blocage d'iframe : la preview Arena doit pouvoir
+   afficher le site dans un cadre). */
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+/* --------------------------------------------------------------- API */
+const api = express.Router();
+
+api.get('/health', (req, res) => {
+  res.json({ status: 'ok', service: 'samuel-os-api', time: new Date().toISOString() });
+});
+
+api.get('/profile', (req, res) => {
+  res.json({ profile, system, stats });
+});
+
+api.get('/projects', (req, res) => {
+  res.json({ count: projects.length, projects });
+});
+
+api.get('/skills', (req, res) => {
+  res.json({ skills, education, languages, techChart });
+});
+
+api.get('/status', (req, res) => {
+  let messages = 0;
+  try {
+    if (fs.existsSync(messagesFile)) {
+      messages = fs.readFileSync(messagesFile, 'utf8').split('\n').filter(Boolean).length;
+    }
+  } catch {
+    messages = 0;
+  }
+  res.json({
+    status: 'online',
+    service: 'Express',
+    version: '1.0.0',
+    stack: system.stack,
+    startedAt: startedAt.toISOString(),
+    uptimeSeconds: Math.round(process.uptime()),
+    node: process.version,
+    messages,
+    projects: projects.length
+  });
+});
+
+/* Formulaire de contact : validation + stockage local (JSONL) */
+const recentSubmissions = new Map();
+
+api.post('/contact', (req, res) => {
+  const { name, email, message } = req.body || {};
+  const clean = (v) => (typeof v === 'string' ? v.trim() : '');
+  const data = { name: clean(name), email: clean(email), message: clean(message) };
+
+  if (!data.name || !data.email || !data.message) {
+    return res.status(422).json({ ok: false, error: 'Tous les champs sont obligatoires.' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) {
+    return res.status(422).json({ ok: false, error: 'Adresse e-mail invalide.' });
+  }
+  if (data.message.length < 10) {
+    return res.status(422).json({ ok: false, error: 'Le message est trop court (10 caractères minimum).' });
+  }
+  if (data.name.length > 120 || data.email.length > 160 || data.message.length > 4000) {
+    return res.status(413).json({ ok: false, error: 'Message trop long.' });
+  }
+
+  const ip = req.ip || 'unknown';
+  const last = recentSubmissions.get(ip) || 0;
+  if (Date.now() - last < 20000) {
+    return res.status(429).json({ ok: false, error: 'Merci de patienter quelques secondes avant un nouvel envoi.' });
+  }
+  recentSubmissions.set(ip, Date.now());
+
+  const entry = { ...data, at: new Date().toISOString(), ip };
+  try {
+    fs.appendFileSync(messagesFile, JSON.stringify(entry) + '\n');
+  } catch (err) {
+    console.error('Impossible d’enregistrer le message :', err.message);
+    return res.status(500).json({ ok: false, error: 'Enregistrement impossible pour le moment.' });
+  }
+
+  console.log(`✉  Nouveau message de ${data.name} <${data.email}>`);
+  res.json({
+    ok: true,
+    message: 'Message reçu. Samuel vous répondra dès que possible.',
+    replyTo: profile.email
+  });
+});
+
+app.use('/api', api);
+
+/* 404 JSON pour les routes API inconnues */
+app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'Route API inconnue.' }));
+
+/* --------------------------------------------------- frontend compilé */
+const hasBuild = fs.existsSync(path.join(distDir, 'index.html'));
+if (hasBuild) {
+  app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+} else {
+  app.get('*', (req, res) => {
+    res
+      .status(200)
+      .type('html')
+      .send(`<!doctype html><html lang="fr"><meta charset="utf-8">
+        <title>Samuel OS — API prête</title>
+        <body style="font-family:system-ui;background:#08111a;color:#e6f1f5;padding:40px;line-height:1.6">
+        <h1>API Samuel OS en ligne</h1>
+        <p>Le build React n’a pas encore été généré.</p>
+        <pre style="background:#101b24;padding:16px;border-radius:8px">npm run build   # compile le frontend
+npm start       # sert le site + l'API</pre>
+        <p>Ou lancez <code>npm run dev</code> (Vite + API).</p>
+        <p><a style="color:#3ddc84" href="/api/health">/api/health</a></p></body></html>`);
+  });
+}
+
+const PORT = Number(process.env.PORT) || 4000;
+const HOST = process.env.HOST || '0.0.0.0';
+
+app.listen(PORT, HOST, () => {
+  console.log(`\n🦜  Samuel OS — serveur Express`);
+  console.log(`    http://${HOST}:${PORT}  ${hasBuild ? '(interface compilée)' : '(API seule — lancez npm run build)'}`);
+  console.log(`    API : /api/health · /api/profile · /api/projects · /api/status\n`);
+});

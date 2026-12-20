@@ -1,0 +1,309 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Icon from '../os/icons.jsx';
+import { isMobile, useOS } from '../os/os.jsx';
+import {
+  listDir,
+  parentPath,
+  joinPath,
+  prettyPath,
+  humanSize,
+  resolvePath
+} from '../os/data.js';
+
+const PLACES = [
+  { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
+  { label: 'Bureau', icon: 'monitor', path: '/home/samuel/Bureau' },
+  { label: 'Documents', icon: 'text', path: '/home/samuel/Documents' },
+  { label: 'Téléchargements', icon: 'download', path: '/home/samuel/Téléchargements' },
+  { label: 'Images', icon: 'image', path: '/home/samuel/Images' },
+  { label: 'Musique', icon: 'play', path: '/home/samuel/Musique' },
+  { label: 'Vidéos', icon: 'camera', path: '/home/samuel/Vidéos' }
+];
+
+function nodeIcon(node) {
+  if (node.type === 'dir') return { icon: 'folder', tint: 'dir' };
+  const map = {
+    text: ['text', 'txt'],
+    md: ['md', 'md'],
+    url: ['url', 'url'],
+    image: ['image', 'img'],
+    pdf: ['pdf', 'pdf'],
+    archive: ['archive', 'arc'],
+    app: ['terminal', 'app'],
+    media: ['play', 'media'],
+    config: ['config', 'cfg'],
+    contact: ['contact', 'vcf'],
+    lock: ['lock', 'lock'],
+    binary: ['file', 'bin'],
+    code: ['code', 'code']
+  };
+  if (node.icon && map[node.icon]) return { icon: map[node.icon][0], tint: map[node.icon][1] };
+  if (node.icon) return { icon: node.icon, tint: 'file' };
+  if (node.kind && map[node.kind]) return { icon: map[node.kind][0], tint: map[node.kind][1] };
+  return { icon: 'file', tint: 'file' };
+}
+
+export default function Files({ win }) {
+  const os = useOS();
+  const initial = win.args?.path || '/home/samuel';
+  const [path, setPath] = useState(initial);
+  const [history, setHistory] = useState([initial]);
+  const [hi, setHi] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [filter, setFilter] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
+
+  const nav = useCallback(
+    (target) => {
+      if (!target) target = '/';
+      if (target !== '/corbeille' && !resolvePath(target)) {
+        os.toast('Dossier introuvable', target, 'warning');
+        return;
+      }
+      setPath(target);
+      setSelected(null);
+      setFilter('');
+      setHistory((h) => [...h.slice(0, hi + 1), target]);
+      setHi((i) => i + 1);
+    },
+    [hi, os]
+  );
+
+  const go = (delta) => {
+    const next = hi + delta;
+    if (next < 0 || next >= history.length) return;
+    setHi(next);
+    setPath(history[next]);
+    setSelected(null);
+  };
+
+  const openNode = (node, full) => {
+    if (node.type === 'dir') {
+      nav(full);
+      return;
+    }
+    if (node.open) {
+      os.openApp(node.open.app, node.open.args || {});
+      return;
+    }
+    if (node.app) {
+      os.openApp(node.app, {});
+      return;
+    }
+    if (node.toast) {
+      os.toast(node.name, node.toast, 'info');
+      return;
+    }
+    if (node.url) {
+      os.openExternal(node.url);
+      return;
+    }
+    os.toast(node.name, 'Aucune application associée à ce type de fichier.', 'warning');
+  };
+
+  const items = useMemo(() => {
+    if (path === '/corbeille') return [];
+    let list = listDir(path, showHidden);
+    if (filter) {
+      const f = filter.toLowerCase();
+      list = list.filter((n) => n.name.toLowerCase().includes(f));
+    }
+    return list.slice().sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+      return a.name.localeCompare(b.name, 'fr');
+    });
+  }, [path, filter, showHidden]);
+
+  useEffect(() => {
+    os.setWindowTitle(win.id, 'Fichiers — ' + prettyPath(path));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  useEffect(() => {
+    const p = win.args?.path;
+    if (p && p !== path) nav(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [win.args]);
+
+  /* raccourcis pilotés par les menus de la fenêtre */
+  useEffect(() => {
+    const terminal = (e) => {
+      if (e.detail?.id !== win.id) return;
+      os.openApp('terminal', { cwd: path });
+    };
+    const hidden = (e) => {
+      if (e.detail?.id !== win.id) return;
+      setShowHidden((s) => !s);
+    };
+    const goTo = (e) => {
+      if (e.detail?.id !== win.id) return;
+      nav(e.detail.path);
+    };
+    window.addEventListener('samuel:files-terminal', terminal);
+    window.addEventListener('samuel:files-hidden', hidden);
+    window.addEventListener('samuel:files-goto', goTo);
+    return () => {
+      window.removeEventListener('samuel:files-terminal', terminal);
+      window.removeEventListener('samuel:files-hidden', hidden);
+      window.removeEventListener('samuel:files-goto', goTo);
+    };
+  }, [nav, os, path, win.id]);
+
+  const parts = path === '/corbeille' ? [] : path.split('/').filter(Boolean);
+  const dirCount = items.filter((n) => n.type === 'dir').length;
+  const fileCount = items.length - dirCount;
+
+  const choose = (name) => {
+    setSelected(name);
+  };
+
+  return (
+    <div className="fm">
+      <aside className="fm-side">
+        <div className="fm-side-title">Places</div>
+        <div className="fm-places">
+          {PLACES.map((p) => (
+            <button
+              key={p.path}
+              className={'fm-place' + (path === p.path ? ' active' : '')}
+              onClick={() => nav(p.path)}
+            >
+              <span className="fm-place-ico"><Icon name={p.icon} /></span>
+              <span className="fm-place-lbl">{p.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="fm-side-title">Périphériques</div>
+        <button className={'fm-place' + (path === '/' ? ' active' : '')} onClick={() => nav('/')}>
+          <span className="fm-place-ico"><Icon name="disk" /></span>
+          <span className="fm-place-lbl">Système de fichiers</span>
+        </button>
+        <button className={'fm-place' + (path === '/corbeille' ? ' active' : '')} onClick={() => nav('/corbeille')}>
+          <span className="fm-place-ico"><Icon name="trash" /></span>
+          <span className="fm-place-lbl">Corbeille</span>
+        </button>
+        <div className="fm-side-foot">
+          <span>512 Gio</span>
+          <div className="fm-disk"><i style={{ width: '38%' }} /></div>
+          <small>186 Gio utilisés</small>
+        </div>
+      </aside>
+
+      <div className="fm-main">
+        <div className="fm-toolbar">
+          <button className="tb-btn" onClick={() => go(-1)} disabled={hi <= 0} title="Précédent">
+            <Icon name="back" />
+          </button>
+          <button className="tb-btn" onClick={() => go(1)} disabled={hi >= history.length - 1} title="Suivant">
+            <Icon name="forward" />
+          </button>
+          <button className="tb-btn" onClick={() => nav(parentPath(path))} title="Dossier parent">
+            <Icon name="up" />
+          </button>
+          <button className="tb-btn" onClick={() => nav('/home/samuel')} title="Dossier personnel">
+            <Icon name="home" />
+          </button>
+          <button
+            className={'tb-btn' + (showHidden ? ' active' : '')}
+            onClick={() => setShowHidden((s) => !s)}
+            title="Afficher les fichiers cachés"
+          >
+            <Icon name="eye" />
+          </button>
+          <span className="tb-sep" />
+          <label className="fm-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              value={filter}
+              placeholder="Rechercher dans ce dossier…"
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <div className="fm-crumbs">
+          <button className="crumb" onClick={() => nav('/')}>Ordinateur</button>
+          {parts.map((part, i) => {
+            const target = '/' + parts.slice(0, i + 1).join('/');
+            return (
+              <React.Fragment key={target}>
+                <span className="crumb-sep">›</span>
+                <button
+                  className={'crumb' + (i === parts.length - 1 ? ' current' : '')}
+                  onClick={() => i < parts.length - 1 && nav(target)}
+                >
+                  {part}
+                </button>
+              </React.Fragment>
+            );
+          })}
+          {path === '/corbeille' && (
+            <>
+              <span className="crumb-sep">›</span>
+              <button className="crumb current">Corbeille</button>
+            </>
+          )}
+        </div>
+
+        <div className="fm-grid-wrap">
+          {path === '/corbeille' ? (
+            <div className="fm-empty">
+              <div className="fm-empty-ico"><Icon name="trash" /></div>
+              <h3>La corbeille est vide</h3>
+              <p>Aucun fichier supprimé. Le portfolio est en sécurité.</p>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="fm-empty">
+              <div className="fm-empty-ico"><Icon name="folder" /></div>
+              <h3>Ce dossier est vide</h3>
+              <p>Essayez Documents → Projets.</p>
+            </div>
+          ) : (
+            <div className="fm-grid" tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && selected) {
+                  const node = items.find((n) => n.name === selected);
+                  if (node) openNode(node, joinPath(path, node.name));
+                }
+                if (e.key === 'Backspace') {
+                  e.preventDefault();
+                  nav(parentPath(path));
+                }
+              }}
+            >
+              {items.map((node) => {
+                const full = joinPath(path, node.name);
+                const meta = nodeIcon(node);
+                const info = node.type === 'dir' ? 'dossier' : node.hidden ? 'caché' : humanSize(node);
+                return (
+                  <button
+                    key={node.name}
+                    className={'file-item' + (selected === node.name ? ' sel' : '')}
+                    onClick={() => {
+                      if (isMobile()) openNode(node, full);
+                      else choose(node.name);
+                    }}
+                    onDoubleClick={() => openNode(node, full)}
+                    title={node.name}
+                  >
+                    <span className={'file-tile t-' + meta.tint}>
+                      <Icon name={meta.icon} />
+                    </span>
+                    <span className="file-name">{node.name}</span>
+                    <span className="file-meta">{info}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="fm-status">
+          <span>{path === '/corbeille' ? 'Corbeille vide' : `${dirCount} dossier${dirCount > 1 ? 's' : ''}, ${fileCount} fichier${fileCount > 1 ? 's' : ''}`}</span>
+          <span className="fm-selinfo">{selected || ''}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

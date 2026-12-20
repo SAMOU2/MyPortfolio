@@ -1,2 +1,158 @@
-# Portfolio
-Samou Megharba
+# Samuel OS — le portfolio de MEGHARBA SAMOU, en Parrot GNU/Linux
+
+Le portfolio n'est plus une page qui défile : c'est un **système d'exploitation simulé**
+qui démarre, demande une session, puis laisse explorer le parcours, les projets et le CV
+comme on fouille un vrai disque dur — avec un terminal, un gestionnaire de fichiers et un
+navigateur qui affiche le site.
+
+- **Interface et contenu en français**, utilisateur `samuel@parrot`, dossier personnel `/home/samuel`.
+- **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
+- **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
+- D'après **Parrot Security OS 6.2 « Lorikeet »** (MATE 1.26, Marco), palette vert néon / cyan sur bleu nuit.
+
+---
+
+## Démarrage
+
+```bash
+npm install        # dépendances
+npm run dev        # API :4000 + Vite :5173 (proxy /api)
+npm run build      # compile l'interface dans dist/
+npm start          # Express sert dist/ et l'API sur :4000
+npm test           # test de fumée jsdom : boot, login, 14 apps, terminal, mobile
+```
+
+En production, une seule commande suffit : `npm run preview` (build + serveur).
+Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
+
+## Le bureau
+
+| Étape | Ce qui se passe |
+| --- | --- |
+| **GRUB** | 4 entrées de démarrage (Parrot, mode recovery, mémoire, firmware) ; flèches + Entrée, ou « Passer ». |
+| **Kernel** | Journal de démarrage ligne à ligne (`systemd`, `parrot`, `NetworkManager`…). |
+| **Splash** | Logo Parrot, barre de progression, puis écran de session. |
+| **Connexion** | Carte de session « Samuel », mot de passe libre, bouton « Se connecter ». |
+| **Bureau** | Fonds d'écran, 10 icônes, panneau MATE en haut, barre des tâches en bas. |
+
+- **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
+  réseau, volume, horloge/calendrier, assistant, extinction.
+- **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), sélecteur de
+  4 espaces de travail, horloge.
+- **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
+  (Fichier, Édition, Affichage…) selon l'application, titre dynamique.
+- **Personnalisation** : Paramètres → thème (Echo, Breeze, Breeze Dark, Breeze Twilight,
+  Amber, Nord), 5 fonds d'écran, affichage des icônes du bureau, animations.
+- **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
+
+## Applications
+
+| Application | Ce qu'elle contient |
+| --- | --- |
+| **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Dossiers réels, fil d'Ariane, vue liste/grille, fichiers cachés. |
+| **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
+| **Navigateur** | Le portfolio **comme un site web** : accueil, Live Research, 7 projets, compétences, contact, CV — onglets, historique, barre d'URL. |
+| **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
+| **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
+| **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |
+| **Visionneuse** | Images du dossier `/home/samuel/Images`. |
+| **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
+| **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
+| **Paramètres** | Thèmes avec aperçu, fonds d'écran, options du bureau, réinitialisation. |
+| **Réseau** | Interfaces, Wi-Fi, VPN, pare-feu — clin d'œil Parrot. |
+| **À propos** | Fiche système, stack, crédits. |
+| **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
+| **Bienvenue** | Visite guidée du bureau à la première connexion. |
+
+## Le terminal
+
+```
+help · ls · cd · pwd · cat · tree · open · projects · skills · parcours · contact
+stats · about · status · neofetch · whoami · id · uname · date · uptime · ps
+free · df · ping · nmap · sudo · apt · theme · wallpaper · history · clear · exit
+lock · reboot · poweroff · matrix
+```
+
+Quelques exemples :
+
+```bash
+cd Documents/Projets/GTB && cat README.md
+open gtb            # ouvre la fiche du projet dans le navigateur
+open cv             # ouvre le CV
+theme twilight      # change de thème
+wallpaper aurora    # change de fond d'écran
+neofetch            # logo Parrot + configuration
+ping github.com     # latence simulée
+nmap -sV localhost  # clin d'œil cybersécurité
+status              # interroge /api/status
+```
+
+Tabulation pour compléter les chemins et les commandes, ↑/↓ pour l'historique.
+
+## Arborescence
+
+```
+/                       Système de fichiers
+├── etc, usr, var…      entrées système (lecture)
+├── home/samuel
+│   ├── Bureau          raccourcis du bureau
+│   ├── Documents
+│   │   ├── Projets     les 7 projets, un dossier par projet (README, captures)
+│   │   ├── Parcours    cursus, diplômes, certifications
+│   │   ├── Competences langages, outils, domaines
+│   │   └── Contact     coordonnées
+│   ├── Images          avatar, logo, fonds d'écran
+│   └── Téléchargements CV, archives
+└── corbeille
+```
+
+Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
+(`fsTree`) est générée à partir des mêmes données que l'API.
+
+## API Express
+
+| Route | Réponse |
+| --- | --- |
+| `GET /api/health` | État minimal du service |
+| `GET /api/profile` | Identité, coordonnées, liens |
+| `GET /api/projects` | Les 7 projets et leurs métadonnées |
+| `GET /api/skills` | Compétences, parcours, langues, statistiques |
+| `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
+| `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
+
+Le serveur sert `dist/` avec repli SPA, et renvoie une 404 JSON pour les routes API inconnues.
+
+## Structure du projet
+
+```
+index.html               entrée Vite (favicon = logo Parrot)
+server/index.js          API Express + fichiers statiques
+src/main.jsx             montage React
+src/App.jsx              machine d'états boot → login → bureau (+ verrouillage/extinction)
+src/os/data.js           source de vérité : profil, projets, compétences, thèmes, arborescence
+src/os/os.jsx            contexte bureau : fenêtres, espaces, préférences, notifications
+src/os/icons.jsx         icônes SVG (aucune dépendance)
+src/components/          Boot, Login, Window, panneaux, icônes, toasts, graphiques
+src/apps/                les 14 applications + registre
+src/styles/os.css        feuille unique (bureau + applications + responsive)
+public/assets/           parrot.png, samuel.jpg, wallpaper.jpg
+public/legacy/           ancienne version du site, toujours accessible
+scripts/smoke-test.mjs   test de fumée jsdom
+```
+
+## Notes
+
+- **Mobile** : les fenêtres s'ouvrent en plein écran sous 760 px, les icônes passent en grille,
+  les panneaux se simplifient, les menus Système/Assistant s'effacent sous 520 px.
+- **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
+- Les messages envoyés via le formulaire sont stockés côté serveur uniquement
+  (`server/data/messages.jsonl`, ignoré par Git).
+- Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
+  connexion, les 14 applications, les commandes du terminal, le formulaire, les thèmes,
+  le verrouillage, les fenêtres, les espaces de travail et l'affichage mobile.
+
+## Contact
+
+MEGHARBA SAMOU — Ingénieur en Génie Logiciel, Cybersécurité · OSINT · Développement
+Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
+[github.com/SAMOU2](https://github.com/SAMOU2) · [samou2.github.io](https://samou2.github.io)
