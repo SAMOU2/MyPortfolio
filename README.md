@@ -160,7 +160,7 @@ src/components/          Boot, Login, Window, panneaux, icônes, toasts, graphiq
 src/apps/                les 15 applications + registre
 src/os/media.js          médiathèque : import, liste, suppression, repli local
 src/styles/os.css        feuille unique (bureau + applications + responsive)
-public/assets/           parrot.png, samuel.jpg, wallpaper.jpg
+public/assets/           CV_Megharba_Samou.pdf, samuel.jpg, fonds d'écran
 public/legacy/           ancienne version du site, toujours accessible
 scripts/smoke-test.mjs   test de fumée jsdom
 ```
@@ -217,6 +217,6 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ## Contact
 
-MEGHARBA SAMOU — Ingénieur en Génie Logiciel, Cybersécurité · OSINT · Développement
+MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
 [github.com/SAMOU2](https://github.com/SAMOU2) · [samou2.github.io](https://samou2.github.io)

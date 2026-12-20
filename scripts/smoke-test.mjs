@@ -342,6 +342,16 @@ try {
   check(!!$('.win.app-projects'), 'Projets ouvert');
   check(!!$('.win.app-browser'), 'Navigateur ouvert');
   check(!!$('.win.app-cv'), 'CV ouvert');
+  const cvText = $('.win.app-cv')?.textContent || '';
+  check(
+    /MS-Transformer/.test(cvText) && /CodeAlpha/.test(cvText) && /Ghidra/.test(cvText),
+    'CV aligné sur le vrai curriculum (projets, stages, certifications)'
+  );
+  check(
+    !!$('.win.app-cv a[href="/assets/CV_Megharba_Samou.pdf"]'),
+    'CV : PDF d’origine téléchargeable'
+  );
+  check(/\+213 799 655 134/.test(cvText), 'CV : téléphone réel du curriculum');
   check(!!$('.win.app-contact'), 'Contact ouvert');
   check(!!$('.win.app-network'), 'Réseau ouvert');
 

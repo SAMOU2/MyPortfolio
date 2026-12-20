@@ -1,7 +1,15 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { education, languages, profile, skills, stats } from '../os/data.js';
+import {
+  certifications,
+  cvProjects,
+  education,
+  experiences,
+  languages,
+  profile,
+  skills
+} from '../os/data.js';
 
 const CV_CSS = `
 .cv-doc {
@@ -47,6 +55,8 @@ const CV_CSS = `
 .cv-langs { width: 100%; border-collapse: collapse; font-size: 9.6pt; }
 .cv-langs td { padding: 2px 0; color: #3d515c; }
 .cv-langs td:last-child { text-align: right; color: #58707c; }
+.cv-toolbar a.btn { text-decoration: none; }
+.cv-item { break-inside: avoid; }
 .cv-foot { margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--line);
   display: flex; justify-content: space-between; font-size: 8.4pt; color: #6b818c; }
 @media print {
@@ -86,10 +96,13 @@ export default function CV({ win }) {
     <div className="cv">
       <style>{CV_CSS}</style>
       <div className="cv-toolbar">
-        <span className="cv-file"><Icon name="pdf" /> CV_MEGHARBA_SAMOU.pdf</span>
+        <span className="cv-file"><Icon name="pdf" /> CV_Megharba_Samou.pdf</span>
         <span className="ed-spacer" />
+        <a className="btn btn-sm btn-ghost" href="/assets/CV_Megharba_Samou.pdf" download>
+          <Icon name="download" /> Télécharger le PDF
+        </a>
         <button className="btn btn-sm" onClick={print}>
-          <Icon name="download" /> Imprimer / PDF
+          <Icon name="text" /> Imprimer
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => os.openApp('contact')}>
           <Icon name="mail" /> Me contacter
@@ -101,21 +114,20 @@ export default function CV({ win }) {
           <header className="cv-head">
             <div>
               <h1>{profile.fullName}</h1>
-              <p className="cv-role">Ingénieur en Génie Logiciel · Cybersécurité &amp; OSINT</p>
+              <p className="cv-role">Étudiant en génie logiciel · Cybersécurité &amp; Blockchain</p>
             </div>
             <div className="cv-contact">
+              <span>{profile.email}</span>
+              <span>{profile.phone}</span>
               <span>{profile.location}</span>
+              <span>{profile.website}</span>
+              <span>credly.com/users/megharba-samou</span>
             </div>
           </header>
 
           <section className="cv-section">
             <h2>Profil</h2>
-            <p>
-              Étudiant ingénieur en informatique (génie logiciel) à l’université Abderrahmane Mira de
-              Béjaïa, spécialisé dans le développement d’applications complètes et la sécurité
-              offensive. {stats.projects} projets publics — applications Java/JavaFX, outils de
-              pentest, compilateur et analyse de données en C.
-            </p>
+            <p>{profile.bio}</p>
           </section>
 
           <section className="cv-section">
@@ -127,17 +139,37 @@ export default function CV({ win }) {
                   <span>{e.year}</span>
                 </div>
                 <div className="cv-item-sub">{e.place}</div>
-                <p>{e.desc}</p>
+              </div>
+            ))}
+          </section>
+
+          <section className="cv-section">
+            <h2>Expérience</h2>
+            {experiences.map((x) => (
+              <div className="cv-item" key={x.role + x.org}>
+                <div className="cv-item-head">
+                  <b>{x.role}</b>
+                  <span>{x.year}</span>
+                </div>
+                <div className="cv-item-sub">{x.org} — {x.place}</div>
+                <ul className="cv-list">
+                  {x.bullets.map((b) => <li key={b}>{b}</li>)}
+                </ul>
               </div>
             ))}
           </section>
 
           <section className="cv-section">
             <h2>Projets</h2>
-            <p>
-              Les {stats.projects} projets publics sont détaillés dans le dossier <b>Projets</b> du
-              bureau et dans l’application <b>Projets</b>.
-            </p>
+            {cvProjects.map((pr) => (
+              <div className="cv-item" key={pr.name}>
+                <div className="cv-item-head">
+                  <b>{pr.name}</b>
+                  <span>{pr.tag}</span>
+                </div>
+                <p>{pr.desc}</p>
+              </div>
+            ))}
           </section>
 
           <div className="cv-cols">
@@ -145,11 +177,15 @@ export default function CV({ win }) {
               <h2>Compétences</h2>
               <p><b>Langages</b></p>
               <div className="cv-tags">
-                {skills.dev.map((s) => <span key={s}>{s}</span>)}
+                {skills.dev.map((t) => <span key={t}>{t}</span>)}
               </div>
-              <p style={{ marginTop: '8px' }}><b>Expertise &amp; outils</b></p>
+              <p style={{ marginTop: '8px' }}><b>Outils &amp; systèmes</b></p>
               <div className="cv-tags">
-                {skills.tools.map((s) => <span key={s}>{s}</span>)}
+                {skills.tools.map((t) => <span key={t}>{t}</span>)}
+              </div>
+              <p style={{ marginTop: '8px' }}><b>Expertise</b></p>
+              <div className="cv-tags">
+                {(skills.expertise || []).map((t) => <span key={t}>{t}</span>)}
               </div>
             </section>
 
@@ -165,17 +201,22 @@ export default function CV({ win }) {
                   ))}
                 </tbody>
               </table>
-              <h2 style={{ marginTop: '12px' }}>Centres d’intérêt</h2>
-              <ul className="cv-list">
-                <li>Cybersécurité &amp; OSINT</li>
-                <li>Architecture logicielle</li>
-                <li>CTF et laboratoires d’entraînement</li>
-              </ul>
+
+              <h2 style={{ marginTop: '12px' }}>Certifications <span style={{ textTransform: 'none', letterSpacing: 0 }}>2023 — présent</span></h2>
+              {certifications.map((c) => (
+                <div className="cv-item" key={c.group}>
+                  <div className="cv-item-sub">{c.group}</div>
+                  <ul className="cv-list">
+                    {c.items.map((i) => <li key={i}>{i}</li>)}
+                  </ul>
+                </div>
+              ))}
             </section>
           </div>
 
           <footer className="cv-foot">
-            <span>Portfolio : samou2.github.io</span>
+            <span>{profile.website}</span>
+            <span>Mise à jour : décembre 2026</span>
           </footer>
         </article>
       </div>
