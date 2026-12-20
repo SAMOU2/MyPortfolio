@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState
 } from 'react';
-import { initialNotifications, themes, wallpapers } from './data.js';
+import { initialNotifications, themes, wallpapers, projects as baseProjects } from './data.js';
 
 const OSContext = createContext(null);
 export const useOS = () => useContext(OSContext);
@@ -23,6 +23,7 @@ const DEFAULT_PREFS = {
   clock24: true,
   customWalls: [],
   hiddenWalls: [],
+  customProjects: [],
   volume: 80,
   muted: false,
   brightness: 100,
@@ -247,6 +248,29 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
 
   const resetPrefs = useCallback(() => setPrefsState({ ...DEFAULT_PREFS }), []);
 
+  /* projets ajoutés depuis l'application Projets : ils vivent dans les préférences,
+     donc ils survivent au rechargement comme les autres réglages */
+  const addProject = useCallback((project) => {
+    setPrefsState((prev) => ({
+      ...prev,
+      customProjects: [...(prev.customProjects || []), project],
+      v: PREFS_VERSION
+    }));
+  }, []);
+
+  const removeProject = useCallback((id) => {
+    setPrefsState((prev) => ({
+      ...prev,
+      customProjects: (prev.customProjects || []).filter((p) => p.id !== id),
+      v: PREFS_VERSION
+    }));
+  }, []);
+
+  const projects = useMemo(
+    () => [...baseProjects, ...(prefs.customProjects || [])],
+    [prefs.customProjects]
+  );
+
   const openApp = useCallback(
     (appId, args = {}, opts = {}) => {
       const meta = registry[appId];
@@ -345,6 +369,9 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     prefs,
     setPrefs,
     resetPrefs,
+    projects,
+    addProject,
+    removeProject,
     toasts,
     toast,
     notifications,

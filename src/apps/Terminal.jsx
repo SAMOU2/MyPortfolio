@@ -75,6 +75,7 @@ const ART_COLOR = '#3ddc84';
 
 export default function Terminal({ win }) {
   const os = useOS();
+  const projects = os.projects;
   const [cwd, setCwd] = useState(win.args?.cwd || '/home/samuel');
   const [lines, setLines] = useState([]);
   const [input, setInput] = useState('');
