@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Samuel OS — interface inspirée de Parrot GNU/Linux (MATE / Echo)
+   Samuel OS — interface inspirée de ParrotOS 7.5 (KDE Plasma / Echo)
    ========================================================================== */
 
 :root {
@@ -1168,7 +1168,6 @@ kbd {
 .power-screen h1 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.06em; }
 .power-screen p { margin: 0; color: #8ea3ab; font-size: 12.5px; max-width: 420px; line-height: 1.7; }
 .power-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
-.power-credit { margin-top: 26px; font-size: 10.5px; color: #5e737b; font-family: var(--mono); }
 .power-screen.sleep { cursor: pointer; background: #010304; }
 .sleep-moon { color: #6f8891; }
 .sleep-moon .ico { width: 46px; height: 46px; }
@@ -1725,12 +1724,6 @@ kbd {
 .sys-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .sys-title h2 { margin: 0; font-size: 17px; font-weight: 500; }
 .sys-title p { margin: 1px 0 0; font-size: 10.5px; color: #8ea3ab; }
-.api-pill { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #8ea3ab; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 99px; padding: 4px 10px; }
-.api-pill i { width: 5px; height: 5px; border-radius: 50%; background: #8ea3ab; }
-.api-pill.on { color: #8fe3ae; border-color: rgba(61, 220, 132, 0.3); }
-.api-pill.on i { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
-.api-pill.off { color: #ffb4b4; border-color: rgba(255, 120, 120, 0.3); }
-.api-pill.off i { background: #ff8f8f; }
 .sys-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
 .stat-card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 13px; display: flex; flex-direction: column; gap: 2px; position: relative; }
 .stat-ico { position: absolute; right: 11px; top: 11px; color: #6d838c; }

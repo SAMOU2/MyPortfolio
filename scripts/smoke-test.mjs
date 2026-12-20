@@ -197,6 +197,8 @@ try {
   await openFromMenu('Visionneuse d’images');
   check(!!$('.win.app-settings'), 'Paramètres ouvert via le menu');
   check(!!$('.win.app-system'), 'Moniteur système ouvert');
+  const sysText = $('.win.app-system')?.textContent || '';
+  check(!sysText.includes('Samuel OS ·') && !sysText.includes('Service du portfolio en ligne'), 'Moniteur allégé (pas de sous-titre ni de pastille)');
   check(!!$('.win.app-about'), 'À propos ouvert');
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
@@ -256,6 +258,7 @@ try {
   click(homeBtn);
   await wait(120);
   check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
+  check(($('.win.app-files .win-chip')?.textContent || '').trim() === 'Dolphin', 'Fichiers estampillé Dolphin');
   const crumbs = [...filesWin.querySelectorAll('.crumb')].map((n) => n.textContent).join(' › ');
   check(!/home|samuel/.test(crumbs) && crumbs.includes('Dossier personnel'), 'fil d’Ariane sans chemin');
   const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>

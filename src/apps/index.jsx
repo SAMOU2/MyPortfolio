@@ -127,7 +127,7 @@ const apps = {
     component: Welcome
   },
   files: {
-    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, chip: 'Caja', group: 'Système',
+    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, chip: 'Dolphin', group: 'Système',
     component: Files, menus: filesMenus
   },
   terminal: {
@@ -151,7 +151,7 @@ const apps = {
     component: Contact
   },
   editor: {
-    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, chip: 'Pluma', group: 'Accessoires',
+    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, chip: 'Kate', group: 'Accessoires',
     component: Editor, keyOf: (args) => 'editor:' + ((args && args.path) || 'sans-titre'), menus: editorMenus
   },
   image: {

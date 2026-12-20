@@ -334,7 +334,7 @@ export default function Terminal({ win }) {
         out(txt('    PID TTY          TIME CMD'));
         out(txt('   1201 tty1     00:00:00 zsh'));
         out(txt('   1277 tty1     00:00:00 express'));
-        out(txt('   1302 tty1     00:00:02 mate-terminal'));
+        out(txt('   1302 tty1     00:00:02 kitty'));
         break;
       case 'free':
         out(txt('               total        used        free      shared  buff/cache'));

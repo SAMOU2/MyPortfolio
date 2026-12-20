@@ -46,12 +46,7 @@ export default function SystemApp({ win }) {
           <span className="sys-ico"><Icon name="chart" /></span>
           <div>
             <h2>Moniteur système</h2>
-            <p>Samuel OS · {system.distro}</p>
           </div>
-        </div>
-        <div className={'api-pill ' + (api?.status === 'online' ? 'on' : api ? 'off' : '')}>
-          <i />
-          {api ? (api.status === 'online' ? 'Service du portfolio en ligne' : 'API hors ligne') : 'Connexion à l’API…'}
         </div>
       </header>
 
