@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { daysSince, education, profile, projects, skills, stats } from '../os/data.js';
+import { daysSince, education, profile, skills } from '../os/data.js';
 
 const normalize = (s) =>
   s
@@ -12,6 +12,7 @@ const normalize = (s) =>
 let msgSeq = 0;
 
 function answer(input, os) {
+  const projects = os.projects;
   const q = normalize(input);
   const has = (...words) => words.some((w) => q.includes(normalize(w)));
 
@@ -139,7 +140,7 @@ function answer(input, os) {
 
   if (has('stage', 'alternance', 'emploi', 'recrut', 'disponible', 'embauche')) {
     return {
-      text: `Samuel est ouvert aux stages, alternances et opportunités en développement logiciel ou cybersécurité. ${daysSince(profile.startDate)} jours de pratique, ${stats.projects} projets publics. Le formulaire de contact est le plus direct.`,
+      text: `Samuel est ouvert aux stages, alternances et opportunités en développement logiciel ou cybersécurité. ${daysSince(profile.startDate)} jours de pratique, ${os.projects.length} projets publics. Le formulaire de contact est le plus direct.`,
       actions: [
         { label: 'Le contacter', app: 'contact' },
         { label: 'CV', app: 'cv' }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { projects } from '../os/data.js';
+import { useOS } from '../os/os.jsx';
 import { getClient } from '../os/client.js';
 
 /* Démarrage façon console : chaque ligne décrit réellement la machine du
@@ -57,6 +57,7 @@ function buildBoot(client) {
 }
 
 export default function Boot({ onDone }) {
+  const os = useOS();
   const [progress, setProgress] = useState(0);
   const [client, setClient] = useState(null);
   const lines = useMemo(() => buildBoot(client), [client]);
@@ -133,7 +134,7 @@ export default function Boot({ onDone }) {
           {progress < 100 && <span className="bash-cursor">▍</span>}
           {done && (
             <p className="bash-status">
-              <span className="bash-ok">[ OK ]</span> session prête — {projects.length} projets ·{' '}
+              <span className="bash-ok">[ OK ]</span> session prête — {os.projects.length} projets ·{' '}
               {client ? client.os : ''} · {client ? client.browser : ''}
             </p>
           )}

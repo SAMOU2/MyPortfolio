@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, projects, techChart, stats, daysSince } from '../os/data.js';
+import { profile, techChart, stats, daysSince } from '../os/data.js';
 import { Donut } from '../components/Charts.jsx';
 import {
   bytes,
@@ -57,7 +57,7 @@ export default function SystemApp({ win }) {
       <div className="sys-stats">
         <div className="stat-card">
           <span className="stat-ico"><Icon name="projects" /></span>
-          <b>{projects.length}</b>
+          <b>{os.projects.length}</b>
           <span>Projets</span>
         </div>
         <div className="stat-card">

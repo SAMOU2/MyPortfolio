@@ -5,7 +5,6 @@ import {
   daysSince,
   findProjectByUrl,
   profile,
-  projects,
   stats,
 } from '../os/data.js';
 import { Sparkline } from '../components/Charts.jsx';
@@ -64,23 +63,30 @@ const newTabDef = () => ({
   icon: 'plus'
 });
 
-function initialTabs(args) {
+function initialTabs(args, list) {
   const base = [HOME, LIVE];
   if (args?.project) {
-    const p = projects.find((x) => x.id === args.project);
+    const p = list.find((x) => x.id === args.project);
     if (p) base.push(projectTab(p));
   } else if (args?.remote) {
-    const p = findProjectByUrl(args.remote);
-    base.push(p ? projectTab(p) : externalTab(args.remote));
+    const byUrl =
+      list.find(
+        (x) =>
+          (x.links && x.links.site && args.remote.startsWith(x.links.site)) ||
+          (x.links && x.links.repo && args.remote.startsWith(x.links.repo))
+      ) || findProjectByUrl(args.remote);
+    base.push(byUrl ? projectTab(byUrl) : externalTab(args.remote));
   }
   return base;
 }
 
 export default function Browser({ win }) {
   const os = useOS();
-  const [tabs, setTabs] = useState(() => initialTabs(win.args));
+  /* projets fournis par le contexte : les projets ajoutés apparaissent ici aussi */
+  const projects = os.projects;
+  const [tabs, setTabs] = useState(() => initialTabs(win.args, projects));
   const [active, setActive] = useState(() => {
-    const initial = initialTabs(win.args);
+    const initial = initialTabs(win.args, projects);
     return initial[initial.length - 1].id;
   });
   const [back, setBack] = useState([]);
@@ -241,7 +247,7 @@ export default function Browser({ win }) {
           <a className="site-btn ghost" href="/assets/CV_Megharba_Samou.pdf" download>Télécharger le CV</a>
         </div>
         <dl className="site-stats">
-          <div><dt>{stats.projects}</dt><dd>projets</dd></div>
+          <div><dt>{projects.length}</dt><dd>projets</dd></div>
           <div><dt>{stats.years}</dt><dd>années d’expérience</dd></div>
           <div><dt>{stats.pulls}</dt><dd>pull requests</dd></div>
           <div><dt>{daysSince(profile.startDate)}</dt><dd>jours de code</dd></div>

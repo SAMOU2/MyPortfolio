@@ -171,6 +171,11 @@ const setValue = (input, value) => {
 };
 const key = (el, k) =>
   el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+const setSelect = (el, value) => {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+  setter.call(el, value);
+  el.dispatchEvent(new window.Event('change', { bubbles: true }));
+};
 
 /* Le serveur Express est un vrai processus Node : on le démarre pour vérifier
    qu'il s'importe et répond (un export manquant dans data.js casse tout ici). */
@@ -708,6 +713,63 @@ try {
     [...projectsWin.querySelectorAll('.chip')].some((c) => c.textContent === 'Blockchain'),
     'catégorie Blockchain disponible'
   );
+
+  /* ajout d'un projet : créé dans la collection, persisté, puis supprimable */
+  const beforeCount = projectsWin.querySelectorAll('.pj-card').length;
+  click(projectsWin.querySelector('.pj-new'));
+  await wait(140);
+  const pjModal = $('.pj-modal');
+  check(!!pjModal, 'formulaire d’ajout de projet');
+  if (pjModal) {
+    const pjInputs = pjModal.querySelectorAll('.pj-modal-body input');
+    const pjAreas = pjModal.querySelectorAll('.pj-modal-body textarea');
+    setValue(pjInputs[0], 'Port Scanner');
+    setSelect(pjModal.querySelector('select'), 'cyber');
+    setValue(pjInputs[1], 'Python, Nmap');
+    setValue(pjInputs[2], 'Scanner de ports pédagogique écrit en Python.');
+    setValue(pjAreas[0], 'Analyse des ports ouverts et bannière des services.');
+    setValue(pjAreas[1], 'Scan TCP\nExport JSON');
+    setValue(pjInputs[3], 'https://example.org/port-scanner');
+    await wait(100);
+    click(pjModal.querySelector('.pj-modal-foot button[type="submit"]'));
+    await wait(180);
+
+    check(!$('.pj-modal'), 'formulaire refermé après ajout');
+    check(projectsWin.textContent.includes('Port Scanner'), 'projet ajouté à la collection');
+    check(
+      projectsWin.querySelectorAll('.pj-card').length === beforeCount + 1,
+      'la grille compte un projet de plus'
+    );
+    const customCard = [...projectsWin.querySelectorAll('.pj-card')].find((c) =>
+      c.textContent.includes('Port Scanner')
+    );
+    check(!!customCard?.querySelector('.pj-remove'), 'projet ajouté marqué comme supprimable');
+    check(
+      customCard?.querySelectorAll('.tag')?.length === 2,
+      'technologies du projet ajouté affichées'
+    );
+    const stored = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+    check(
+      Array.isArray(stored.customProjects) && stored.customProjects.length === 1,
+      'projet ajouté enregistré dans les préférences'
+    );
+
+    /* visible aussi sur le site vitrine et dans la recherche */
+    setValue(projectsWin.querySelector('.pj-search input'), 'Port Scanner');
+    await wait(100);
+    check(projectsWin.textContent.includes('Port Scanner'), 'recherche du projet ajouté');
+    setValue(projectsWin.querySelector('.pj-search input'), '');
+    await wait(100);
+
+    if (customCard) click(customCard.querySelector('.pj-remove'));
+    await wait(160);
+    check(!projectsWin.textContent.includes('Port Scanner'), 'projet ajouté supprimé');
+    const stored2 = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+    check(
+      Array.isArray(stored2.customProjects) && stored2.customProjects.length === 0,
+      'suppression enregistrée'
+    );
+  }
 
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');

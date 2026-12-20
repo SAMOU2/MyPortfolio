@@ -1590,6 +1590,57 @@ kbd {
 .pj-empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: #7f939b; font-size: 12px; }
 .pj-empty .ico { width: 34px; height: 34px; margin: 0 auto 8px; opacity: 0.5; }
 
+/* --- ajout d'un projet à la collection --- */
+.pj-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pj-new { height: 32px; }
+.pj-new .ico { width: 14px; height: 14px; }
+.pj-card.custom { border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+.pj-remove { color: #ffb4b4; }
+.pj-remove:hover { color: #fff; background: rgba(255, 90, 90, 0.18); border-color: rgba(255, 120, 120, 0.4); }
+
+.pj-modal-layer {
+  position: fixed; inset: 0; z-index: 2300;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(3, 6, 10, 0.62);
+  backdrop-filter: blur(3px);
+}
+.pj-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 90px);
+  display: flex; flex-direction: column;
+  background: var(--win-bg);
+  border: 1px solid var(--win-border);
+  border-radius: 12px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+  animation: dropIn 0.16s ease;
+}
+.pj-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pj-modal-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.pj-modal-x {
+  width: 26px; height: 26px; display: grid; place-items: center;
+  border: 1px solid transparent; background: none; color: #93a3b8; border-radius: 6px;
+}
+.pj-modal-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.pj-modal-x .ico { width: 13px; height: 13px; }
+.pj-modal-body { padding: 14px; overflow: auto; }
+.pj-modal .field { margin-bottom: 10px; }
+.pj-modal .field select {
+  background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px; padding: 9px 11px; color: #eef5f8; font-size: 12.5px; outline: none;
+}
+.pj-modal .field select:focus { border-color: var(--accent); }
+.pj-modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pj-modal-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 12px 14px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 620px) {
+  .pj-modal-row { grid-template-columns: 1fr; }
+}
+
 /* ------------------------------------------------------------- NAVIGATEUR */
 .br { display: flex; flex-direction: column; height: 100%; background: #0b1218; }
 .br-tabbar { background: #0f181f; border-bottom: 1px solid rgba(0, 0, 0, 0.5); padding: 5px 6px 0; }
