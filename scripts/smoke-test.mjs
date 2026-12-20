@@ -1241,6 +1241,35 @@ try {
     'centre de contrôle fluide (aucun débordement horizontal)'
   );
   check(/\.panel-drop \{[^}]*overflow-x: hidden/.test(css), 'menus du panneau sans défilement latéral');
+
+  log('\n22b. Téléphones : tous les formats de la fiche (5,8" → 6,9")');
+  const phones = [
+    [320, 568, 'très compact · iPhone SE'],
+    [360, 780, 'compact · Galaxy S25'],
+    [375, 667, 'compact · iPhone 16e (375)'],
+    [390, 844, 'compact · iPhone 16e / Pixel 8a'],
+    [412, 915, 'standard · Pixel 8a / S25 Ultra'],
+    [428, 926, 'standard · iPhone 17'],
+    [430, 932, 'grand · iPhone 17 Pro Max'],
+    [480, 1024, 'limite portrait / tablette'],
+    [844, 390, 'paysage · 844 × 390'],
+    [932, 430, 'paysage · iPhone 17 Pro Max']
+  ];
+  for (const [w, h, name] of phones) {
+    Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: h, configurable: true });
+    window.dispatchEvent(new window.Event('resize'));
+    await wait(70);
+    const shell = $('.panel.top') && $('.panel.bottom') && $('.desktop-icons');
+    const win = doc.querySelector('.win');
+    check(!!shell, `bureau monté en ${w}×${h} (${name})`);
+    check(!!win, `fenêtre rendue en ${w}×${h} (${name})`);
+  }
+  check(/:root \{[^}]*--panel-top: calc\(32px \+ env\(safe-area-inset-top/.test(css), 'encoche iOS prise en compte (zones sûres)');
+  check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
+  check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
+  check(/clamp\(21px, 7\.6vw, 30px\)/.test(css), 'titres fluides avec clamp()');
+  check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
