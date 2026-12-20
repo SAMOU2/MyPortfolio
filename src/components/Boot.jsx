@@ -84,23 +84,30 @@ export default function Boot({ onDone }) {
       </button>
 
       <div className="bash-term" role="log" aria-label="Démarrage du système">
-        <div className="bash-head">
-          <span className="bash-dots" aria-hidden="true"><i /><i /><i /></span>
-          <span className="bash-title">bash — {profile.user}@{shortHost}</span>
-        </div>
-
         <div className="bash-body">
+          <p className="bash-line bash-kernel">
+            <span className="bash-tag">[ 0.000000 ]</span>{' '}
+            <span className="bash-cmd">
+              {host && host.host
+                ? `Linux version ${host.host.kernel} (${host.host.arch}) — ${host.host.distro.replace(/\s*\(.*\)$/, '')}`
+                : 'Linux version — lecture du noyau…'}
+            </span>
+          </p>
+          <p className="bash-line bash-kernel">
+            <span className="bash-tag">[ 0.000000 ]</span>{' '}
+            <span className="bash-cmd">Command line: BOOT_IMAGE=/vmlinuz root=/dev/root rw quiet samuel-os=1</span>
+          </p>
           <p className="bash-line">
-            <span className="bash-prompt">samuel@samuel-os</span>
-            <span className="bash-path">~</span>
-            <span className="bash-cmd">$ bash /usr/local/bin/samuel-os-boot</span>
+            <span className="bash-prompt">root@{shortHost}</span>
+            <span className="bash-path">~#</span>
+            <span className="bash-cmd">bash /usr/local/bin/samuel-os-boot</span>
           </p>
           {lines.slice(0, revealed).map((l, i) => (
             <div className="bash-block" key={i}>
               <p className="bash-line">
-                <span className="bash-prompt">samuel@samuel-os</span>
-                <span className="bash-path">~</span>
-                <span className="bash-cmd">$ {l.cmd}</span>
+                <span className="bash-prompt">root@{shortHost}</span>
+                <span className="bash-path">~#</span>
+                <span className="bash-cmd">{l.cmd}</span>
               </p>
               {String(l.out)
                 .split('\n')
@@ -117,10 +124,10 @@ export default function Boot({ onDone }) {
             </p>
           )}
         </div>
+      </div>
 
-        <div className="bash-bar">
-          <span style={{ width: progress + '%' }} />
-        </div>
+      <div className="bash-bar">
+        <span style={{ width: progress + '%' }} />
       </div>
     </div>
   );

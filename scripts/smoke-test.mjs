@@ -180,6 +180,8 @@ try {
   check(fs.existsSync('public/assets/wallpaper-sharingan.jpg'), 'fond Sharingan disponible');
   await wait(1300);
   const bootLog = $('.bash-body')?.textContent || '';
+  check(!$('.bash-head') && !$('.bash-dots'), 'démarrage sans cadre de fenêtre (console plein écran)');
+  check(/Linux version/.test(bootLog), 'ligne noyau réelle en tête de console');
   check(/uname -srm/.test(bootLog), 'commandes bash exécutées au démarrage');
   check(/smoke-host/.test(bootLog) && /PRETTY_NAME="Debian/.test(bootLog), 'sorties bash réelles (hôte + distribution)');
   await wait(2700);
