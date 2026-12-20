@@ -39,6 +39,10 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
+- **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
+  contrôle, réseau, volume, date/heure, batterie ou secteur, notifications (badge), extinction,
+  corbeille et un chevron qui ouvre toutes les commandes du panneau — rien n'est hors d'atteinte,
+  même quand la place manque.
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
   réseau, volume, assistant, extinction et **centre de contrôle réel** : luminosité, veilleuse,
   « ne pas déranger », volume appliqué aux médias, état d'énergie et profil d'alimentation

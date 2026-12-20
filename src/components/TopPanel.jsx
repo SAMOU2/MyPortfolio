@@ -3,6 +3,7 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import { clock, useConnectionTest, useNetworkInfo, useSystemInfo } from '../os/sysinfo.js';
+import { listDir } from '../os/data.js';
 
 /* clé locale AAAA-MM-JJ (pas de décalage UTC) */
 const dayKey = (d) =>
@@ -139,6 +140,8 @@ export default function TopPanel() {
   });
   const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 
+  const trashCount = listDir('/corbeille').length;
+
   const monthLabel = `${MONTHS_FR[calMonth.getMonth()]} ${calMonth.getFullYear()}`;
   const firstDay = (new Date(calMonth.getFullYear(), calMonth.getMonth(), 1).getDay() + 6) % 7;
   const daysInMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
@@ -202,68 +205,130 @@ export default function TopPanel() {
             </button>
           ))}
         </div>
-        <button className="tray-btn assistant-btn" title="Assistant Samuel" onClick={() => openApp('assistant')}>
-          <Icon name="bot" />
-        </button>
-        <button
-          className={'tray-btn' + (panel === 'notif' ? ' active' : '')}
-          title="Notifications"
-          onClick={(e) => toggle('notif', e)}
-        >
-          <Icon name="bell" />
-          {os.notifications.length > 0 && <span className="tray-badge">{os.notifications.length}</span>}
-        </button>
-        <button
-          className={'tray-btn' + (panel === 'net' ? ' active' : '')}
-          title="Réseau"
-          onClick={(e) => toggle('net', e)}
-        >
-          <Icon name="wifi" />
-        </button>
-        <button
-          className={'tray-btn' + (panel === 'vol' ? ' active' : '')}
-          title="Volume"
-          onClick={(e) => toggle('vol', e)}
-        >
-          <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
-        </button>
-        <button
-          className={'tray-battery' + (panel === 'cc' ? ' active' : '')}
-          title={
-            battery
-              ? `Batterie ${battery.percent ?? '—'} % · ${battery.state || 'état inconnu'}`
-              : ac
-                ? 'Sur secteur'
-                : 'Aucune batterie détectée'
-          }
-          onClick={(e) => toggle('cc', e)}
-        >
-          <Icon name={battery ? 'battery' : 'power'} />
-          <span>{battery ? (battery.percent != null ? battery.percent + ' %' : '—') : ac ? 'secteur' : '—'}</span>
-        </button>
-        <button
-          className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
-          title="Centre de contrôle"
-          onClick={(e) => toggle('cc', e)}
-        >
-          <Icon name="config" />
-        </button>
-        <button
-          className={'tray-clock' + (panel === 'cal' ? ' active' : '')}
-          onClick={(e) => toggle('cal', e)}
-          title="Calendrier"
-        >
-          <b>{timeStr}</b>
-          <span>{dateStr}</span>
-        </button>
-        <button
-          className={'tray-btn' + (panel === 'power' ? ' active' : '')}
-          title="Éteindre"
-          onClick={(e) => toggle('power', e)}
-        >
-          <Icon name="power" />
-        </button>
+
+        <div className="tray-pill">
+          <button className="tray-btn assistant-btn" title="Assistant Samuel" onClick={() => openApp('assistant')}>
+            <Icon name="bot" />
+          </button>
+          <button
+            className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
+            title="Centre de contrôle"
+            onClick={(e) => toggle('cc', e)}
+          >
+            <Icon name="config" />
+          </button>
+          <button
+            className={'tray-btn' + (panel === 'net' ? ' active' : '')}
+            title="Réseau"
+            onClick={(e) => toggle('net', e)}
+          >
+            <Icon name="wifi" />
+          </button>
+          <button
+            className={'tray-btn' + (panel === 'vol' ? ' active' : '')}
+            title="Volume"
+            onClick={(e) => toggle('vol', e)}
+          >
+            <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
+          </button>
+
+          <button
+            className={'tray-clock' + (panel === 'cal' ? ' active' : '')}
+            onClick={(e) => toggle('cal', e)}
+            title={dateStr + ' · ' + timeStr}
+          >
+            <span className="tray-date">{dateStr}</span>
+            <b>{timeStr}</b>
+          </button>
+
+          <button
+            className={'tray-battery' + (panel === 'cc' ? ' active' : '')}
+            title={
+              battery
+                ? `Batterie ${battery.percent ?? '—'} % · ${battery.state || 'état inconnu'}`
+                : ac && ac.online
+                  ? 'Sur secteur'
+                  : 'Aucune batterie détectée'
+            }
+            onClick={(e) => toggle('cc', e)}
+          >
+            <Icon name={battery ? 'battery' : 'power'} />
+            <span>{battery ? (battery.percent != null ? battery.percent + ' %' : '—') : ac && ac.online ? 'secteur' : '—'}</span>
+          </button>
+
+          <button
+            className={'tray-btn' + (panel === 'notif' ? ' active' : '')}
+            title="Notifications"
+            onClick={(e) => toggle('notif', e)}
+          >
+            <Icon name="bell" />
+            {os.notifications.length > 0 && <span className="tray-badge">{os.notifications.length}</span>}
+          </button>
+
+          <button
+            className={'tray-btn' + (panel === 'power' ? ' active' : '')}
+            title="Éteindre"
+            onClick={(e) => toggle('power', e)}
+          >
+            <Icon name="power" />
+          </button>
+
+          <button
+            className="tray-btn tray-trash"
+            title="Corbeille"
+            onClick={() => openApp('files', { path: '/corbeille' })}
+          >
+            <Icon name="trash" />
+            {trashCount > 0 && <span className="tray-count">{trashCount}</span>}
+          </button>
+
+          <button
+            className={'tray-btn tray-more' + (panel === 'more' ? ' active' : '')}
+            title="Toutes les commandes du panneau"
+            onClick={(e) => toggle('more', e)}
+          >
+            <Icon name={panel === 'more' ? 'up' : 'down'} />
+          </button>
+        </div>
       </div>
+
+
+      {panel === 'more' && (
+        <div
+          className="panel-drop menu-more"
+          style={{ left: Math.max(6, Math.min(anchor - 200, window.innerWidth - 300)) }}
+        >
+          <div className="drop-label">Panneau</div>
+          <button className="drop-row" onClick={() => openApp('assistant')}>
+            <Icon name="bot" /> <span>Assistant Samuel</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('notif', e)}>
+            <Icon name="bell" /> <span>Notifications{os.notifications.length ? ` (${os.notifications.length})` : ''}</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('net', e)}>
+            <Icon name="wifi" /> <span>Réseau</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('vol', e)}>
+            <Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> <span>Volume</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('cal', e)}>
+            <Icon name="calendar" /> <span>Calendrier</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('cc', e)}>
+            <Icon name="config" /> <span>Centre de contrôle</span>
+          </button>
+          <button className="drop-row" onClick={() => openApp('files', { path: '/corbeille' })}>
+            <Icon name="trash" /> <span>Corbeille{trashCount ? ` (${trashCount})` : ''}</span>
+          </button>
+          <div className="app-menu-sep" />
+          <button className="drop-row" onClick={() => openApp('settings')}>
+            <Icon name="gear" /> <span>Paramètres</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('power', e)}>
+            <Icon name="power" /> <span>Éteindre</span>
+          </button>
+        </div>
+      )}
 
       {panel === 'apps' && (
         <div className="panel-drop menu-apps" style={{ left: Math.max(6, Math.min(anchor, window.innerWidth - 380)) }}>

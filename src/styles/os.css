@@ -569,59 +569,96 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.panel-tray { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.panel-tray { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* barre d'état groupée, façon panneau KDE : une seule pastille translucide */
+.tray-pill {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 4px;
+  border-radius: 12px;
+  background: rgba(8, 14, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(12px);
+}
 .tray-btn {
   position: relative;
   background: none;
-  border: none;
+  border: 1px solid transparent;
   color: #d3e1e6;
-  width: 27px;
-  height: 26px;
+  width: 28px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 7px;
+  cursor: pointer;
 }
-.tray-btn:hover, .tray-btn.active { background: rgba(255, 255, 255, 0.1); }
+.tray-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.tray-btn.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
 .tray-btn .ico { width: 16px; height: 16px; }
+.tray-more { width: 22px; }
+.tray-more .ico { width: 14px; height: 14px; }
+.tray-count {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #cfe0e6;
+  font-family: var(--mono);
+}
 .tray-badge {
   position: absolute;
-  top: 2px;
-  right: 1px;
-  min-width: 13px;
-  height: 13px;
+  top: -1px;
+  right: -1px;
+  min-width: 14px;
+  height: 14px;
   padding: 0 3px;
   border-radius: 999px;
-  background: var(--accent);
-  color: #04140b;
+  background: #ff5b5b;
+  color: #ffffff;
   font-size: 9px;
   font-weight: 700;
   display: grid;
   place-items: center;
+  box-shadow: 0 0 0 2px rgba(8, 14, 18, 0.85);
 }
 .tray-battery {
   display: flex;
   align-items: center;
   gap: 5px;
+  height: 24px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
   font-size: 10.5px;
-  color: #c3d6dc;
-  padding: 0 5px;
+  color: #d3e1e6;
+  padding: 0 7px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
-.tray-battery .ico { width: 20px; height: 14px; }
+.tray-battery:hover { background: rgba(255, 255, 255, 0.12); }
+.tray-battery.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
+.tray-battery .ico { width: 18px; height: 14px; }
 .tray-clock {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 7px;
   background: none;
-  border: none;
+  border: 1px solid transparent;
   color: #e4eef2;
-  padding: 2px 9px;
-  border-radius: 5px;
-  line-height: 1.25;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.tray-clock:hover, .tray-clock.active { background: rgba(255, 255, 255, 0.1); }
-.tray-clock b { font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.tray-clock span { font-size: 9px; color: #93a8b0; }
+.tray-clock:hover { background: rgba(255, 255, 255, 0.12); }
+.tray-clock.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
+.tray-clock b { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tray-clock span { font-size: 10.5px; color: #9db2ba; }
 
 /* menus du panneau */
 .panel-drop {
@@ -1971,6 +2008,14 @@ kbd {
   .ct { grid-template-columns: 280px 1fr; }
 }
 
+@media (max-width: 1200px) {
+  .tray-date { display: none; }
+}
+
+@media (max-width: 1024px) {
+  .ws-pager { display: none; }
+}
+
 @media (max-width: 900px) {
   .panel-title { display: none; }
   .site-split { grid-template-columns: 1fr; }
@@ -2006,6 +2051,8 @@ kbd {
   .dicon-label { font-size: 9.5px; }
   .panel-menus .panel-btn { padding: 5px 7px; font-size: 11px; }
   .tray-battery, .user-tag, .bottom-clock { display: none; }
+  .tray-trash, .ws-pager { display: none; }
+  .tray-pill { gap: 0; padding: 2px 3px; }
     .site-bar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
   .site-nav { order: 3; width: 100%; margin-left: 0; justify-content: flex-start; }
   .site-hero, .site-section, .proj-hero, .proj-body { padding-left: 16px; padding-right: 16px; }

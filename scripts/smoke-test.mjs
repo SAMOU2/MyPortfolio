@@ -694,6 +694,25 @@ try {
   }
 
   log('\n12b. Panneaux et tiroirs');
+  check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
+  check(
+    !!$('.tray-pill .tray-battery') && !!$('.tray-pill .tray-clock') && !!$('.tray-pill .tray-more'),
+    'pastille : batterie, horloge et menu « toutes les commandes »'
+  );
+  const moreBtn = $('.tray-more');
+  click(moreBtn);
+  await wait(120);
+  check(!!$('.menu-more'), 'menu du panneau accessible');
+  const moreRows = $$('.menu-more .drop-row').map((r) => r.textContent.trim());
+  check(
+    moreRows.some((t) => /Notifications/.test(t)) &&
+      moreRows.some((t) => /Corbeille/.test(t)) &&
+      moreRows.some((t) => /Éteindre/.test(t)),
+    'menu du panneau : notifications, corbeille, extinction'
+  );
+  click(moreBtn);
+  await wait(80);
+  check(!$('.menu-more'), 'menu du panneau refermé');
   const notifBtn = $$('.tray-btn').find((b) => b.title === 'Notifications');
   click(notifBtn);
   await wait(100);
