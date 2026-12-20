@@ -53,6 +53,9 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
   **événements créables et supprimables** (conservés dans les préférences), heure et date réelles.
 - **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), corbeille,
   et la **date et l'heure réelles** (clic = calendrier).
+- **Ascenseurs** : un seul style dans **toutes** les zones qui défilent (fenêtres, menus,
+  fichiers, terminal, moniteur, site, calendrier) — fin, translucide, arrondi, cyan au survol,
+  sans flèches ; chaque zone retient son propre défilement (`overscroll-behavior: contain`).
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
   (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
   automatique** quand la fenêtre du navigateur change de taille.
