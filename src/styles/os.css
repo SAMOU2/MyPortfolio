@@ -399,7 +399,13 @@ kbd {
   50% { transform: translateX(7px); }
   75% { transform: translateX(-4px); }
 }
-.login-avatar { position: relative; width: 86px; height: 86px; margin: 0 auto 14px; }
+.login-avatar {
+  position: relative;
+  width: clamp(62px, 16vmin, 98px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  margin: 0 auto 14px;
+}
 .login-avatar img {
   width: 100%;
   height: 100%;
@@ -997,14 +1003,6 @@ kbd {
   font-weight: 500;
 }
 .win-extra { flex: none; display: flex; }
-.win-chip {
-  font-size: 9.5px;
-  color: #93a9b2;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  padding: 2px 6px;
-  white-space: nowrap;
-}
 .win-menu {
   height: 26px;
   flex: none;
@@ -1823,7 +1821,14 @@ kbd {
 .wel { height: 100%; overflow: auto; padding: 26px 28px 18px; background: radial-gradient(700px 400px at 85% -10%, rgba(0, 210, 255, 0.12), transparent 60%); }
 .wel-top { display: flex; gap: 20px; align-items: flex-start; }
 .wel-avatar { position: relative; flex: none; }
-.wel-avatar img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.16); }
+.wel-avatar img {
+  width: clamp(58px, 9vw, 96px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  max-width: 100%;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.16); }
 .wel-status { position: absolute; right: 4px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--win-bg); }
 .wel-intro { min-width: 0; }
 .wel-kicker { font-size: 9px; letter-spacing: 0.16em; color: var(--accent); margin: 0 0 6px; text-transform: uppercase; }
