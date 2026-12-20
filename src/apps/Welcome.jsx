@@ -1,13 +1,13 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, system } from '../os/data.js';
 import { getUserName } from '../os/session.js';
+import { profile } from '../os/data.js';
 
 const TIPS = [
   { icon: 'folder', title: 'Explorez les dossiers', text: 'Double-cliquez sur « Dossier personnel » pour parcourir Documents → Projets.' },
   { icon: 'terminal', title: 'Utilisez le terminal', text: 'Tapez « help » pour découvrir les commandes, « neofetch » pour le système.' },
-  { icon: 'palette', title: 'Personnalisez le bureau', text: 'Clic droit sur le fond ou menu Système → Apparence : 6 thèmes disponibles.' }
+  { icon: 'palette', title: 'Personnalisez le bureau', text: 'Clic droit sur le fond ou menu Système → Paramètres : 6 thèmes disponibles.' }
 ];
 
 const SHORTCUTS = [
@@ -35,10 +35,7 @@ export default function Welcome({ win }) {
           <span className="wel-status" />
         </div>
         <div className="wel-intro">
-          <p className="wel-kicker">
-            SESSION OUVERTE · {getUserName() ? `Bonjour ${getUserName()}` : system.distro}
-          </p>
-          <h1>Bonjour, je suis Samuel.</h1>
+          <h1>{getUserName() ? `Bonjour ${getUserName()}, je suis Samuel.` : 'Bonjour, je suis Samuel.'}</h1>
           <p className="wel-role">{profile.title} · {profile.subtitle}</p>
           <p className="wel-text">{profile.tagline}</p>
 
@@ -89,7 +86,6 @@ export default function Welcome({ win }) {
       </div>
 
       <footer className="wel-foot">
-        <span>Samuel OS {system.version} · inspiré de ParrotOS 7.5</span>
         <div className="wel-foot-actions">
           <button className="link-btn" onClick={() => os.openApp('about')}>
             <Icon name="info" /> À propos

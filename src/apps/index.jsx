@@ -141,63 +141,63 @@ const imageMenus = (os, win) => [
 
 const apps = {
   welcome: {
-    title: 'Bienvenue', icon: 'star', width: 900, height: 640, chip: 'Samuel OS', group: 'Accueil',
+    title: 'Bienvenue', icon: 'star', width: 900, height: 640, group: 'Accueil',
     component: Welcome
   },
   files: {
-    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, chip: 'Dolphin', group: 'Système',
+    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, group: 'Système',
     component: Files, menus: filesMenus
   },
   terminal: {
-    title: 'Terminal', icon: 'terminal', width: 900, height: 560, chip: 'Kitty', group: 'Système',
+    title: 'Terminal', icon: 'terminal', width: 900, height: 560, group: 'Système',
     component: Terminal, menus: terminalMenus
   },
   projects: {
-    title: 'Projets', icon: 'projects', width: 1000, height: 660, chip: 'Samuel', group: 'Portfolio',
+    title: 'Projets', icon: 'projects', width: 1000, height: 660, group: 'Portfolio',
     component: Projects
   },
   browser: {
-    title: 'Navigateur', icon: 'globe', width: 1040, height: 680, chip: 'Firefox', group: 'Portfolio',
+    title: 'Navigateur', icon: 'globe', width: 1040, height: 680, group: 'Portfolio',
     component: Browser, keyOf: () => 'browser'
   },
   cv: {
-    title: 'CV', icon: 'pdf', width: 840, height: 660, chip: 'Aperçu PDF', group: 'Portfolio',
+    title: 'CV', icon: 'pdf', width: 840, height: 660, group: 'Portfolio',
     component: CV
   },
   contact: {
-    title: 'Contact', icon: 'contact', width: 960, height: 640, chip: 'Thunderbird', group: 'Portfolio',
+    title: 'Contact', icon: 'contact', width: 960, height: 640, group: 'Portfolio',
     component: Contact
   },
   editor: {
-    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, chip: 'Kate', group: 'Accessoires',
+    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, group: 'Accessoires',
     component: Editor, keyOf: (args) => 'editor:' + ((args && args.path) || 'sans-titre'), menus: editorMenus
   },
   image: {
-    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, chip: 'Gwenview', group: 'Accessoires',
+    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, group: 'Accessoires',
     component: ImageViewer, keyOf: (args) => 'image:' + ((args && args.src) || 'default'), menus: imageMenus
   },
   assistant: {
-    title: 'Assistant Samuel', icon: 'bot', width: 470, height: 640, chip: 'Samuel AI', group: 'Accessoires',
+    title: 'Assistant Samuel', icon: 'bot', width: 470, height: 640, group: 'Accessoires',
     component: Assistant
   },
   system: {
-    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, chip: 'Plasma System Monitor', group: 'Système',
+    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, group: 'Système',
     component: SystemApp
   },
   settings: {
-    title: 'Paramètres', icon: 'palette', width: 920, height: 640, chip: 'Apparence', group: 'Système',
+    title: 'Paramètres', icon: 'palette', width: 920, height: 640, group: 'Système',
     component: Settings
   },
   about: {
-    title: 'À propos', icon: 'info', width: 900, height: 640, chip: 'Samuel OS', group: 'Système',
+    title: 'À propos', icon: 'info', width: 900, height: 640, group: 'Système',
     component: About
   },
   network: {
-    title: 'Réseau', icon: 'network', width: 800, height: 640, chip: 'Connexions', group: 'Système',
+    title: 'Réseau', icon: 'network', width: 800, height: 640, group: 'Système',
     component: Network
   },
   media: {
-    title: 'Lecteur multimédia', icon: 'play', width: 940, height: 640, chip: 'Celluloid', group: 'Accessoires',
+    title: 'Lecteur multimédia', icon: 'play', width: 940, height: 640, group: 'Accessoires',
     component: Media, keyOf: (args) => 'media:' + ((args && args.id) || 'default')
   }
 };

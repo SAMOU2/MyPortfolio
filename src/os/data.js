@@ -29,27 +29,8 @@ export const profile = {
   website: 'samou2.github.io'
 };
 
-export const system = {
-  name: 'Samuel OS',
-  distro: 'ParrotOS 7.5 (Echo)',
-  base: 'Debian 13.6 “Trixie”',
-  kernel: '7.2.11-parrot1-amd64',
-  desktop: 'KDE Plasma 6.8',
-  wm: 'KWin · Wayland',
-  shell: 'zsh 5.9',
-  terminal: 'kitty',
-  cpu: 'Intel Core i7-1165G7 @ 2.80 GHz × 8',
-  gpu: 'Mesa Intel Iris Xe Graphics',
-  ram: '16 Gio',
-  disk: '512 Gio SSD NVMe',
-  arch: 'x86_64',
-  packages: 3271,
-  version: '7.5 “Echo”',
-  stack: 'Interface web · service local'
-};
-
 export const themes = [
-  { id: 'echo', name: 'Echo', desc: 'ParrotOS 7.5 · cyan', accent: '#22d3ee', accent2: '#ff4fd8', bg: '#0a0a18' },
+  { id: 'echo', name: 'Cyan', desc: 'Cyan · sombre', accent: '#22d3ee', accent2: '#ff4fd8', bg: '#0a0a18' },
   { id: 'breeze', name: 'Breeze', desc: 'Clair · bleu océan', accent: '#2c9ad6', accent2: '#63d0ff', bg: '#0e1720' },
   { id: 'breeze-dark', name: 'Breeze Dark', desc: 'Sombre · acier', accent: '#3daee9', accent2: '#9de0ff', bg: '#0b1016' },
   { id: 'twilight', name: 'Breeze Twilight', desc: 'Nuit · violet', accent: '#c06ee6', accent2: '#7a9dff', bg: '#130f1c' },
@@ -339,27 +320,13 @@ export const stats = { projects: 7, years: 3, pulls: 100 };
 export const initialNotifications = [
   {
     id: 'n0',
-    icon: 'star',
-    title: 'ParrotOS 7.5 est disponible',
-    body: 'Noyau 7.2.11, KDE Plasma 6.8 et outils de sécurité à jour. Votre système est à jour.',
-    time: 'à l’instant'
-  },
-  {
-    id: 'n1',
-    icon: 'shield',
-    title: 'Pare-feu actif',
-    body: 'Toutes les connexions entrantes sont filtrées.',
-    time: 'à l’instant'
-  },
-  {
-    id: 'n2',
     icon: 'check',
     title: 'GTB v1.0 publiée',
     body: 'Le site officiel du projet est disponible.',
     time: 'il y a 2 h'
   },
   {
-    id: 'n3',
+    id: 'n1',
     icon: 'terminal',
     title: 'Astuce',
     body: 'Tapez « neofetch » dans le terminal pour le résumé système.',

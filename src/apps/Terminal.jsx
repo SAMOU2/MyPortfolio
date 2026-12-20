@@ -8,7 +8,6 @@ import {
   prettyPath,
   text,
   profile,
-  system,
   projects,
   skills,
   education,
@@ -264,7 +263,6 @@ export default function Terminal({ win }) {
           ['Uptime', duration(host.host.uptime)],
           ['Shell', host.host.shell],
           ['Résolution', window.innerWidth + 'x' + window.innerHeight],
-          ['Session', 'Samuel OS (navigateur)'],
           ['CPU', `${host.cpu.model} (${host.cpu.cores} cœurs)`],
           ['Charge', host.cpu.load.join(' / ')],
           ['Mémoire', `${bytes(host.memory.used)} / ${bytes(host.memory.total)}`],
@@ -276,7 +274,6 @@ export default function Terminal({ win }) {
       : [
           ['OS', 'mesure indisponible'],
           ['Hôte', profile.host],
-          ['Session', 'Samuel OS (navigateur)'],
           ['Astuce', 'lancez « npm start » pour les relevés bash']
         ];
     ART.forEach((row) => out(txt(row, 't-art')));
@@ -558,8 +555,18 @@ export default function Terminal({ win }) {
         break;
       case 'about':
       case 'apropos':
-        out(txt('Samuel OS 1.0 — portfolio interactif de ' + profile.fullName, 't-strong'));
-        out(txt('Samuel OS 7.5 « Echo » · inspiré de Parrot GNU/Linux.', 't-dim'));
+        out(txt('Portfolio interactif de ' + profile.fullName, 't-strong'));
+        {
+          const host = await system_probe();
+          out(
+            txt(
+              host
+                ? `${host.host.distro} · noyau ${host.host.kernel} · ${host.host.hostname}`
+                : 'mesures système indisponibles',
+              't-dim'
+            )
+          );
+        }
         openApp('about');
         break;
       case 'status':
@@ -819,7 +826,9 @@ export default function Terminal({ win }) {
         ))}
         <div className="term-prompt-line">
           <span className="term-prompt">
-            <span className="tp-user">{profile.user}@{profile.host}</span>
+            <span className="tp-user">
+              {hostInfo ? `${hostInfo.host.user}@${hostInfo.host.hostname}` : `${profile.user}@${profile.host}`}
+            </span>
             <span className="tp-path">:{prettyPath(cwd)}</span>
             <span className="tp-dollar">$ </span>
           </span>
@@ -842,7 +851,10 @@ export default function Terminal({ win }) {
         </div>
       </div>
       <div className="term-status">
-        <span>samuel@parrot: {prettyPath(cwd)}</span>
+        <span>
+          {hostInfo ? `${hostInfo.host.user}@${hostInfo.host.hostname}` : `${profile.user}@${profile.host}`}:{' '}
+          {prettyPath(cwd)}
+        </span>
         <span className="ed-spacer" />
         <span>
           {(hostInfo && hostInfo.host.shell ? hostInfo.host.shell.split('/').pop() : 'bash')} ·{' '}

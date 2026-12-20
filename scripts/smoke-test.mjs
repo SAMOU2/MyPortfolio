@@ -225,6 +225,8 @@ try {
     'accent cyan ParrotOS 7.5'
   );
   check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('sharingan'), 'logo Sharingan dans le panneau');
+  check(/user@smoke-host/.test($('.panel-session')?.textContent || ''), 'panneau : hôte réel au lieu de samuel@parrot');
+  check(!/parrot/i.test($('.panel-session')?.textContent || ''), 'plus aucun faux identifiant dans le panneau');
   const deskText = doc.querySelector('.desktop')?.textContent || '';
   check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
   check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
@@ -235,6 +237,10 @@ try {
   const welcomeText = $('.win.app-welcome')?.textContent || '';
   check(welcomeText.includes('Samuel'), 'contenu de bienvenue');
   check(welcomeText.includes('Bonjour Amine'), 'prénom repris dans la bienvenue');
+  check(
+    !/Samuel OS 7\.5|« ?Echo ?»|inspiré de ParrotOS/.test(welcomeText),
+    'libellés de version retirés de la bienvenue'
+  );
 
   log('\n4. Menu Applications');
   const appBtn = $$('.panel-btn').find((b) => b.textContent.trim() === 'Applications');
@@ -295,6 +301,11 @@ try {
   const term = $('.win.app-terminal');
   const input = term?.querySelector('.term-input');
   check(!!input, 'invite du terminal');
+  await wait(400);
+  check(
+    /user@smoke-host/.test((term.querySelector('.tp-user') || {}).textContent || ''),
+    'invite du terminal = identifiant réel, plus de samuel@parrot'
+  );
   setValue(input, 'help');
   key(input, 'Enter');
   await wait(120);
@@ -442,8 +453,17 @@ try {
   );
   click(wallTab);
   await wait(120);
+  check(
+    !/Echo/.test([...settings.querySelectorAll('.theme-card')].map((c) => c.textContent).join(' ')),
+    'aucun nom de thème reprenant le nom de code de version'
+  );
   check(!!settings.querySelector('.wp-grid'), 'galerie de fonds d’écran');
   check(!/Sharingan · Rinnegan/.test(settings.querySelector('.wp-grid').textContent), 'fonds Sharingan retirés de la galerie');
+  check(!settings.querySelector('.set-side-foot'), 'duplicata « Samuel OS / distribution » retiré de la barre latérale');
+  check(
+    !/« Echo »|\(Echo\)|Version 7\.5/.test(settings.textContent),
+    'plus de numéro de version en dur dans les réglages'
+  );
   check(
     (settings.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
     'fond ParrotOS 7.5 sélectionné par défaut'
@@ -519,6 +539,10 @@ try {
   click(notifBtn);
   await wait(100);
   check(!!$('.notif-drop'), 'centre de notifications');
+  check(
+    !/ParrotOS 7\.5|Pare-feu actif|Noyau 7\.2\.11/.test($('.notif-drop')?.textContent || ''),
+    'aucune fausse notification système (mise à jour, pare-feu)'
+  );
   click(notifBtn);
   const clockBtn = $('.tray-clock');
   click(clockBtn);
@@ -731,6 +755,7 @@ try {
   const sysWin = $('.win.app-system');
   const sysReal = sysWin ? sysWin.textContent : '';
   check(sysReal.includes('6.1.158-smoke'), 'moniteur : noyau réel');
+  check(!/Samuel OS$/.test(sysWin.querySelector('.win-bar')?.textContent || ''), 'titre du moniteur allégé');
   check(sysReal.includes('7 %') && sysReal.includes('5 %'), 'moniteur : mémoire et disque mesurés');
   check(!/Aucune analyse réseau réelle/.test(sysReal), 'moniteur : mention « démo » retirée');
   click(sysWin.querySelector('.ctl.close'));

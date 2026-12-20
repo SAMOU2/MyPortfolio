@@ -17,7 +17,7 @@ export default function SystemApp({ win }) {
   const [api, setApi] = useState(null);
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'Moniteur système — Samuel OS');
+    os.setWindowTitle(win.id, 'Moniteur système');
     let alive = true;
     fetch('/api/status')
       .then((r) => r.json())

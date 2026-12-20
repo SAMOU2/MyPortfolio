@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile } from '../os/data.js';
 import ContextMenu from './ContextMenu.jsx';
 import { clock, useConnectionTest, useNetworkInfo, useSystemInfo } from '../os/sysinfo.js';
 
@@ -182,7 +181,11 @@ export default function TopPanel() {
       </nav>
 
       <div className="panel-title">
-        <span className="panel-session">{profile.user}@{profile.host}</span>
+        {host && host.host && (
+          <span className="panel-session">
+            {host.host.user}@{host.host.hostname}
+          </span>
+        )}
       </div>
 
       <div className="panel-tray">
@@ -332,7 +335,7 @@ export default function TopPanel() {
             <Icon name="chart" /> <span>Moniteur système</span>
           </button>
           <button className="drop-row" onClick={() => openApp('settings')}>
-            <Icon name="palette" /> <span>Apparence & paramètres</span>
+            <Icon name="palette" /> <span>Paramètres</span>
           </button>
           <button className="drop-row" onClick={() => openApp('terminal')}>
             <Icon name="terminal" /> <span>Terminal</span>

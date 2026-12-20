@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { system, themes, wallpapers } from '../os/data.js';
+import { themes, wallpapers } from '../os/data.js';
+import { bytes, useSystemInfo } from '../os/sysinfo.js';
 
 const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
 const DEFAULT_WALLPAPER = 'parrot75';
@@ -29,6 +30,7 @@ function Toggle({ on, onClick }) {
 
 export default function Settings({ win }) {
   const os = useOS();
+  const { data: host } = useSystemInfo();
   const { prefs, setPrefs, resetPrefs } = os;
   const [section, setSection] = useState((win && win.args && win.args.section) || 'appearance');
   const [importingWall, setImportingWall] = useState(false);
@@ -117,13 +119,6 @@ export default function Settings({ win }) {
             {s.label}
           </button>
         ))}
-        <div className="set-side-foot">
-          <img src="/assets/sharingan.png" alt="" />
-          <div>
-            <b>Samuel OS</b>
-            <span>{system.distro}</span>
-          </div>
-        </div>
       </aside>
 
       <div className="set-main">
@@ -287,7 +282,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Bureau</h2>
-              <p>Comportement de la session KDE Plasma de Samuel OS.</p>
+              <p>Comportement de la session.</p>
             </header>
             <div className="set-block">
               <div className="set-row toggle">
@@ -343,12 +338,13 @@ export default function Settings({ win }) {
             </header>
             <div className="set-block">
               <dl className="sys-info">
-                <div><dt>Nom du système</dt><dd>{system.name} {system.version}</dd></div>
-                <div><dt>Distribution</dt><dd>{system.distro}</dd></div>
-                <div><dt>Base</dt><dd>{system.base}</dd></div>
-                <div><dt>Noyau</dt><dd>{system.kernel}</dd></div>
-                <div><dt>Bureau</dt><dd>{system.desktop}</dd></div>
-                <div><dt>Session</dt><dd>{system.stack}</dd></div>
+                <div><dt>Distribution</dt><dd>{host ? host.host.distro : '—'}</dd></div>
+                <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
+                <div><dt>Hôte</dt><dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd></div>
+                <div><dt>Shell</dt><dd>{host ? host.host.shell : '—'}</dd></div>
+                <div><dt>Processeur</dt><dd>{host ? `${host.cpu.model} (${host.cpu.cores})` : '—'}</dd></div>
+                <div><dt>Mémoire</dt><dd>{host ? `${bytes(host.memory.used)} / ${bytes(host.memory.total)}` : '—'}</dd></div>
+                <div><dt>Disque</dt><dd>{host ? `${bytes(host.disk.used)} / ${bytes(host.disk.total)}` : '—'}</dd></div>
               </dl>
             </div>
             <div className="set-block">
