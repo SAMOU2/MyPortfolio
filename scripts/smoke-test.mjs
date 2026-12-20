@@ -1208,6 +1208,17 @@ try {
   check(/\.desktop-icons\s*\{[^}]*overflow-y: auto/.test(css), 'icônes du bureau défilantes');
   check(/\.panel-menus\s*\{[^}]*overflow-x: auto/.test(css), 'menus du panneau défilants');
   check($$('.panel-menus .panel-btn').length >= 3 && !!$('.tray-pill'), 'menus + pastille présents sur mobile');
+  check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
+  check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
+  check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
+  check(/@media \(max-width: 560px\)[\s\S]*?\.panel-drop \{[\s\S]{0,80}?left: 4px/.test(css), 'menus en pleine largeur sous 560 px');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(150);
+  const appsDrop = $('.panel-drop.menu-apps') || $('.panel-drop');
+  check(!!appsDrop, 'menu Applications ouvert');
+  const dropStyle = appsDrop?.getAttribute('style') || '';
+  check(/left:\s*-?\d+px/.test(dropStyle), 'menu Applications positionné dans l\'écran');
+  if (appsDrop) click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));
