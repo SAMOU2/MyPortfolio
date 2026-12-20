@@ -51,7 +51,7 @@ export default function SystemApp({ win }) {
         </div>
         <div className={'api-pill ' + (api?.status === 'online' ? 'on' : api ? 'off' : '')}>
           <i />
-          {api ? (api.status === 'online' ? 'API Express en ligne' : 'API hors ligne') : 'Connexion à l’API…'}
+          {api ? (api.status === 'online' ? 'Service du portfolio en ligne' : 'API hors ligne') : 'Connexion à l’API…'}
         </div>
       </header>
 
@@ -132,8 +132,8 @@ export default function SystemApp({ win }) {
             <div><dt>Processeur</dt><dd>{system.cpu}</dd></div>
             <div><dt>Mémoire</dt><dd>{system.ram}</dd></div>
             <div><dt>Disque</dt><dd>{system.disk}</dd></div>
-            <div><dt>Frontend</dt><dd>React 18 · Vite</dd></div>
-            <div><dt>API</dt><dd>Express · Node {api?.node || '—'}</dd></div>
+            <div><dt>Interface</dt><dd>Samuel OS 7.5</dd></div>
+            <div><dt>Services</dt><dd>Portfolio · Node {api?.node || '—'}</dd></div>
             <div><dt>Uptime serveur</dt><dd>{uptime}</dd></div>
             <div><dt>Messages reçus</dt><dd>{api?.messages ?? '—'}</dd></div>
           </dl>
@@ -145,7 +145,7 @@ export default function SystemApp({ win }) {
             <div className="health-row ok"><Icon name="check" /><span>Pare-feu</span><b>Actif</b></div>
             <div className="health-row ok"><Icon name="check" /><span>AnonSurf</span><b>Inactif (démo)</b></div>
             <div className="health-row ok"><Icon name="check" /><span>Portfolio</span><b>Opérationnel</b></div>
-            <div className="health-row ok"><Icon name="check" /><span>API Express</span><b>{api?.status === 'online' ? 'En ligne' : 'Hors ligne'}</b></div>
+            <div className="health-row ok"><Icon name="check" /><span>Service du portfolio</span><b>{api?.status === 'online' ? 'En ligne' : 'Hors ligne'}</b></div>
           </div>
           <p className="sys-note">
             Ce système est une mise en scène du portfolio de {profile.fullName}. Aucune analyse

@@ -16,16 +16,16 @@ export const useOS = () => useContext(OSContext);
 const PREFS_KEY = 'samuel-os:prefs';
 const DEFAULT_PREFS = {
   theme: 'echo',
-  wallpaper: 'parrot75',
+  wallpaper: 'rinnegan',
   showIcons: true,
   animations: true,
   blur: true,
   clock24: true,
-  v: 2
+  v: 3
 };
 
 /* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
-const PREFS_VERSION = 2;
+const PREFS_VERSION = 3;
 
 function loadPrefs() {
   try {
@@ -33,7 +33,7 @@ function loadPrefs() {
     if (!raw) return { ...DEFAULT_PREFS };
     const saved = JSON.parse(raw);
     if (saved.v !== PREFS_VERSION) {
-      return { ...DEFAULT_PREFS, ...saved, theme: 'echo', wallpaper: 'parrot75', v: PREFS_VERSION };
+      return { ...DEFAULT_PREFS, ...saved, theme: 'echo', wallpaper: 'rinnegan', v: PREFS_VERSION };
     }
     return { ...DEFAULT_PREFS, ...saved };
   } catch {

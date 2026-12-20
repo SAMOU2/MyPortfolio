@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Samuel OS — données partagées (frontend React + API Express)
+   Samuel OS — données partagées (interface et service local)
    Toutes les informations du portfolio d'origine sont centralisées ici.
    ========================================================================== */
 
@@ -45,7 +45,7 @@ export const system = {
   arch: 'x86_64',
   packages: 3271,
   version: '7.5 “Echo”',
-  stack: 'React 18 · Vite · Express'
+  stack: 'Interface web · service local'
 };
 
 export const themes = [
@@ -58,6 +58,13 @@ export const themes = [
 ];
 
 export const wallpapers = [
+  {
+    id: 'rinnegan',
+    name: 'Rinnegan',
+    animated: true,
+    thumb: null,
+    css: 'radial-gradient(circle at 50% 45%, #3a1656, #1d0b2e 38%, #070410 72%), #040309'
+  },
   {
     id: 'parrot75',
     name: 'ParrotOS 7.5',
@@ -309,7 +316,7 @@ export const techChart = [
 
 export const skills = {
   dev: ['Java', 'Python', 'C', 'JavaScript', 'SQL', 'PHP', 'Assembleur'],
-  tools: ['Cybersécurité', 'Oracle DB', 'Linux', 'Git', 'Three.js', 'WiX Toolset', 'DeepSeek', 'React', 'Express']
+  tools: ['Cybersécurité', 'Oracle DB', 'Linux', 'Git', 'Three.js', 'WiX Toolset', 'DeepSeek']
 };
 
 export const education = [
@@ -455,7 +462,7 @@ text['/home/samuel/Documents/Competences/competences.md'] = `# Compétences tech
   Oracle Database · MySQL (Aiven) · JDBC
   Linux (Parrot, Debian, Kali) · Bash / Zsh
   Git & GitHub · Three.js · WiX Toolset
-  DeepSeek API · JavaFX · MVC · React · Express
+  DeepSeek API · JavaFX · MVC · Git & GitHub
 
 ## Langues
   Arabe (maternel) · Kabyle (maternel) · Français (courant) · Anglais (professionnel)
@@ -544,7 +551,7 @@ projects.forEach((p) => {
 });
 
 /* --------------------------------------------------------------- arborescence */
-const home = '/home/samuel';
+export const home = '/home/samuel';
 
 const dir = (name, children = [], extra = {}) => ({ name, type: 'dir', children, ...extra });
 const file = (name, extra = {}) => ({ name, type: 'file', ...extra });

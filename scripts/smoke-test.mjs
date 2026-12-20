@@ -3,6 +3,7 @@
    Ce script n'est pas inclus dans le build de production. */
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import fs from 'node:fs';
 
 const bundle = await esbuild.build({
   entryPoints: ['src/main.jsx'],
@@ -118,6 +119,7 @@ try {
   log('\n1. Démarrage (GRUB)');
   await wait(150);
   check(!!$('.grub'), 'écran GRUB affiché');
+  check(fs.existsSync('public/assets/parrot-fly.gif'), 'perroquet animé (GIF) disponible');
   check($$('.grub-entry').length === 4, '4 entrées de démarrage');
   click($('.boot-skip'));
   await wait(250);
@@ -129,7 +131,9 @@ try {
   await wait(1200);
   check(!!$('.desktop'), 'bureau affiché');
   check($$('.dicon').length >= 8, 'icônes du bureau');
-  check(($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'), 'fond ParrotOS 7.5 par défaut');
+  check(!!$('.rinnegan-wall'), 'fond Rinnegan animé par défaut');
+  check($$('.rin-rings circle').length >= 16, 'anneaux du Rinnegan');
+  check($$('.rin-ripples circle').length === 3, 'ondes animées');
   check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
@@ -140,6 +144,9 @@ try {
     'accent cyan ParrotOS 7.5'
   );
   check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('parrot-75'), 'logo 7.5 dans le panneau');
+  const deskText = doc.querySelector('.desktop')?.textContent || '';
+  check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
+  check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
 
   log('\n3. Fenêtre de bienvenue');
   await wait(900);
@@ -239,6 +246,8 @@ try {
   click(homeBtn);
   await wait(120);
   check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
+  const crumbs = [...filesWin.querySelectorAll('.crumb')].map((n) => n.textContent).join(' › ');
+  check(!/home|samuel/.test(crumbs) && crumbs.includes('Dossier personnel'), 'fil d’Ariane sans chemin');
   const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
     n.textContent.includes('Documents')
   );
@@ -307,7 +316,7 @@ try {
   await wait(180);
   check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
   check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
-  check(browser.querySelectorAll('.newtab-chip').length === 7, '7 raccourcis projets');
+  check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   const ntSearch = browser.querySelector('.newtab-search input');
   setValue(ntSearch, 'gtb');
   await wait(120);
@@ -316,7 +325,7 @@ try {
   await wait(160);
   check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
 
-  log('\n9. Contact (API Express simulée)');
+  log('\n9. Contact');
   const contact = $('.win.app-contact');
   const fields = contact.querySelectorAll('.ct-form input');
   setValue(fields[0], 'Testeur');
@@ -333,10 +342,24 @@ try {
   click(themeCard);
   await wait(120);
   check(doc.documentElement.dataset.theme === 'twilight', 'thème appliqué');
-  const wpCard = settings.querySelectorAll('.wp-card')[2];
-  click(wpCard);
-  await wait(80);
-  check(!!settings.querySelector('.theme-card.active'), 'fond d’écran sélectionné');
+  const wallTab = [...settings.querySelectorAll('.set-side button')].find((b) =>
+    b.textContent.includes('Fond d’écran')
+  );
+  click(wallTab);
+  await wait(120);
+  check(!!settings.querySelector('.wp-grid'), 'section fonds d’écran');
+  check(!!settings.querySelector('.wp-prev.animated .rinnegan-wall'), 'aperçu animé dans les paramètres');
+  check(!!settings.querySelector('.wp-card.active'), 'Rinnegan sélectionné par défaut');
+  const parrotCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('ParrotOS 7.5'));
+  click(parrotCard);
+  await wait(120);
+  check(
+    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
+    'changement de fond appliqué au bureau'
+  );
+  click([...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Rinnegan')));
+  await wait(120);
+  check((doc.querySelector('.wp-card.active') || {}).textContent?.includes('Rinnegan'), 'retour au fond Rinnegan');
 
   log('\n11. Projets / filtres');
   const projectsWin = $('.win.app-projects');

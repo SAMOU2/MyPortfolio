@@ -24,8 +24,8 @@ const KERNEL = [
   ['OK', 'Started Network Manager'],
   ['OK', 'Started AnonSurf — TOR transparent proxy'],
   ['OK', 'Started Parrot Updater Service'],
-  ['OK', 'Started Samuel Portfolio API (Express)'],
-  ['OK', 'Started React Desktop Session'],
+  ['OK', 'Started portfolio service'],
+  ['OK', 'Started desktop session'],
   ['OK', 'Started SDDM Display Manager'],
   ['OK', 'Reached target Graphical Interface'],
   ['OK', 'Started Login Service']
@@ -33,9 +33,9 @@ const KERNEL = [
 
 const SPLASH_STEPS = [
   'Chargement du profil de Samuel…',
-  'Montage de /home/samuel…',
+  'Montage du dossier personnel…',
   'Initialisation de KDE Plasma 6.8…',
-  'Connexion au serveur Express…',
+  'Connexion au service du portfolio…',
   'Préparation des 7 projets…',
   'Prêt.'
 ];
@@ -214,7 +214,7 @@ export default function Boot({ onDone }) {
           <div className="splash-glow" />
           <div className="splash-bird">
             <span className="splash-trail" aria-hidden="true" />
-            <img src="/assets/parrot-75.png" alt="Parrot OS" className="splash-logo" />
+            <img src="/assets/parrot-fly.gif" alt="Perroquet en vol" className="splash-logo" />
           </div>
           <h1 className="splash-title">ParrotOS 7.5</h1>
           <p className="splash-sub">Echo · KDE Plasma 6.8 · {profile.fullName}</p>

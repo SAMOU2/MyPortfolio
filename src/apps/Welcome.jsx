@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, projects, system } from '../os/data.js';
+import { profile, system } from '../os/data.js';
 
 const TIPS = [
   { icon: 'folder', title: 'Explorez les dossiers', text: 'Double-cliquez sur « Dossier personnel » pour parcourir Documents → Projets.' },
@@ -15,7 +15,7 @@ const SHORTCUTS = [
   { app: 'browser', icon: 'globe', label: 'Navigateur', desc: 'Le site du portfolio' },
   { app: 'cv', icon: 'pdf', label: 'CV', desc: 'Imprimable' },
   { app: 'contact', icon: 'mail', label: 'Contact', desc: 'Formulaire' },
-  { app: 'files', icon: 'folder', label: 'Fichiers', desc: '/home/samuel' }
+  { app: 'files', icon: 'folder', label: 'Fichiers', desc: 'Dossier personnel' }
 ];
 
 export default function Welcome({ win }) {
@@ -38,15 +38,7 @@ export default function Welcome({ win }) {
           <h1>Bonjour, je suis Samuel.</h1>
           <p className="wel-role">{profile.title} · {profile.subtitle}</p>
           <p className="wel-text">{profile.tagline}</p>
-          <div className="wel-links">
-            <button className="link-btn" onClick={() => os.openExternal(profile.github)}>
-              <Icon name="github" /> github.com/{profile.githubUser}
-            </button>
-            <button className="link-btn" onClick={() => os.openExternal(profile.linkedin)}>
-              <Icon name="linkedin" /> LinkedIn
-            </button>
-            <span className="wel-loc"><Icon name="pin" /> {profile.location}</span>
-          </div>
+
         </div>
       </header>
 
@@ -54,10 +46,10 @@ export default function Welcome({ win }) {
         <section className="wel-section">
           <h2>Bienvenue dans mon portfolio</h2>
           <p>
-            Vous ne visitez pas une page : vous démarrez un système. Ce bureau, son terminal et ses{' '}
-            {projects.length} projets sont une façon différente de présenter mon parcours
-            d’ingénieur en génie logiciel et ma passion pour la cybersécurité. Tout est cliquable,
-            explorable et — je l’espère — agréable à parcourir.
+            Vous ne visitez pas une page : vous démarrez un système. Ce bureau, son terminal et ses
+            applications sont une façon différente de présenter mon parcours d’ingénieur en génie
+            logiciel et ma passion pour la cybersécurité. Tout est cliquable, explorable et — je
+            l’espère — agréable à parcourir.
           </p>
           <div className="wel-shortcuts">
             {SHORTCUTS.map((s) => (
@@ -94,7 +86,7 @@ export default function Welcome({ win }) {
       </div>
 
       <footer className="wel-foot">
-        <span>Samuel OS {system.version} · React + Express · inspiré de ParrotOS 7.5</span>
+        <span>Samuel OS {system.version} · inspiré de ParrotOS 7.5</span>
         <div className="wel-foot-actions">
           <button className="link-btn" onClick={() => os.openApp('about')}>
             <Icon name="info" /> À propos
