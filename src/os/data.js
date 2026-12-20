@@ -27,6 +27,7 @@ export const profile = {
   meet: 'https://meet.google.com/aew-euvh-cex',
   photo: '/assets/samuel.jpg',
   startDate: '2023-09-01',
+  domain: 'samoumegharba.com',
   website: 'samoumegharba.vercel.app'
 };
 

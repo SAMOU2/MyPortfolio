@@ -9,11 +9,16 @@ import {
 } from '../os/data.js';
 import { Sparkline } from '../components/Charts.jsx';
 
-/* Domaine du portfolio : une seule source, les données du profil (CV). */
-const SITE_HOST = String(profile.website || 'samoumegharba.vercel.app')
-  .replace(/^https?:\/\//i, '')
-  .replace(/\/+$/, '');
+/* Nom de domaine affiché (marque du navigateur, barre d'adresse) et adresse
+   réellement déployée, tous deux issus des données du profil. */
+const clean = (v, fallback) =>
+  String(v || fallback)
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+const SITE_HOST = clean(profile.domain, clean(profile.website, 'samoumegharba.com'));
 const SITE_URL = 'https://' + SITE_HOST;
+const REAL_HOST = clean(profile.website, SITE_HOST);
+const REAL_URL = 'https://' + REAL_HOST;
 
 const HOME = {
   id: 'home',
@@ -49,7 +54,7 @@ const projectTab = (p) => ({
   kind: 'project',
   projectId: p.id,
   title: p.short + ' — ' + profile.website,
-  url: p.links.site || SITE_URL + '/',
+  url: p.links.site || REAL_URL + '/',
   icon: 'globe'
 });
 
@@ -293,6 +298,8 @@ export default function Browser({ win }) {
     if (
       host === SITE_HOST ||
       host === SITE_HOST + '.' ||
+      host === REAL_HOST ||
+      host === REAL_HOST + '.' ||
       host === 'samou2.github.io' ||
       host === 'samou2.github.io.'
     ) {
@@ -314,6 +321,17 @@ export default function Browser({ win }) {
     os.setWindowTitle(win.id, 'Navigateur — ' + (current?.title || profile.website));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
+
+  /* adresse réelle derrière une page interne (le domaine affiché peut ne pas
+     encore être déployé : on ouvre toujours l'adresse réellement en ligne) */
+  const realUrlOf = (tab) => {
+    if (!tab) return REAL_URL + '/';
+    if (tab.kind === 'home') return REAL_URL + '/';
+    if (tab.kind === 'live') return REAL_URL + '/#recherche';
+    if (tab.kind === 'projects') return REAL_URL + '/#projets';
+    if (tab.kind === 'contact') return REAL_URL + '/#contact';
+    return tab.url;
+  };
 
   const goBack = () => {
     if (!back.length) return;
@@ -695,7 +713,7 @@ export default function Browser({ win }) {
             autoComplete="off"
           />
         </form>
-        <button className="btn btn-sm" onClick={() => os.openExternal(current.url)} title="Ouvrir dans un vrai navigateur">
+        <button className="btn btn-sm" onClick={() => os.openExternal(realUrlOf(current))} title="Ouvrir dans un vrai navigateur">
           <Icon name="external" /> Ouvrir
         </button>
       </div>
