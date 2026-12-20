@@ -393,8 +393,8 @@ export async function networkReport() {
 export const TARGETS = [
   { host: 'github.com', port: 443, label: 'Dépôts & code source', icon: 'github', url: 'https://github.com/samou2' },
   { host: 'www.linkedin.com', port: 443, label: 'Profil professionnel', icon: 'linkedin', url: 'https://www.linkedin.com/' },
-  { host: 'samou2.github.io', port: 443, label: 'Portfolio & projets', icon: 'globe', url: 'https://samou2.github.io/' },
-  { host: 'parrotsec.org', port: 443, label: 'Distribution Parrot OS', icon: 'shield', url: 'https://parrotsec.org/' },
+  { host: 'samoumegharba.vercel.app', port: 443, label: 'Portfolio & projets', icon: 'globe', url: 'https://samoumegharba.vercel.app/' },
+  { host: 'www.credly.com', port: 443, label: 'Badges & certifications', icon: 'shield', url: 'https://www.credly.com/users/megharba-samou' },
   { host: 'registry.npmjs.org', port: 443, label: 'Registre npm', icon: 'box', url: 'https://www.npmjs.com/' }
 ];
 

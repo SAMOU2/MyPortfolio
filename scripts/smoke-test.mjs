@@ -585,6 +585,14 @@ try {
     browser.querySelectorAll('.newtab-tile, .newtab-recent, .newtab-ext').length === 0,
     'nouvel onglet réduit à la recherche'
   );
+  check(
+    /samoumegharba\.vercel\.app/.test(browser.querySelector('.newtab-brand')?.textContent || ''),
+    'domaine du portfolio affiché sur le nouvel onglet'
+  );
+  check(
+    !/samou2\.github\.io/.test(browser.querySelector('.newtab-foot')?.textContent || ''),
+    'ancien domaine retiré du pied de page'
+  );
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
@@ -602,6 +610,18 @@ try {
   click(browser.querySelector('.newtab-result'));
   await wait(160);
   check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
+
+  /* le domaine réel du portfolio est reconnu dans la barre d'adresse */
+  setValue(browser.querySelector('.br-url input'), 'samoumegharba.vercel.app');
+  browser
+    .querySelector('.br-url')
+    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(200);
+  check(
+    /samoumegharba\.vercel\.app/.test(browser.querySelector('.br-url input')?.value || ''),
+    'barre d’adresse sur le domaine du portfolio'
+  );
+  check(!!browser.querySelector('.site-bar .site-nav'), 'accueil du site ouvert depuis le domaine');
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');

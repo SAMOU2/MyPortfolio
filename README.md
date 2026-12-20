@@ -245,4 +245,4 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
-[github.com/SAMOU2](https://github.com/SAMOU2) · [samou2.github.io](https://samou2.github.io)
+[github.com/SAMOU2](https://github.com/SAMOU2) · [samoumegharba.vercel.app](https://samoumegharba.vercel.app)
