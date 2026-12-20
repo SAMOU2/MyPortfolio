@@ -310,6 +310,7 @@ try {
   key(input, 'Enter');
   await wait(120);
   let out = term.querySelector('.term-out').textContent;
+  check(!/Dernière connexion|portfolio de|— noyau /.test(out), 'bannière du terminal épurée (aucun libellé en double)');
   check(out.includes('Commandes disponibles'), 'commande help');
   setValue(input, 'ls');
   key(input, 'Enter');
