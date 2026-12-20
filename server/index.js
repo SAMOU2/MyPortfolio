@@ -15,7 +15,6 @@ import {
   profile,
   projects,
   skills,
-  system,
   stats,
   education,
   languages,
@@ -24,6 +23,8 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const expressVersion = String(pkg.dependencies?.express || '').replace(/^[^\d]*/, '') || '4';
 const distDir = path.join(rootDir, 'dist');
 const dataDir = path.join(__dirname, 'data');
 const messagesFile = path.join(dataDir, 'messages.jsonl');
@@ -84,7 +85,7 @@ api.get('/health', (req, res) => {
 });
 
 api.get('/profile', (req, res) => {
-  res.json({ profile, system, stats });
+  res.json({ profile, stats });
 });
 
 api.get('/projects', (req, res) => {
@@ -108,7 +109,7 @@ api.get('/status', (req, res) => {
     status: 'online',
     service: 'Express',
     version: '1.0.0',
-    stack: system.stack,
+    stack: `Node ${process.version} · Express ${expressVersion}`,
     startedAt: startedAt.toISOString(),
     uptimeSeconds: Math.round(process.uptime()),
     node: process.version,
