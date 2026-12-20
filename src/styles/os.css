@@ -2546,3 +2546,55 @@ kbd {
 .bash-bar { height: 3px; background: rgba(255, 255, 255, 0.07); }
 .bash-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent, #3ddc84), #61afef); transition: width 0.12s linear; }
 @keyframes bash-blink { 50% { opacity: 0; } }
+
+/* --- Démarrage bash plein écran : pas de fenêtre, juste la console --- */
+.boot-bash {
+  display: block;
+  padding: 0;
+  background: #04070a;
+  cursor: default;
+}
+.boot-bash .bash-term {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #04070a;
+  display: flex;
+  flex-direction: column;
+}
+.boot-bash .bash-body {
+  flex: 1;
+  max-height: none;
+  overflow-y: auto;
+  padding: clamp(14px, 4vh, 42px) clamp(14px, 5vw, 72px) 24px;
+  font-size: clamp(11px, 1.05vw, 13px);
+  line-height: 1.62;
+}
+.boot-bash .bash-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  z-index: 5;
+}
+.bash-tag { color: #5f7681; }
+.bash-kernel { color: #cfe0e6; }
+.bash-kernel .bash-cmd { color: #cfe0e6; }
+.bash-prompt { color: #3ddc84; }
+.bash-prompt::after { content: ''; }
+.boot-bash .bash-line { margin: 0 0 1px; }
+.boot-bash .bash-out { color: #9fb6bf; }
+.boot-bash .bash-block { margin-bottom: 7px; }
+.boot-bash .bash-cursor { display: inline-block; margin-top: 4px; }
+.boot-bash .boot-skip {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 6;
+  opacity: 0.55;
+}
+.boot-bash .boot-skip:hover { opacity: 1; }
