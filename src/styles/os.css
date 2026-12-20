@@ -499,6 +499,23 @@ kbd {
   inset: 0;
   transition: background 0.5s ease;
 }
+/* fond importé : taille réelle (pas d'agrandissement), centré sur du noir */
+.wallpaper-fit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000000;
+}
+.wallpaper-fit img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: auto;
+}
 .wallpaper-vignette {
   position: absolute;
   inset: 0;
@@ -1821,7 +1838,6 @@ kbd {
 .health-row { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #c9d9df; }
 .health-row .ico { width: 15px; height: 15px; color: var(--accent); }
 .health-row b { margin-left: auto; font-weight: 500; color: #8fe3ae; }
-.sys-note { font-size: 10px; color: #7f939b; line-height: 1.6; margin: 12px 0; }
 .sys-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------ PARAMÈTRES */

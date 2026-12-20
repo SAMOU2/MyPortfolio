@@ -107,6 +107,11 @@ export default function Desktop() {
           playsInline
           preload="metadata"
         />
+      ) : wall.custom && wall.thumb ? (
+        /* fond importé : affiché à sa taille réelle, jamais agrandi */
+        <div className="wallpaper-fit">
+          <img src={wall.thumb} alt="" />
+        </div>
       ) : (
         <div className="wallpaper" style={{ background: wall.css }} />
       )}

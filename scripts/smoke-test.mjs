@@ -845,9 +845,14 @@ try {
       prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
     'fond importé sélectionné automatiquement'
   );
+  const fitImg = doc.querySelector('.wallpaper-fit img');
   check(
-    ((doc.querySelector('.wallpaper')?.getAttribute('style') || '') + doc.body.innerHTML).includes('/uploads/image/mon-fond.png'),
+    (fitImg?.getAttribute('src') || '').includes('/uploads/image/mon-fond.png'),
     'fond importé appliqué au bureau'
+  );
+  check(
+    !doc.querySelector('.wallpaper-fit img')?.getAttribute('style'),
+    'fond importé affiché à sa taille réelle (aucun agrandissement)'
   );
   const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
     type: 'video/mp4'
