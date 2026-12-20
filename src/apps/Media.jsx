@@ -22,6 +22,9 @@ export default function Media({ win }) {
   const [broken, setBroken] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const inputRef = useRef(null);
+  const mediaEl = useRef(null);
+  const volume = os.prefs.volume == null ? 80 : os.prefs.volume;
+  const muted = Boolean(os.prefs.muted);
 
   const load = useCallback(async () => {
     const list = await listMedia();
@@ -46,6 +49,17 @@ export default function Media({ win }) {
     () => items.find((i) => i.id === currentId) || items[0] || null,
     [items, currentId]
   );
+
+  /* le volume du panneau s'applique vraiment à la lecture en cours */
+  useEffect(() => {
+    if (!mediaEl.current) return;
+    try {
+      mediaEl.current.volume = muted ? 0 : Math.min(1, Math.max(0, volume / 100));
+    } catch {
+      /* élément pas encore prêt */
+    }
+  }, [volume, muted, current && current.id]);
+
 
   useEffect(() => {
     setBroken(false);
@@ -140,6 +154,7 @@ export default function Media({ win }) {
             <video
               key={current.id + ':' + attempt}
               className="media-video"
+              ref={mediaEl}
               src={current.url}
               controls
               autoPlay
@@ -159,6 +174,7 @@ export default function Media({ win }) {
               </div>
               <audio
                 key={current.id + ':' + attempt}
+                ref={mediaEl}
                 src={current.url}
                 controls
                 autoPlay

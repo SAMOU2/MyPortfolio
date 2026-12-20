@@ -65,6 +65,62 @@ const stubs = `
       window.__media.push(item);
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, item, folder: item.folder }) });
     }
+    if (u.startsWith('/api/system')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash',
+          host: {
+            hostname: 'smoke-host', user: 'user', distro: 'Debian GNU/Linux 12 (bookworm)',
+            distroId: 'debian', kernel: '6.1.158-smoke', arch: 'x64', platform: 'linux',
+            node: 'v22.22.3', shell: '/bin/bash', uptime: 9370,
+            bootTime: new Date(Date.now() - 9370000).toISOString()
+          },
+          cpu: { model: 'Smoke CPU @ 2.60GHz', cores: 2, load: [0.04, 0.08, 0.06], percent: 2 },
+          memory: { total: 4131278848, used: 302600192, free: 3828678656, percent: 7 },
+          disk: { total: 21834924032, used: 973062144, avail: 20576649216, percent: 5, mount: '/', filesystem: '/dev/root' },
+          network: { interface: 'eth0', ip: '169.254.0.21', prefix: 30, gateway: '169.254.0.22', dns: ['8.8.8.8'] },
+          measuredAt: new Date().toISOString()
+        })
+      });
+    }
+    if (u.startsWith('/api/network/test')) {
+      const targets = [
+        ['github.com', 'code', 1.4],
+        ['www.linkedin.com', 'linkedin', 0.7],
+        ['samou2.github.io', 'globe', 0.9],
+        ['parrotsec.org', 'shield', 1.1]
+      ];
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash',
+          testedAt: new Date().toISOString(), durationMs: 108, reachable: 4, total: 4, averageMs: 1.0,
+          results: targets.map(([host, icon, ms]) => ({
+            host, icon, ms, port: 443, ip: '203.0.113.10', dnsMs: 12.3, ok: true, error: null,
+            label: 'cible de test', url: 'https://' + host
+          }))
+        })
+      });
+    }
+    if (u.startsWith('/api/network')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash', hostname: 'smoke-host', kernel: '6.1.158-smoke',
+          distro: 'Debian GNU/Linux 12 (bookworm)', uptime: 9370, gateway: '169.254.0.22', dns: ['8.8.8.8'],
+          interfaces: [
+            { name: 'lo', up: true, loopback: true, mac: '00:00:00:00:00:00', ip: '127.0.0.1', prefix: 8, mtu: 65536, gateway: null },
+            { name: 'eth0', up: true, loopback: false, mac: '02:fc:00:00:00:05', ip: '169.254.0.21', prefix: 30, mtu: 1500, gateway: '169.254.0.22' }
+          ],
+          primary: { name: 'eth0', up: true, loopback: false, mac: '02:fc:00:00:00:05', ip: '169.254.0.21', prefix: 30, mtu: 1500, gateway: '169.254.0.22' },
+          wifi: null, measuredAt: new Date().toISOString()
+        })
+      });
+    }
     return Promise.resolve({
       ok: true,
       status: 200,
@@ -127,6 +183,8 @@ try {
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
+  check(/Debian GNU\/Linux 12/.test($('.login-os')?.textContent || ''), 'connexion : système réel mesuré par le serveur');
+  check(!$('.login-meta'), 'bandeau « session » statique retiré');
   const nameInput = $('.login-name');
   check(!!nameInput, 'champ prénom');
   setValue(nameInput, 'Amine');
@@ -147,7 +205,10 @@ try {
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
   const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
-  check(releaseToast.includes('ParrotOS 7.5'), 'notification de sortie 7.5');
+  check(
+    releaseToast.includes('smoke-host') && releaseToast.includes('6.1.158-smoke'),
+    'notification de session : mesure réelle du serveur'
+  );
   check(
     (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
     'accent cyan ParrotOS 7.5'
@@ -197,6 +258,8 @@ try {
   await openFromMenu('Visionneuse d’images');
   check(!!$('.win.app-settings'), 'Paramètres ouvert via le menu');
   check(!!$('.win.app-system'), 'Moniteur système ouvert');
+  const sysText = $('.win.app-system')?.textContent || '';
+  check(!sysText.includes('Samuel OS ·') && !sysText.includes('Service du portfolio en ligne'), 'Moniteur allégé (pas de sous-titre ni de pastille)');
   check(!!$('.win.app-about'), 'À propos ouvert');
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
@@ -240,9 +303,9 @@ try {
   check(out.includes('/home/samuel/Documents'), 'commande cd + pwd');
   setValue(input, 'neofetch');
   key(input, 'Enter');
-  await wait(80);
+  await wait(220);
   out = term.querySelector('.term-out').textContent;
-  check(out.includes('ParrotOS 7.5') && out.includes('samuel@parrot'), 'commande neofetch');
+  check(out.includes('smoke-host') && out.includes('6.1.158-smoke'), 'commande neofetch (mesures réelles)');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);
@@ -256,6 +319,7 @@ try {
   click(homeBtn);
   await wait(120);
   check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
+  check(($('.win.app-files .win-chip')?.textContent || '').trim() === 'Dolphin', 'Fichiers estampillé Dolphin');
   const crumbs = [...filesWin.querySelectorAll('.crumb')].map((n) => n.textContent).join(' › ');
   check(!/home|samuel/.test(crumbs) && crumbs.includes('Dossier personnel'), 'fil d’Ariane sans chemin');
   const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
@@ -327,7 +391,11 @@ try {
   check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
   check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
+  check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
+  setValue(ntSearch, 'naruto');
+  await wait(120);
+  check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
   setValue(ntSearch, 'gtb');
   await wait(120);
   check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
@@ -478,7 +546,260 @@ try {
   const ctls = $('.win .win-ctls');
   check(!!ctls && ctls.lastElementChild?.classList.contains('close'), 'contrôles de fenêtre à droite (Breeze)');
 
-  log('\n16. Affichage mobile (390 px)');
+  log('\n16. Menu contextuel système (clic droit)');
+  const rightClick = (el, x, y) =>
+    el &&
+    el.dispatchEvent(
+      new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y })
+    );
+  rightClick($('.desktop'), 420, 300);
+  await wait(80);
+  check(!!$('.ctx-menu'), 'clic droit sur le bureau → menu contextuel');
+  check(/Terminal ici/i.test($('.ctx-menu')?.textContent || ''), 'menu du bureau : « Terminal ici »');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(80);
+  check(!$('.ctx-menu'), 'Échap referme le menu contextuel');
+
+  rightClick($('.panel.top'), 500, 14);
+  await wait(80);
+  check(/Tout réduire/i.test($('.ctx-menu')?.textContent || ''), 'clic droit sur le panneau → menu du panneau');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+
+  rightClick($('.dicon'), 130, 180);
+  await wait(80);
+  check(/Ouvrir/i.test($('.ctx-menu')?.textContent || ''), 'clic droit sur une icône → menu de l’icône');
+  check(/Propriétés/i.test($('.ctx-menu')?.textContent || ''), 'menu d’icône : « Propriétés »');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+
+  log('\n17. Fonds d’écran importés');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Paramètres'));
+  await wait(260);
+  const setWin = $('.win.app-settings');
+  check(!!setWin, 'fenêtre Paramètres ouverte');
+  const navWall = [...(setWin?.querySelectorAll('.set-nav') || [])].find((b) => /Fond d’écran/.test(b.textContent));
+  click(navWall);
+  await wait(120);
+  const importBtn = [...(setWin?.querySelectorAll('.wp-actions button') || [])][0];
+  check(/Importer un fond/.test(importBtn?.textContent || ''), 'bouton d’import de fond d’écran');
+  const wallInput = setWin?.querySelector('.wp-actions input[type="file"]');
+  check(!!wallInput, 'sélecteur de fichier pour le fond d’écran');
+  const pngFile = new window.File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'mon-fond.png', {
+    type: 'image/png'
+  });
+  Object.defineProperty(wallInput, 'files', { value: [pngFile], configurable: true });
+  wallInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(320);
+  check($$('.wp-card.wp-custom').length === 1, 'fond importé affiché dans la galerie');
+  const prefsAfterImport = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+  check((prefsAfterImport.customWalls || []).length === 1, 'fond importé enregistré (persistant)');
+  check(
+    String(prefsAfterImport.wallpaper || '').startsWith('wall-') &&
+      prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
+    'fond importé sélectionné automatiquement'
+  );
+  check(
+    ((doc.querySelector('.wallpaper')?.getAttribute('style') || '') + doc.body.innerHTML).includes('/uploads/image/mon-fond.png'),
+    'fond importé appliqué au bureau'
+  );
+  const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
+    type: 'video/mp4'
+  });
+  Object.defineProperty(wallInput, 'files', { value: [mp4File], configurable: true });
+  wallInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(320);
+  check($$('.wp-card.wp-custom').length === 2, 'fond vidéo accepté (MP4)');
+  const videoWall = $('.wallpaper-video');
+  check(!!videoWall && /\/uploads\/video\/mon-fond\.mp4/.test(videoWall.getAttribute('src') || ''), 'fond vidéo appliqué au bureau');
+  click($('.wp-card.wp-custom .wp-del'));
+  await wait(240);
+  click($('.wp-card.wp-custom .wp-del'));
+  await wait(280);
+  check($$('.wp-card.wp-custom').length === 0, 'fonds importés supprimés de la galerie');
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').customWalls || []).length === 0,
+    'suppression enregistrée (persistante)'
+  );
+  check(!$('.wallpaper-video'), 'bureau revenu à un fond intégré après suppression');
+  click(setWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n18. Menu contextuel dans les fichiers');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Fichiers'));
+  await wait(260);
+  const fmWin = $('.win.app-files');
+  check(!!fmWin, 'fenêtre Fichiers ouverte');
+  rightClick(fmWin?.querySelector('.fm-main'), 300, 300);
+  await wait(100);
+  check(/Importer un média/i.test($('.ctx-menu')?.textContent || ''), 'clic droit dans un dossier → menu fichiers');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+  click(fmWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n19. Fenêtres réactives');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Projets'));
+  await wait(240);
+  const rw = $('.win.app-projects');
+  Object.defineProperty(window, 'innerWidth', { value: 820, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 620, configurable: true });
+  window.dispatchEvent(new window.Event('resize'));
+  await wait(160);
+  const rect = {
+    x: parseFloat(rw.style.left),
+    y: parseFloat(rw.style.top),
+    w: parseFloat(rw.style.width),
+    h: parseFloat(rw.style.height)
+  };
+  check(rect.x >= 0 && rect.x + rect.w <= 826, 'fenêtre recalée dans la largeur visible');
+  check(rect.y >= 0 && rect.y + rect.h <= 620, 'fenêtre recalée dans la hauteur visible');
+  click(rw.querySelector('.ctl.close'));
+  await wait(160);
+  Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+  window.dispatchEvent(new window.Event('resize'));
+  await wait(120);
+
+  log('\n20. Mesures réelles (bash + Express)');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Réseau'));
+  await wait(320);
+  const netWin = $('.win.app-network');
+  check(!!netWin, 'fenêtre Réseau ouverte');
+  const netText = netWin ? netWin.textContent : '';
+  check(netText.includes('smoke-host'), 'réseau : nom d’hôte réel');
+  check(netText.includes('169.254.0.21/30'), 'réseau : interface et adresse réelles');
+  check(netText.includes('1.4 ms') && netText.includes('4/4 joignables'), 'réseau : latences mesurées');
+  check(!/démonstration statique|ParrotNet|196\.20/.test(netText), 'réseau : aucune donnée simulée');
+  click(netWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Moniteur système'));
+  await wait(320);
+  const sysWin = $('.win.app-system');
+  const sysReal = sysWin ? sysWin.textContent : '';
+  check(sysReal.includes('6.1.158-smoke'), 'moniteur : noyau réel');
+  check(sysReal.includes('7 %') && sysReal.includes('5 %'), 'moniteur : mémoire et disque mesurés');
+  check(!/Aucune analyse réseau réelle/.test(sysReal), 'moniteur : mention « démo » retirée');
+  click(sysWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Terminal'));
+  await wait(260);
+  const termReal = $('.win.app-terminal');
+  const termInput = termReal.querySelector('.term-input');
+  setValue(termInput, 'uname -a');
+  key(termInput, 'Enter');
+  await wait(200);
+  check(
+    termReal.querySelector('.term-out').textContent.includes('smoke-host 6.1.158-smoke'),
+    'terminal : uname réel'
+  );
+  setValue(termInput, 'ip');
+  key(termInput, 'Enter');
+  await wait(220);
+  check(termReal.querySelector('.term-out').textContent.includes('eth0'), 'terminal : ip addr réel');
+  click(termReal.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n21. Centre de contrôle, calendrier et terminal réels');
+  const ccBtn = $('.tray-btn.cc-btn');
+  check(!!ccBtn, 'bouton Centre de contrôle dans le panneau');
+  click(ccBtn);
+  await wait(140);
+  const cc = $('.cc-drop');
+  check(!!cc, 'centre de contrôle ouvert');
+  const ccText = cc ? cc.textContent : '';
+  check(/Veilleuse/.test(ccText) && /Ne pas déranger/.test(ccText), 'tuiles veilleuse et ne pas déranger');
+  check(/Luminosité/.test(ccText) && /Son/.test(ccText), 'curseurs luminosité et son');
+  check(/Batterie|secteur|Énergie/.test(ccText), 'état d’énergie réel affiché');
+  check(/Profil d’alimentation/.test(ccText), 'profil d’alimentation lu sur le serveur');
+
+  const nightTile = [...cc.querySelectorAll('.cc-tile')].find((t) => /Veilleuse/.test(t.textContent));
+  click(nightTile);
+  await wait(120);
+  check(
+    (doc.documentElement.style.getPropertyValue('--screen-warm') || '0') !== '0',
+    'veilleuse appliquée au bureau (filtre réel)'
+  );
+  click(nightTile);
+  await wait(120);
+  check(
+    (doc.documentElement.style.getPropertyValue('--screen-warm') || '0') === '0',
+    'veilleuse désactivée'
+  );
+
+  const brightInput = cc.querySelectorAll('.cc-slider input[type="range"]')[0];
+  setValue(brightInput, '55');
+  await wait(120);
+  check(
+    Math.abs(Number(doc.documentElement.style.getPropertyValue('--screen-dim')) - 0.55) < 0.02,
+    'luminosité appliquée réellement'
+  );
+  check(
+    Number(JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').brightness) === 55,
+    'luminosité enregistrée'
+  );
+  const volInput = cc.querySelectorAll('.cc-slider input[type="range"]')[1];
+  setValue(volInput, '35');
+  await wait(120);
+  check(
+    Number(JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').volume) === 35,
+    'volume réel enregistré'
+  );
+
+  const dndTile = [...cc.querySelectorAll('.cc-tile')].find((t) => /Ne pas déranger/.test(t.textContent));
+  click(dndTile);
+  await wait(120);
+  check(
+    JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').dnd === true,
+    'ne pas déranger activé'
+  );
+  click(dndTile);
+  await wait(120);
+  click(ccBtn);
+  await wait(120);
+
+  const clockBtn2 = $('.tray-clock');
+  click(clockBtn2);
+  await wait(140);
+  const cal = $('.cal-drop');
+  check(!!cal && /Événements/.test(cal.textContent), 'calendrier réel ouvert');
+  click([...cal.querySelectorAll('.link-btn')].find((b) => /Nouvel événement/.test(b.textContent)));
+  await wait(120);
+  const eventInput = cal.querySelector('.cal-event-form input');
+  check(!!eventInput, 'formulaire de nouvel événement');
+  setValue(eventInput, 'Dentiste');
+  await wait(80);
+  click(cal.querySelector('.cal-event-form button[type="submit"]'));
+  await wait(160);
+  check(/Dentiste/.test(cal.textContent), 'événement ajouté et affiché');
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').events || []).length === 1,
+    'événement enregistré (persistant)'
+  );
+  click(cal.querySelector('.cal-event-del'));
+  await wait(140);
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').events || []).length === 0,
+    'événement supprimé'
+  );
+  click(clockBtn2);
+  await wait(120);
+
+  log('\n22. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
   check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });

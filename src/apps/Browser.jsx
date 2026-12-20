@@ -125,6 +125,44 @@ export default function Browser({ win }) {
   }, [win.args]);
 
   const current = tabs.find((t) => t.id === active) || tabs[0];
+  const [addr, setAddr] = useState((current && current.url) || '');
+
+  useEffect(() => {
+    setAddr((current && current.url) || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id, refresh]);
+
+  const webSearch = (q) => {
+    const term = String(q || '').trim();
+    if (!term) return;
+    const url = 'https://duckduckgo.com/?q=' + encodeURIComponent(term);
+    openTab(externalTab(url));
+    os.openExternal(url);
+  };
+
+  const goAddress = (e) => {
+    e && e.preventDefault();
+    const v = addr.trim();
+    if (!v) return;
+    if (/^samou2:\/\//i.test(v) || /^nouvel-onglet$/i.test(v)) {
+      openTab(newTabDef());
+      return;
+    }
+    const host = v.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
+    if (host === 'samou2.github.io' || host === 'samou2.github.io.') {
+      openTab(HOME);
+      return;
+    }
+    const looksLikeUrl =
+      /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(v);
+    if (looksLikeUrl) {
+      const url = /^https?:\/\//i.test(v) ? v : 'https://' + v;
+      openTab(externalTab(url));
+      os.openExternal(url);
+      return;
+    }
+    webSearch(v);
+  };
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'Navigateur — ' + (current?.title || profile.website));
@@ -397,20 +435,28 @@ export default function Browser({ win }) {
     </div>
   );
 
-  const ExternalPage = ({ url }) => (
-    <div className="site site-external">
-      <div className="ext-card">
-        <span className="ext-ico"><Icon name="globe" /></span>
-        <h2>Page externe</h2>
-        <p>
-          <b>{url.replace(/^https?:\/\//, '')}</b> s’ouvre dans un nouvel onglet de votre navigateur.
-        </p>
-        <button className="site-btn primary" onClick={() => os.openExternal(url)}>
-          Ouvrir {url.replace(/^https?:\/\//, '').split('/')[0]} ↗
-        </button>
+  const ExternalPage = ({ url }) => {
+    const clean = url.replace(/^https?:\/\//, '');
+    const host = clean.split('/')[0];
+    return (
+      <div className="site site-external">
+        <div className="ext-card">
+          <span className="ext-ico"><Icon name="globe" /></span>
+          <h2>{host}</h2>
+          <p>
+            Les sites réels ne peuvent pas être affichés dans cette fenêtre (protection des cadres
+            des navigateurs). <b>{clean}</b> s’ouvre dans un véritable onglet.
+          </p>
+          <button className="site-btn primary" onClick={() => os.openExternal(url)}>
+            Ouvrir {host} ↗
+          </button>
+          <button className="site-btn" onClick={() => os.openExternal('https://duckduckgo.com/?q=' + encodeURIComponent(host))}>
+            Chercher « {host} » sur le Web
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const NewTabPage = () => {
     const [query, setQuery] = useState('');
@@ -444,7 +490,7 @@ export default function Browser({ win }) {
       if (!value) return;
       if (pageMatch) pageMatch.run();
       else if (matches[0]) openProject(matches[0].id);
-      else os.toast('Navigateur', `Aucun résultat pour « ${value} »`, 'warning');
+      else webSearch(value);
     };
 
     const recent = tabs
@@ -468,8 +514,8 @@ export default function Browser({ win }) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher une page ou un projet…"
-              aria-label="Rechercher sur le site"
+              placeholder="Rechercher sur le site ou sur le Web…"
+              aria-label="Rechercher sur le site ou sur le Web"
             />
             {query && (
               <button type="button" className="newtab-clear" onClick={() => setQuery('')} title="Effacer">
@@ -494,8 +540,15 @@ export default function Browser({ win }) {
                 </button>
               ))}
               {!pageMatch && matches.length === 0 && (
-                <p className="newtab-none">Aucun résultat — essayez « gtb », « cv » ou « contact ».</p>
+                <p className="newtab-none">Rien sur le site pour « {value} » — lancez la recherche web.</p>
               )}
+              <button className="newtab-result newtab-web" onClick={() => webSearch(value)}>
+                <Icon name="search" />
+                <span>
+                  <b>Rechercher « {value} » sur le Web</b>
+                  <small>DuckDuckGo · s’ouvre dans un vrai onglet</small>
+                </span>
+              </button>
             </div>
           )}
 
@@ -508,6 +561,25 @@ export default function Browser({ win }) {
                     <span><b>{p.label}</b><small>{p.sub}</small></span>
                   </button>
                 ))}
+              </div>
+
+              <div className="newtab-block">
+                <div className="newtab-block-head">
+                  <span>Le Web</span>
+                  <small>s’ouvre dans un vrai onglet</small>
+                </div>
+                <div className="newtab-ext">
+                  {[
+                    ['Google', 'https://www.google.com/'],
+                    ['Wikipédia', 'https://fr.wikipedia.org/'],
+                    ['YouTube', 'https://www.youtube.com/'],
+                    ['GitHub', 'https://github.com/']
+                  ].map(([label, url]) => (
+                    <button key={label} className="newtab-extlink" onClick={() => os.openExternal(url)}>
+                      <Icon name="external" /> {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {recent.length > 0 && (
@@ -592,10 +664,18 @@ export default function Browser({ win }) {
         <button className="tb-btn" onClick={() => setRefresh((r) => r + 1)} title="Actualiser">
           <Icon name="refresh" />
         </button>
-        <div className="br-url">
+        <form className="br-url" onSubmit={goAddress}>
           <Icon name={current.url.startsWith('https') ? 'lock' : 'globe'} />
-          <span>{current.url}</span>
-        </div>
+          <input
+            value={addr}
+            onChange={(e) => setAddr(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            placeholder="Adresse ou recherche web…"
+            aria-label="Adresse ou recherche web"
+            spellCheck="false"
+            autoComplete="off"
+          />
+        </form>
         <button className="btn btn-sm" onClick={() => os.openExternal(current.url)} title="Ouvrir dans un vrai navigateur">
           <Icon name="external" /> Ouvrir
         </button>

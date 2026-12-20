@@ -1,25 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, projects, system, techChart, stats, daysSince } from '../os/data.js';
+import { profile, projects, techChart, stats, daysSince } from '../os/data.js';
 import { Donut } from '../components/Charts.jsx';
-
-function useMeter(base, spread) {
-  const [value, setValue] = useState(base);
-  useEffect(() => {
-    const t = setInterval(() => {
-      setValue(Math.max(6, Math.min(96, base + (Math.random() - 0.5) * spread)));
-    }, 1800);
-    return () => clearInterval(t);
-  }, [base, spread]);
-  return Math.round(value);
-}
+import { bytes, duration, useConnectionTest, useSystemInfo } from '../os/sysinfo.js';
 
 export default function SystemApp({ win }) {
   const os = useOS();
-  const cpu = useMeter(27, 30);
-  const ram = useMeter(41, 16);
-  const net = useMeter(8, 22);
+  const { data: host, error: hostError, reload } = useSystemInfo(6000);
+  const { data: test, run } = useConnectionTest();
+
+  useEffect(() => {
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [api, setApi] = useState(null);
 
   useEffect(() => {
@@ -35,9 +29,11 @@ export default function SystemApp({ win }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const uptime = api?.uptimeSeconds
-    ? `${Math.floor(api.uptimeSeconds / 3600)} h ${String(Math.floor((api.uptimeSeconds % 3600) / 60)).padStart(2, '0')} min`
-    : '—';
+  const uptime = host && host.host ? duration(host.host.uptime) : '—';
+  const cpuPercent = host && host.cpu ? host.cpu.percent : 0;
+  const memPercent = host && host.memory ? host.memory.percent : 0;
+  const diskPercent = host && host.disk ? host.disk.percent : 0;
+  const coreCount = host && host.cpu ? host.cpu.cores : 0;
 
   return (
     <div className="sys">
@@ -46,12 +42,7 @@ export default function SystemApp({ win }) {
           <span className="sys-ico"><Icon name="chart" /></span>
           <div>
             <h2>Moniteur système</h2>
-            <p>Samuel OS · {system.distro}</p>
           </div>
-        </div>
-        <div className={'api-pill ' + (api?.status === 'online' ? 'on' : api ? 'off' : '')}>
-          <i />
-          {api ? (api.status === 'online' ? 'Service du portfolio en ligne' : 'API hors ligne') : 'Connexion à l’API…'}
         </div>
       </header>
 
@@ -80,29 +71,45 @@ export default function SystemApp({ win }) {
 
       <div className="sys-grid">
         <section className="sys-panel">
-          <h3><Icon name="cpu" /> Ressources</h3>
+          <h3><Icon name="cpu" /> Ressources mesurées</h3>
           <div className="meters">
             <div className="meter">
-              <div className="meter-head"><span>Processeur</span><b>{cpu} %</b></div>
-              <div className="meter-bar"><i style={{ width: cpu + '%' }} /></div>
-              <small>{system.cpu}</small>
+              <div className="meter-head"><span>Processeur</span><b>{cpuPercent} %</b></div>
+              <div className="meter-bar"><i style={{ width: cpuPercent + '%' }} /></div>
+              <small>
+                {host ? `${host.cpu.model} · ${coreCount} cœurs · charge ${host.cpu.load.join(' / ')}` : hostError || '—'}
+              </small>
             </div>
             <div className="meter">
-              <div className="meter-head"><span>Mémoire</span><b>{ram} %</b></div>
-              <div className="meter-bar"><i style={{ width: ram + '%' }} /></div>
-              <small>{((ram / 100) * 16).toFixed(1).replace('.', ',')} Gio / 16 Gio</small>
+              <div className="meter-head"><span>Mémoire</span><b>{memPercent} %</b></div>
+              <div className="meter-bar"><i style={{ width: memPercent + '%' }} /></div>
+              <small>
+                {host ? `${bytes(host.memory.used)} / ${bytes(host.memory.total)}` : '—'}
+              </small>
             </div>
             <div className="meter">
-              <div className="meter-head"><span>Réseau</span><b>{net} %</b></div>
-              <div className="meter-bar"><i style={{ width: net + '%' }} /></div>
-              <small>wlan0 · 42,6 Mio/s</small>
+              <div className="meter-head"><span>Disque</span><b>{diskPercent} %</b></div>
+              <div className="meter-bar"><i style={{ width: diskPercent + '%' }} /></div>
+              <small>
+                {host ? `${bytes(host.disk.used)} / ${bytes(host.disk.total)} · ${host.disk.filesystem || host.disk.mount}` : '—'}
+              </small>
             </div>
             <div className="meter">
-              <div className="meter-head"><span>Disque</span><b>38 %</b></div>
-              <div className="meter-bar"><i style={{ width: '38%' }} /></div>
-              <small>186 Gio / 512 Gio · NVMe</small>
+              <div className="meter-head"><span>Réseau</span><b>{test ? `${test.reachable}/${test.total}` : '—'}</b></div>
+              <div className="meter-bar">
+                <i style={{ width: test ? Math.round((test.reachable / test.total) * 100) + '%' : '0%' }} />
+              </div>
+              <small>
+                {host && host.network && host.network.interface
+                  ? `${host.network.interface} · ${host.network.ip} · latence ${test && test.averageMs != null ? test.averageMs + ' ms' : '—'}`
+                  : 'aucune interface mesurée'}
+              </small>
             </div>
           </div>
+          <p className="sys-note">
+            Relevés exécutés sur le serveur (<code>bash</code> : <code>/proc</code>, <code>df</code>,{' '}
+            <code>uname</code>) puis transmis par Express — rafraîchis toutes les 6 s.
+          </p>
         </section>
 
         <section className="sys-panel">
@@ -124,39 +131,76 @@ export default function SystemApp({ win }) {
         <section className="sys-panel">
           <h3><Icon name="monitor" /> Informations système</h3>
           <dl className="sys-info">
-            <div><dt>Utilisateur</dt><dd>{profile.user}@{profile.host}</dd></div>
-            <div><dt>Système</dt><dd>{system.distro}</dd></div>
-            <div><dt>Noyau</dt><dd>{system.kernel}</dd></div>
-            <div><dt>Bureau</dt><dd>{system.desktop} · {system.wm}</dd></div>
-            <div><dt>Shell</dt><dd>{system.shell}</dd></div>
-            <div><dt>Processeur</dt><dd>{system.cpu}</dd></div>
-            <div><dt>Mémoire</dt><dd>{system.ram}</dd></div>
-            <div><dt>Disque</dt><dd>{system.disk}</dd></div>
-            <div><dt>Interface</dt><dd>Samuel OS 7.5</dd></div>
-            <div><dt>Services</dt><dd>Portfolio · Node {api?.node || '—'}</dd></div>
+            <div>
+              <dt>Utilisateur</dt>
+              <dd>{host ? `${host.host.user}@${host.host.hostname}` : `${profile.user}@${profile.host}`}</dd>
+            </div>
+            <div><dt>Système</dt><dd>{host ? host.host.distro : '—'}</dd></div>
+            <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
+            <div><dt>Shell</dt><dd>{host ? host.host.shell : '—'}</dd></div>
+            <div><dt>Processeur</dt><dd>{host ? host.cpu.model : '—'}</dd></div>
+            <div><dt>Mémoire</dt><dd>{host ? `${bytes(host.memory.total)} · ${coreCount} cœurs` : '—'}</dd></div>
+            <div>
+              <dt>Réseau</dt>
+              <dd>
+                {host && host.network.interface
+                  ? `${host.network.interface} · ${host.network.ip}${host.network.prefix ? '/' + host.network.prefix : ''}`
+                  : '—'}
+              </dd>
+            </div>
+            <div><dt>Passerelle</dt><dd>{host && host.network.gateway ? host.network.gateway : '—'}</dd></div>
+            <div><dt>DNS</dt><dd>{host && host.network.dns.length ? host.network.dns.join(' · ') : '—'}</dd></div>
+            <div><dt>Node du serveur</dt><dd>{host ? host.host.node : '—'}</dd></div>
             <div><dt>Uptime serveur</dt><dd>{uptime}</dd></div>
             <div><dt>Messages reçus</dt><dd>{api?.messages ?? '—'}</dd></div>
           </dl>
+          <div className="sys-actions">
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                reload();
+                run();
+              }}
+            >
+              <Icon name="refresh" /> Actualiser les mesures
+            </button>
+          </div>
         </section>
 
         <section className="sys-panel">
           <h3><Icon name="shield" /> État de la session</h3>
           <div className="sys-health">
-            <div className="health-row ok"><Icon name="check" /><span>Pare-feu</span><b>Actif</b></div>
-            <div className="health-row ok"><Icon name="check" /><span>AnonSurf</span><b>Inactif (démo)</b></div>
-            <div className="health-row ok"><Icon name="check" /><span>Portfolio</span><b>Opérationnel</b></div>
-            <div className="health-row ok"><Icon name="check" /><span>Service du portfolio</span><b>{api?.status === 'online' ? 'En ligne' : 'Hors ligne'}</b></div>
+            <div className={'health-row' + (host ? ' ok' : '')}>
+              <Icon name={host ? 'check' : 'warning'} />
+              <span>Mesures système</span>
+              <b>{host ? 'disponibles' : hostError ? 'indisponibles' : '…'}</b>
+            </div>
+            <div className={'health-row' + (api?.status === 'online' ? ' ok' : '')}>
+              <Icon name={api?.status === 'online' ? 'check' : 'warning'} />
+              <span>API du portfolio</span>
+              <b>{api?.status === 'online' ? 'en ligne' : 'hors ligne'}</b>
+            </div>
+            <div className={'health-row' + (test && test.reachable ? ' ok' : '')}>
+              <Icon name={test && test.reachable ? 'check' : 'warning'} />
+              <span>Connexions sortantes</span>
+              <b>{test ? `${test.reachable}/${test.total}` : '—'}</b>
+            </div>
+            <div className={'health-row' + (host && host.network.interface ? ' ok' : '')}>
+              <Icon name={host && host.network.interface ? 'check' : 'warning'} />
+              <span>Interface réseau</span>
+              <b>{host && host.network.interface ? host.network.interface : 'aucune'}</b>
+            </div>
           </div>
           <p className="sys-note">
-            Ce système est une mise en scène du portfolio de {profile.fullName}. Aucune analyse
-            réseau réelle n’est effectuée.
+            Moniteur alimenté par les relevés réels du serveur : uptime {uptime}, noyau{' '}
+            {host ? host.host.kernel : '—'}. Aucune valeur n’est simulée.
           </p>
           <div className="sys-actions">
             <button className="btn btn-sm btn-primary" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
               <Icon name="terminal" /> Ouvrir le terminal
             </button>
-            <button className="btn btn-sm btn-ghost" onClick={() => os.openApp('about')}>
-              <Icon name="info" /> À propos
+            <button className="btn btn-sm btn-ghost" onClick={() => os.openApp('network')}>
+              <Icon name="network" /> Réseau
             </button>
           </div>
         </section>

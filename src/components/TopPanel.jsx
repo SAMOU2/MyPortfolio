@@ -2,6 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile } from '../os/data.js';
+import ContextMenu from './ContextMenu.jsx';
+import { clock, useConnectionTest, useNetworkInfo, useSystemInfo } from '../os/sysinfo.js';
+
+/* clé locale AAAA-MM-JJ (pas de décalage UTC) */
+const dayKey = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const MONTHS_FR = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
+];
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -12,12 +23,6 @@ const PLACES = [
   { label: 'Système de fichiers', icon: 'disk', path: '/' }
 ];
 
-const NETWORKS = [
-  { ssid: 'ParrotNet', signal: 4, secure: true, active: true },
-  { ssid: 'Freebox-Samuel', signal: 3, secure: true },
-  { ssid: 'Université-ABM', signal: 2, secure: false },
-  { ssid: 'eduroam', signal: 2, secure: true }
-];
 
 export default function TopPanel() {
   const os = useOS();
@@ -25,9 +30,65 @@ export default function TopPanel() {
   const [anchor, setAnchor] = useState(0);
   const [now, setNow] = useState(new Date());
   const [search, setSearch] = useState('');
-  const [volume, setVolume] = useState(72);
-  const [muted, setMuted] = useState(false);
-  const [session, setSession] = useState(true);
+  const [calMonth, setCalMonth] = useState(() => new Date());
+  const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
+  const [eventForm, setEventForm] = useState({ open: false, title: '', time: '09:00' });
+  const { data: net } = useNetworkInfo(30000);
+  const { data: host } = useSystemInfo(20000);
+  const { data: connTest, run: runConnTest } = useConnectionTest();
+
+  /* volume, luminosité, veilleuse et « ne pas déranger » sont réels et persistés */
+  const volume = os.prefs.volume == null ? 80 : os.prefs.volume;
+  const muted = Boolean(os.prefs.muted);
+  const setVolume = (v) => os.setPrefs({ volume: Math.max(0, Math.min(100, Number(v))), muted: false });
+  const setMuted = (next) => os.setPrefs({ muted: typeof next === 'function' ? next(muted) : next });
+
+  const battery = host && host.power ? host.power.battery : null;
+  const ac = host && host.power ? host.power.ac : null;
+  const governor = host && host.power && host.power.profile ? host.power.profile.governor : null;
+  const bluetooth = host ? host.bluetooth : null;
+  const primary = net ? net.primary : null;
+  const events = Array.isArray(os.prefs.events) ? os.prefs.events : [];
+
+  const eventsOf = (key) => events.filter((e) => e.date === key).sort((a, b) => a.time.localeCompare(b.time));
+  const addEvent = () => {
+    const title = eventForm.title.trim();
+    if (!title) {
+      os.toast('Événement vide', 'Donnez un titre à votre événement.', 'warning');
+      return;
+    }
+    const entry = {
+      id: 'ev' + Date.now(),
+      title,
+      date: selectedDay,
+      time: eventForm.time || '09:00'
+    };
+    os.setPrefs({ events: [...events, entry] });
+    setEventForm({ open: false, title: '', time: '09:00' });
+    os.toast('Événement ajouté', `${entry.title} · ${entry.date} à ${entry.time}`, 'calendar');
+  };
+  const removeEvent = (id) => os.setPrefs({ events: events.filter((e) => e.id !== id) });
+
+  /* petit bip réel au volume courant pour entendre le réglage */
+  const testSound = () => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 660;
+      gain.gain.value = muted ? 0 : (volume / 100) * 0.15;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.18);
+      setTimeout(() => ctx.close && ctx.close(), 400);
+    } catch {
+      os.toast('Son indisponible', 'Ce navigateur ne permet pas la lecture audio ici.', 'warning');
+    }
+  };
+  const [ctx, setCtx] = useState(null);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -79,9 +140,12 @@ export default function TopPanel() {
   });
   const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 
-  const monthLabel = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  const firstDay = (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const monthLabel = `${MONTHS_FR[calMonth.getMonth()]} ${calMonth.getFullYear()}`;
+  const firstDay = (new Date(calMonth.getFullYear(), calMonth.getMonth(), 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
+  const todayKey = dayKey(now);
+  const shiftMonth = (delta) =>
+    setCalMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
 
   const openApp = (id, args) => {
     os.openApp(id, args);
@@ -89,7 +153,15 @@ export default function TopPanel() {
   };
 
   return (
-    <header className="panel top" ref={rootRef}>
+    <header
+      className="panel top"
+      ref={rootRef}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setPanel(null);
+        setCtx({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu Samuel OS" aria-label="Menu principal">
         <img src="/assets/sharingan.png" alt="" />
       </button>
@@ -152,10 +224,27 @@ export default function TopPanel() {
         >
           <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
         </button>
-        <div className="tray-battery" title="Batterie">
-          <Icon name="battery" />
-          <span>87 %</span>
-        </div>
+        <button
+          className={'tray-battery' + (panel === 'cc' ? ' active' : '')}
+          title={
+            battery
+              ? `Batterie ${battery.percent ?? '—'} % · ${battery.state || 'état inconnu'}`
+              : ac
+                ? 'Sur secteur'
+                : 'Aucune batterie détectée'
+          }
+          onClick={(e) => toggle('cc', e)}
+        >
+          <Icon name={battery ? 'battery' : 'power'} />
+          <span>{battery ? (battery.percent != null ? battery.percent + ' %' : '—') : ac ? 'secteur' : '—'}</span>
+        </button>
+        <button
+          className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
+          title="Centre de contrôle"
+          onClick={(e) => toggle('cc', e)}
+        >
+          <Icon name="config" />
+        </button>
         <button
           className={'tray-clock' + (panel === 'cal' ? ' active' : '')}
           onClick={(e) => toggle('cal', e)}
@@ -292,32 +381,38 @@ export default function TopPanel() {
       {panel === 'net' && (
         <div className="panel-drop tray-drop net-drop">
           <div className="net-status">
-            <Icon name="wifi" />
+            <Icon name={primary ? 'network' : 'warning'} />
             <div>
-              <b>{session ? 'ParrotNet' : 'Hors ligne'}</b>
-              <span>{session ? 'Connexion sécurisée · 5 GHz · −42 dBm' : 'Aucune connexion'}</span>
+              <b>{primary ? `${primary.name} · ${primary.ip}` : net ? 'Aucune interface active' : 'Mesure en cours…'}</b>
+              <span>
+                {net
+                  ? net.wifi
+                    ? `Wi-Fi ${net.wifi.ssid} · ${net.distro}`
+                    : `${net.gateway ? 'Passerelle ' + net.gateway : 'Pas de passerelle'} · ${net.dns.length} DNS`
+                  : 'lecture du serveur…'}
+              </span>
             </div>
+            <span className={'net-pill' + (primary && primary.up ? '' : ' off')}>
+              <i /> {primary && primary.up ? 'connecté' : 'hors ligne'}
+            </span>
           </div>
-          <button className="switch-row" onClick={() => setSession((s) => !s)}>
-            <span>Wi-Fi</span>
-            <span className={'switch' + (session ? ' on' : '')}><i /></span>
-          </button>
-          <div className="drop-label">Réseaux disponibles</div>
-          {NETWORKS.map((n) => (
-            <button
-              key={n.ssid}
-              className={'drop-row net-row' + (n.active ? ' active' : '')}
-              onClick={() => {
-                os.notify({ title: 'Réseau', body: `Connexion à « ${n.ssid} »…`, icon: 'wifi' });
-                os.openExternal;
-              }}
-            >
-              <Icon name="wifi" />
-              <span>{n.ssid}</span>
-              <span className="net-bars">{'▮'.repeat(n.signal)}{'▯'.repeat(4 - n.signal)}</span>
-              {n.secure && <Icon name="lock" className="net-lock" />}
+          <dl className="sys-info net-mini">
+            <div><dt>Interface</dt><dd>{primary ? `${primary.name} · ${primary.mac}` : '—'}</dd></div>
+            <div><dt>Adresse</dt><dd>{primary ? `${primary.ip}/${primary.prefix}` : '—'}</dd></div>
+            <div><dt>DNS</dt><dd>{net && net.dns.length ? net.dns.join(' · ') : '—'}</dd></div>
+            <div>
+              <dt>Hôtes joignables</dt>
+              <dd>{connTest ? `${connTest.reachable}/${connTest.total} · ${connTest.averageMs} ms` : '—'}</dd>
+            </div>
+          </dl>
+          <div className="drop-actions">
+            <button className="btn btn-sm" onClick={() => { runConnTest(); }} disabled={!net}>
+              <Icon name="refresh" /> Tester
             </button>
-          ))}
+            <button className="btn btn-sm btn-ghost" onClick={() => openApp('network')}>
+              <Icon name="external" /> Ouvrir Réseau
+            </button>
+          </div>
         </div>
       )}
 
@@ -332,25 +427,40 @@ export default function TopPanel() {
             min="0"
             max="100"
             value={muted ? 0 : volume}
-            onChange={(e) => {
-              setVolume(Number(e.target.value));
-              setMuted(false);
-            }}
+            onChange={(e) => setVolume(e.target.value)}
             aria-label="Volume"
           />
           <button className="drop-row" onClick={() => setMuted((m) => !m)}>
             <Icon name={muted ? 'volume' : 'mute'} />
             <span>{muted ? 'Réactiver le son' : 'Couper le son'}</span>
           </button>
-          <p className="vol-note">Sortie : Haut-parleurs internes · PipeWire</p>
+          <button className="drop-row" onClick={testSound}>
+            <Icon name="play" />
+            <span>Écouter le volume</span>
+          </button>
+          <p className="vol-note">
+            S’applique réellement aux médias lus dans Samuel OS (Lecteur multimédia).
+          </p>
         </div>
       )}
 
       {panel === 'cal' && (
         <div className="panel-drop tray-drop cal-drop">
+          <div className="cal-top">
+            <b className="cal-clock">{timeStr}</b>
+            <span>{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
           <div className="cal-head">
+            <button className="cal-nav" onClick={() => shiftMonth(-1)} title="Mois précédent">
+              <Icon name="back" />
+            </button>
             <span>{monthLabel}</span>
-            <span className="cal-time">{timeStr}</span>
+            <button className="cal-nav" onClick={() => shiftMonth(1)} title="Mois suivant">
+              <Icon name="forward" />
+            </button>
+            <button className="cal-nav today" onClick={() => { setCalMonth(new Date()); setSelectedDay(todayKey); }} title="Aujourd’hui">
+              aujourd’hui
+            </button>
           </div>
           <div className="cal-grid">
             {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
@@ -359,16 +469,203 @@ export default function TopPanel() {
             {Array.from({ length: firstDay }).map((_, i) => (
               <span key={'b' + i} />
             ))}
-            {Array.from({ length: daysInMonth }).map((_, i) => (
-              <span
-                key={'d' + i}
-                className={'cal-day' + (i + 1 === now.getDate() ? ' today' : '')}
-              >
-                {i + 1}
-              </span>
-            ))}
+            {Array.from({ length: daysInMonth }).map((_, i) => {
+              const date = new Date(calMonth.getFullYear(), calMonth.getMonth(), i + 1);
+              const key = dayKey(date);
+              const has = events.some((e) => e.date === key);
+              return (
+                <button
+                  key={'d' + i}
+                  className={
+                    'cal-day' +
+                    (key === todayKey ? ' today' : '') +
+                    (key === selectedDay ? ' selected' : '') +
+                    (has ? ' has-events' : '')
+                  }
+                  onClick={() => setSelectedDay(key)}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
           </div>
-          <div className="cal-foot">{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+          <div className="cal-events">
+            <div className="cal-events-head">
+              <span>Événements, {new Date(selectedDay + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
+              <button
+                className="link-btn"
+                onClick={() => setEventForm((f) => ({ ...f, open: !f.open }))}
+              >
+                + Nouvel événement
+              </button>
+            </div>
+            {eventsOf(selectedDay).length === 0 && <p className="empty-note">Aucun événement.</p>}
+            {eventsOf(selectedDay).map((e) => (
+              <div className="cal-event" key={e.id}>
+                <span className="cal-event-time">{e.time}</span>
+                <span className="cal-event-title">{e.title}</span>
+                <button className="cal-event-del" title="Supprimer" onClick={() => removeEvent(e.id)}>
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+            {eventForm.open && (
+              <form
+                className="cal-event-form"
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  addEvent();
+                }}
+              >
+                <input
+                  value={eventForm.title}
+                  onChange={(e) => setEventForm((f) => ({ ...f, title: e.target.value }))}
+                  placeholder="Titre de l’événement"
+                  aria-label="Titre de l’événement"
+                />
+                <input
+                  type="time"
+                  value={eventForm.time}
+                  onChange={(e) => setEventForm((f) => ({ ...f, time: e.target.value }))}
+                  aria-label="Heure"
+                />
+                <button className="btn btn-sm" type="submit">Ajouter</button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {panel === 'cc' && (
+        <div className="panel-drop tray-drop cc-drop">
+          <div className="cc-grid">
+            <button className="cc-tile" onClick={() => openApp('network')}>
+              <span className={'cc-ico' + (primary && primary.up ? ' on' : '')}>
+                <Icon name="wifi" />
+              </span>
+              <span className="cc-txt">
+                <b>{primary ? primary.name : 'Réseau'}</b>
+                <small>{primary ? `${primary.ip} · ${net && net.dns.length ? net.dns.length + ' DNS' : 'pas de DNS'}` : 'non mesuré'}</small>
+              </span>
+            </button>
+            <button
+              className="cc-tile"
+              onClick={() =>
+                bluetooth && bluetooth.available
+                  ? os.toast(
+                      'Bluetooth',
+                      bluetooth.powered
+                        ? `Allumé${bluetooth.name ? ' · ' + bluetooth.name : ''}`
+                        : 'Éteint sur le serveur',
+                      'network'
+                    )
+                  : os.toast(
+                      'Bluetooth indisponible',
+                      'Aucun contrôleur Bluetooth détecté sur la machine du serveur.',
+                      'warning'
+                    )
+              }
+            >
+              <span className={'cc-ico' + (bluetooth && bluetooth.powered ? ' on' : '')}>
+                <Icon name="network" />
+              </span>
+              <span className="cc-txt">
+                <b>Bluetooth</b>
+                <small>{bluetooth ? (bluetooth.available ? (bluetooth.powered ? 'Allumé' : 'Éteint') : 'Indisponible') : '…'}</small>
+              </span>
+            </button>
+            <button
+              className={'cc-tile' + (os.prefs.dnd ? ' on' : '')}
+              onClick={() => os.setPrefs({ dnd: !os.prefs.dnd })}
+            >
+              <span className={'cc-ico' + (os.prefs.dnd ? ' on' : '')}>
+                <Icon name="mute" />
+              </span>
+              <span className="cc-txt">
+                <b>Ne pas déranger</b>
+                <small>{os.prefs.dnd ? 'Activé · bulles coupées' : 'Désactivé'}</small>
+              </span>
+            </button>
+            <button
+              className={'cc-tile' + (os.prefs.nightLight ? ' on' : '')}
+              onClick={() => os.setPrefs({ nightLight: !os.prefs.nightLight })}
+            >
+              <span className={'cc-ico' + (os.prefs.nightLight ? ' on' : '')}>
+                <Icon name="eye" />
+              </span>
+              <span className="cc-txt">
+                <b>Veilleuse</b>
+                <small>{os.prefs.nightLight ? 'Activée · écran chaud' : 'Désactivée'}</small>
+              </span>
+            </button>
+          </div>
+
+          <div className="cc-slider">
+            <div className="cc-slider-head">
+              <span><Icon name="monitor" /> Luminosité</span>
+              <b>{os.prefs.brightness ?? 100} %</b>
+            </div>
+            <input
+              type="range"
+              min="20"
+              max="100"
+              value={os.prefs.brightness ?? 100}
+              onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
+              aria-label="Luminosité"
+            />
+          </div>
+
+          <div className="cc-slider">
+            <div className="cc-slider-head">
+              <span><Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> Son</span>
+              <b>{muted ? 'Muet' : volume + ' %'}</b>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={muted ? 0 : volume}
+              onChange={(e) => setVolume(e.target.value)}
+              aria-label="Volume"
+            />
+            <div className="cc-slider-foot">
+              <button className="link-btn" onClick={() => setMuted((m) => !m)}>
+                <Icon name={muted ? 'volume' : 'mute'} /> {muted ? 'Réactiver' : 'Couper'}
+              </button>
+              <button className="link-btn" onClick={testSound}>
+                <Icon name="play" /> Écouter
+              </button>
+            </div>
+          </div>
+
+          <div className="cc-row">
+            <Icon name={battery ? 'battery' : 'power'} />
+            <span>{battery ? 'Batterie' : ac ? 'Alimentation secteur' : 'Énergie'}</span>
+            <b>
+              {battery
+                ? `${battery.percent != null ? battery.percent + ' %' : '—'}${battery.state ? ' · ' + battery.state : ''}`
+                : ac && ac.online
+                  ? 'branché'
+                  : 'aucune batterie'}
+            </b>
+          </div>
+          <div className="cc-row">
+            <Icon name="cpu" />
+            <span>Profil d’alimentation</span>
+            <b>{governor ? governor + ' (serveur)' : 'non exposé'}</b>
+          </div>
+
+          <div className="drop-actions cc-foot">
+            <button className="btn btn-sm btn-ghost" onClick={() => openApp('settings')}>
+              <Icon name="gear" /> Plus de réglages
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => { setPanel(null); os.lock(); }}>
+              <Icon name="lock" /> Verrouiller
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => { setPanel(null); os.powerOff(); }}>
+              <Icon name="power" /> Éteindre
+            </button>
+          </div>
         </div>
       )}
 
@@ -387,6 +684,39 @@ export default function TopPanel() {
             <Icon name="power" /> <span>Éteindre</span>
           </button>
         </div>
+      )}
+
+      {ctx && (
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          onClose={() => setCtx(null)}
+          items={[
+            {
+              label: 'Paramètres',
+              icon: 'palette',
+              onClick: () => os.openApp('settings')
+            },
+            {
+              label: 'Fond d’écran',
+              icon: 'image',
+              onClick: () => os.openApp('settings', { section: 'wallpaper' })
+            },
+            { sep: true },
+            {
+              label: 'Tout réduire',
+              icon: 'window',
+              onClick: () => os.minimizeAll(os.workspace)
+            },
+            {
+              label: 'Moniteur système',
+              icon: 'chart',
+              onClick: () => os.openApp('system')
+            },
+            { sep: true },
+            { label: 'Verrouiller', icon: 'lock', onClick: () => os.lock() }
+          ]}
+        />
       )}
     </header>
   );

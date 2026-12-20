@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile } from '../os/data.js';
+import ContextMenu from './ContextMenu.jsx';
 
 export default function BottomPanel() {
   const os = useOS();
   const [now, setNow] = useState(new Date());
+  const [ctx, setCtx] = useState(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 15000);
@@ -34,6 +36,11 @@ export default function BottomPanel() {
               className={
                 'task' + (os.focusedId === w.id ? ' active' : '') + (w.minimized ? ' min' : '')
               }
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setCtx({ x: e.clientX, y: e.clientY, win: w });
+              }}
               onClick={() => {
                 if (os.focusedId === w.id && !w.minimized) os.minimizeWindow(w.id);
                 else {
@@ -78,6 +85,33 @@ export default function BottomPanel() {
           {now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
+
+      {ctx && (
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          onClose={() => setCtx(null)}
+          items={[
+            {
+              label: ctx.win.minimized ? 'Restaurer' : 'Réduire',
+              icon: ctx.win.minimized ? 'window' : 'up',
+              onClick: () =>
+                ctx.win.minimized ? os.restoreWindow(ctx.win.id) : os.minimizeWindow(ctx.win.id)
+            },
+            {
+              label: 'Agrandir / Restaurer',
+              icon: 'box',
+              onClick: () => os.toggleMaximize(ctx.win.id)
+            },
+            { sep: true },
+            {
+              label: 'Fermer',
+              icon: 'close',
+              onClick: () => os.closeWindow(ctx.win.id)
+            }
+          ]}
+        />
+      )}
     </footer>
   );
 }

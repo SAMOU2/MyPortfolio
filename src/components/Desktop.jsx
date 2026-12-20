@@ -6,14 +6,18 @@ import BottomPanel from './BottomPanel.jsx';
 import DesktopIcons from './DesktopIcons.jsx';
 import Window from './Window.jsx';
 import EyesWallpaper from './EyesWallpaper.jsx';
+import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
+import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
   const os = useOS();
   const [menu, setMenu] = useState(null);
   const [entering, setEntering] = useState(true);
+  const { data: host } = useSystemInfo();
   const opened = useRef(false);
-  const wall = os.wallpapers.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
+  const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])];
+  const wall = allWalls.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
 
   /* le bureau apparaît en fondu après la connexion */
   useEffect(() => {
@@ -33,26 +37,34 @@ export default function Desktop() {
         seen = false;
       }
       if (!seen) os.openApp('welcome');
-      try {
-        if (sessionStorage.getItem('samuel-os:release75') !== '1') {
-          sessionStorage.setItem('samuel-os:release75', '1');
-          setTimeout(
-            () =>
-              os.toast(
-                'ParrotOS 7.5 est disponible',
-                'Noyau 7.2.11 · KDE Plasma 6.8 — votre système est à jour.',
-                'info'
-              ),
-            700
-          );
-        }
-      } catch {
-        /* stockage indisponible */
-      }
     }, 550);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* notification de session remplie avec les mesures réelles du serveur */
+  const notified = useRef(false);
+  useEffect(() => {
+    if (!host || !host.host || notified.current) return;
+    notified.current = true;
+    try {
+      if (sessionStorage.getItem('samuel-os:host-notice') === '1') return;
+      sessionStorage.setItem('samuel-os:host-notice', '1');
+    } catch {
+      /* stockage indisponible */
+    }
+    const t = setTimeout(
+      () =>
+        os.toast(
+          host.host.hostname,
+          `${host.host.distro} · noyau ${host.host.kernel} · ${host.cpu.cores} cœurs`,
+          'info'
+        ),
+      900
+    );
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [host]);
 
   useEffect(() => {
     if (!menu) return;
@@ -69,7 +81,8 @@ export default function Desktop() {
     <div
       className={'desktop' + (entering ? ' entering' : '')}
       onContextMenu={(e) => {
-        if (e.target.closest('.win, .panel, .desktop-icons')) return;
+        /* les champs de saisie gardent le menu natif (copier/coller) */
+        if (e.target.closest('.panel, input, textarea, [contenteditable="true"]')) return;
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });
       }}
@@ -79,6 +92,16 @@ export default function Desktop() {
     >
       {wall.animated ? (
         <EyesWallpaper />
+      ) : wall.video ? (
+        <video
+          className="wallpaper-video"
+          src={wall.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+        />
       ) : (
         <div className="wallpaper" style={{ background: wall.css }} />
       )}
@@ -98,85 +121,52 @@ export default function Desktop() {
       <Toasts />
 
       {menu && (
-        <div
-          className="desktop-menu"
-          style={{
-            left: Math.min(menu.x, window.innerWidth - 250),
-            top: Math.min(menu.y, window.innerHeight - 300)
-          }}
-        >
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.openApp('terminal', { cwd: '/home/samuel' });
-              setMenu(null);
-            }}
-          >
-            <Icon name="terminal" /> <span>Ouvrir un terminal ici</span>
-          </button>
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.openApp('files', { path: '/home/samuel' });
-              setMenu(null);
-            }}
-          >
-            <Icon name="folder" /> <span>Ouvrir les fichiers</span>
-          </button>
-          <div className="app-menu-sep" />
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.openApp('settings');
-              setMenu(null);
-            }}
-          >
-            <Icon name="palette" /> <span>Changer le fond d’écran</span>
-          </button>
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.openApp('settings');
-              setMenu(null);
-            }}
-          >
-            <Icon name="gear" /> <span>Paramètres</span>
-          </button>
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.openApp('about');
-              setMenu(null);
-            }}
-          >
-            <Icon name="info" /> <span>À propos de Samuel OS</span>
-          </button>
-          <div className="app-menu-sep" />
-          <button
-            className="drop-row"
-            onClick={() => {
-              os.toast('Bureau actualisé', 'Les icônes sont à jour.', 'refresh');
-              setMenu(null);
-            }}
-          >
-            <Icon name="refresh" /> <span>Actualiser le bureau</span>
-          </button>
-          <button
-            className="drop-row"
-            onClick={() => {
-              setMenu(null);
-              window.location.reload();
-            }}
-          >
-            <Icon name="restart" /> <span>Rejouer le démarrage</span>
-          </button>
-        </div>
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: 'Ouvrir un terminal ici',
+              icon: 'terminal',
+              onClick: () => os.openApp('terminal', { cwd: '/home/samuel' })
+            },
+            {
+              label: 'Ouvrir les fichiers',
+              icon: 'folder',
+              onClick: () => os.openApp('files', { path: '/home/samuel' })
+            },
+            { sep: true },
+            {
+              label: 'Fond d’écran et apparence…',
+              icon: 'image',
+              onClick: () => os.openApp('settings')
+            },
+            {
+              label: 'Moniteur système',
+              icon: 'chart',
+              onClick: () => os.openApp('system')
+            },
+            { sep: true },
+            {
+              label: 'Actualiser le bureau',
+              icon: 'refresh',
+              onClick: () => window.location.reload()
+            },
+            {
+              label: 'Verrouiller la session',
+              icon: 'lock',
+              onClick: () => os.lock && os.lock()
+            },
+            {
+              label: 'À propos de Samuel OS',
+              icon: 'info',
+              onClick: () => os.openApp('about')
+            }
+          ]}
+        />
       )}
 
-      <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/sharingan.png" alt="" />
-        <span>Samuel OS 7.5 · Echo</span>
-      </div>
     </div>
   );
 }

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import EyesWallpaper from '../components/EyesWallpaper.jsx';
 import { system, themes, wallpapers } from '../os/data.js';
+import { deleteMedia, uploadMedia } from '../os/media.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Apparence', icon: 'palette' },
@@ -27,12 +28,60 @@ function Toggle({ on, onClick }) {
 export default function Settings({ win }) {
   const os = useOS();
   const { prefs, setPrefs, resetPrefs } = os;
-  const [section, setSection] = useState('appearance');
+  const [section, setSection] = useState((win && win.args && win.args.section) || 'appearance');
+  const [importingWall, setImportingWall] = useState(false);
+  const wallInput = useRef(null);
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'Paramètres — Apparence');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
+
+  const customWalls = prefs.customWalls || [];
+  const allWalls = [...wallpapers, ...customWalls];
+
+  const importWallpaper = async (files) => {
+    const file = files && files[0];
+    if (!file) return;
+    if (!/^(image|video)\//.test(file.type || '')) {
+      os.toast('Import impossible', 'Choisissez une image ou une vidéo (PNG, JPEG, WebP, MP4, WebM…).', 'warning');
+      return;
+    }
+    setImportingWall(true);
+    try {
+      const item = await uploadMedia(file);
+      const entry = {
+        id: 'wall-' + item.id,
+        name: item.name.replace(/\.[^.]+$/, ''),
+        thumb: item.url,
+        css: `url('${item.url}') center / cover no-repeat, #050308`,
+        video: item.kind === 'video' ? item.url : null,
+        custom: true,
+        media: item
+      };
+      setPrefs({ customWalls: [...customWalls, entry], wallpaper: entry.id });
+      os.toast(
+        'Fond d’écran importé',
+        item.local
+          ? 'Conservé pour cette session seulement (service indisponible).'
+          : `${item.name} · enregistré dans Images`,
+        'success'
+      );
+    } catch (err) {
+      os.toast('Import impossible', err.message, 'warning');
+    }
+    setImportingWall(false);
+  };
+
+  const removeWallpaper = async (w) => {
+    if (w.media) await deleteMedia(w.media);
+    const next = customWalls.filter((x) => x.id !== w.id);
+    setPrefs({
+      customWalls: next,
+      ...(prefs.wallpaper === w.id ? { wallpaper: 'sharingan-live' } : {})
+    });
+    os.toast('Fond d’écran supprimé', w.name, 'info');
+  };
 
   return (
     <div className="set">
@@ -113,33 +162,88 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Fond d’écran</h2>
-              <p>Sélectionnez un fond pour le bureau. L’aperçu est instantané.</p>
+              <p>Sélectionnez un fond pour le bureau, ou importez votre propre image.</p>
             </header>
+
+            <div className="wp-actions">
+              <button
+                className="btn btn-sm"
+                onClick={() => wallInput.current?.click()}
+                disabled={importingWall}
+              >
+                <Icon name="upload" /> {importingWall ? 'Import…' : 'Importer un fond'}
+              </button>
+              <input
+                ref={wallInput}
+                type="file"
+                accept="image/*,video/*"
+                hidden
+                onChange={(e) => {
+                  importWallpaper(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <span className="wp-actions-hint">
+                Image ou vidéo (MP4, WebM) — votre fond est conservé et rangé dans vos médias.
+              </span>
+            </div>
+
             <div className="wp-grid">
-              {wallpapers.map((w) => (
-                <button
-                  key={w.id}
-                  className={'wp-card' + (prefs.wallpaper === w.id ? ' active' : '')}
-                  onClick={() => setPrefs({ wallpaper: w.id })}
-                >
-                  <span
-                    className={'wp-prev' + (w.animated ? ' animated' : '')}
-                    style={w.animated ? undefined : { background: w.css, backgroundSize: 'cover' }}
+              {allWalls.map((w) =>
+                w.custom ? (
+                  <div
+                    key={w.id}
+                    className={'wp-card wp-custom' + (prefs.wallpaper === w.id ? ' active' : '')}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setPrefs({ wallpaper: w.id })}
+                    onKeyDown={(e) => e.key === 'Enter' && setPrefs({ wallpaper: w.id })}
                   >
-                    {w.animated && <EyesWallpaper preview />}
-                  </span>
-                  <span className="wp-name">{w.name}</span>
-                  {prefs.wallpaper === w.id && (
-                    <span className="theme-check"><Icon name="check" /></span>
-                  )}
-                </button>
-              ))}
+                    {w.video ? (
+                      <span className="wp-prev">
+                        <video src={w.video} muted loop autoPlay playsInline preload="metadata" />
+                      </span>
+                    ) : (
+                      <span className="wp-prev" style={{ background: w.css, backgroundSize: 'cover' }} />
+                    )}
+                    <span className="wp-name">{w.name}</span>
+                    <button
+                      className="wp-del"
+                      title="Supprimer ce fond"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeWallpaper(w);
+                      }}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                    {prefs.wallpaper === w.id && (
+                      <span className="theme-check"><Icon name="check" /></span>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    key={w.id}
+                    className={'wp-card' + (prefs.wallpaper === w.id ? ' active' : '')}
+                    onClick={() => setPrefs({ wallpaper: w.id })}
+                  >
+                    <span
+                      className={'wp-prev' + (w.animated ? ' animated' : '')}
+                      style={w.animated ? undefined : { background: w.css, backgroundSize: 'cover' }}
+                    >
+                      {w.animated && <EyesWallpaper preview />}
+                    </span>
+                    <span className="wp-name">{w.name}</span>
+                    {prefs.wallpaper === w.id && (
+                      <span className="theme-check"><Icon name="check" /></span>
+                    )}
+                  </button>
+                )
+              )}
             </div>
             <div className="set-block">
               <h3>Réinitialiser l’apparence</h3>
-              <p className="muted">
-                Revient au thème Echo et au fond « Neon Parrot » d’origine.
-              </p>
+              <p className="muted">Revient au thème Echo et au fond animé partagé par défaut.</p>
               <button className="btn btn-ghost" onClick={() => setPrefs({ theme: 'echo', wallpaper: 'sharingan-live' })}>
                 <Icon name="refresh" /> Restaurer l’apparence par défaut
               </button>

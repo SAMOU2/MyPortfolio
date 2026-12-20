@@ -16,7 +16,6 @@ export function OffScreen() {
           <Icon name="mail" /> Écrire à Samuel
         </a>
       </div>
-      <span className="power-credit">Samuel OS · ParrotOS 7.5</span>
     </div>
   );
 }

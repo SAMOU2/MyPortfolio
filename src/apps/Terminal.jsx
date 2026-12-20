@@ -17,6 +17,7 @@ import {
   humanSize,
   daysSince
 } from '../os/data.js';
+import { bytes, duration, probeJson } from '../os/sysinfo.js';
 
 let lineSeq = 0;
 
@@ -63,7 +64,8 @@ const COMMANDS = [
   ['projects, skills, parcours', 'contenu du portfolio'],
   ['neofetch', 'informations système'],
   ['status', 'état des services'],
-  ['ping <hôte>, nmap <hôte>', 'outils réseau (démo)'],
+  ['ip, free, df, uname, uptime', 'mesures réelles du serveur'],
+  ['ping <hôte>, nmap <hôte>', 'connexions testées pour de vrai'],
   ['theme <id>, wallpaper <id>', 'personnaliser le bureau'],
   ['clear, history, exit', 'terminal'],
   ['reboot, poweroff, lock', 'session (démo)']
@@ -108,11 +110,42 @@ export default function Terminal({ win }) {
     const onHelp = (e) => {
       if (e.detail?.id === win.id) execRef.current('help');
     };
+    const onCopy = async (e) => {
+      if (e.detail?.id !== win.id) return;
+      const selection = String(window.getSelection ? window.getSelection() : '').trim();
+      const buffer = (endRef.current?.innerText || '')
+        .split('\n')
+        .slice(-40)
+        .join('\n')
+        .trim();
+      const payload = selection || buffer;
+      if (!payload) {
+        os.toast('Rien à copier', 'Sélectionnez du texte dans le terminal.', 'warning');
+        return;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(payload);
+        } else {
+          const area = document.createElement('textarea');
+          area.value = payload;
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        os.toast('Copié', selection ? 'Sélection copiée dans le presse-papiers.' : 'Dernière sortie copiée.', 'copy');
+      } catch {
+        os.toast('Copie refusée', 'Le navigateur a bloqué l’accès au presse-papiers.', 'warning');
+      }
+    };
     window.addEventListener('samuel:term-clear', onClear);
     window.addEventListener('samuel:term-help', onHelp);
+    window.addEventListener('samuel:term-copy', onCopy);
     return () => {
       window.removeEventListener('samuel:term-clear', onClear);
       window.removeEventListener('samuel:term-help', onHelp);
+      window.removeEventListener('samuel:term-copy', onCopy);
     };
   }, [win.id]);
 
@@ -129,16 +162,41 @@ export default function Terminal({ win }) {
   const dim = (str) => ({ text: str, cls: 't-dim' });
   const txt = (str, cls) => ({ text: str, cls: cls || '' });
 
-  /* bannière d'accueil */
+  const [hostInfo, setHostInfo] = useState(null);
+
+  /* bannière d'accueil : le système affiché vient du serveur, pas d'un texte figé */
   useEffect(() => {
+    let alive = true;
     const banner = [
-      [txt('ParrotOS 7.5 (Echo) — noyau ' + system.kernel, 't-accent')],
       [txt('Samuel OS · portfolio de ' + profile.fullName, 't-strong')],
-      [txt('Dernière connexion : aujourd’hui sur tty1', 't-dim')],
+      [
+        txt(
+          'Dernière connexion : ' +
+            new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
+          't-dim'
+        )
+      ],
       [txt('Tapez ', ''), txt('help', 't-accent'), txt(' pour la liste des commandes, ', ''), txt('neofetch', 't-accent'), txt(' pour le système.', '')],
       [txt('')]
     ];
     banner.forEach((segs) => push('', segs));
+    (async () => {
+      try {
+        const h = await probeJson('/api/system');
+        if (!alive || !h) return;
+        setHostInfo(h);
+        const label = `${h.host.distro.replace(/\s*\(.*\)$/, '')} — noyau ${h.host.kernel} · ${h.host.hostname}`;
+        setLines((prev) => [
+          { id: ++lineSeq, kind: '', segments: [{ text: label, cls: 't-accent' }] },
+          ...prev
+        ]);
+      } catch {
+        /* serveur arrêté : on n'affiche simplement pas la ligne système */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -180,28 +238,50 @@ export default function Terminal({ win }) {
     err(txt('open: cible inconnue « ' + target + ' »'));
   };
 
-  const neofetch = () => {
-    const uptimeMin = 1 + Math.floor((Date.now() / 1000) % 180);
-    const info = [
-      ['OS', system.distro + ' x86_64'],
-      ['Hôte', profile.fullName + ' — portfolio'],
-      ['Noyau', system.kernel],
-      ['Uptime', Math.floor(uptimeMin / 60) + ' h, ' + (uptimeMin % 60) + ' min'],
-      ['Packages', system.packages + ' (dpkg)'],
-      ['Shell', system.shell],
-      ['Résolution', window.innerWidth + 'x' + window.innerHeight],
-      ['DE', system.desktop],
-      ['WM', system.wm],
-      ['Thème', 'Echo [GTK3] · ' + os.prefs.theme],
-      ['Terminal', system.terminal],
-      ['CPU', system.cpu],
-      ['GPU', system.gpu],
-      ['Mémoire', '3,2 Gio / 16 Gio'],
-      ['Projets', projects.length + ' · ' + daysSince(profile.startDate) + ' jours d’expérience']
-    ];
+  /* mesures réelles : le serveur exécute bash puis renvoie du JSON */
+  const system_probe = async () => {
+    try {
+      return await probeJson('/api/system');
+    } catch {
+      return null;
+    }
+  };
+  const network_probe = async () => {
+    try {
+      return await probeJson('/api/network');
+    } catch {
+      return null;
+    }
+  };
+
+  const neofetch = async () => {
+    const host = await system_probe();
+    const info = host
+      ? [
+          ['OS', `${host.host.distro} ${host.host.arch}`],
+          ['Hôte', host.host.hostname],
+          ['Noyau', host.host.kernel],
+          ['Uptime', duration(host.host.uptime)],
+          ['Shell', host.host.shell],
+          ['Résolution', window.innerWidth + 'x' + window.innerHeight],
+          ['Session', 'Samuel OS (navigateur)'],
+          ['CPU', `${host.cpu.model} (${host.cpu.cores} cœurs)`],
+          ['Charge', host.cpu.load.join(' / ')],
+          ['Mémoire', `${bytes(host.memory.used)} / ${bytes(host.memory.total)}`],
+          ['Disque', `${bytes(host.disk.used)} / ${bytes(host.disk.total)} (${host.disk.percent} %)`],
+          ['Réseau', host.network.interface ? `${host.network.interface} · ${host.network.ip}` : 'aucune interface'],
+          ['Node', host.host.node],
+          ['Projets', projects.length + ' · ' + daysSince(profile.startDate) + ' jours d’expérience']
+        ]
+      : [
+          ['OS', 'mesure indisponible'],
+          ['Hôte', profile.host],
+          ['Session', 'Samuel OS (navigateur)'],
+          ['Astuce', 'lancez « npm start » pour les relevés bash']
+        ];
     ART.forEach((row) => out(txt(row, 't-art')));
     out(txt(''));
-    out(txt(profile.user + '@' + profile.host, 't-accent'), txt('  ───────────────────────────', 't-dim'));
+    out(txt(profile.user + '@' + (host ? host.host.hostname : profile.host), 't-accent'), txt('  ───────────────────────────', 't-dim'));
     info.forEach(([k, v]) => {
       out(txt(k.padEnd(11, ' ') + ': ', 't-accent'), txt(v));
     });
@@ -211,7 +291,7 @@ export default function Terminal({ win }) {
     out(txt(''));
   };
 
-  const exec = (raw) => {
+  const exec = async (raw) => {
     const cmd = raw.trim();
     if (!cmd) return;
     push('cmd', [txt(prettyPath(cwdRef.current) + ' ', 't-prompt'), txt('❯ ', 't-accent'), txt(cmd, 't-strong')]);
@@ -315,41 +395,122 @@ export default function Terminal({ win }) {
       case 'whoami':
         out(txt(profile.user));
         break;
-      case 'hostname':
-        out(txt(profile.host));
+      case 'hostname': {
+        const host = await system_probe();
+        out(txt(host ? host.host.hostname : profile.host));
         break;
+      }
       case 'id':
         out(txt('uid=1000(samuel) gid=1000(samuel) groupes=1000(samuel),27(sudo),100(users)'));
         break;
-      case 'uname':
-        out(txt(rest.includes('-a') ? 'Linux parrot 7.2.11-parrot1-amd64 #1 SMP PREEMPT_DYNAMIC ParrotOS 7.5 x86_64 GNU/Linux' : 'Linux'));
+      case 'uname': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('Linux (mesure indisponible — serveur Express arrêté)'));
+          break;
+        }
+        out(
+          txt(
+            rest.includes('-a')
+              ? `Linux ${host.host.hostname} ${host.host.kernel} #1 SMP ${host.host.arch} GNU/Linux`
+              : `Linux ${host.host.hostname} ${host.host.kernel}`
+          )
+        );
         break;
+      }
       case 'date':
         out(txt(new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'medium' })));
         break;
-      case 'uptime':
-        out(txt(' ' + new Date().toLocaleTimeString('fr-FR') + ' up 3:42, 1 user, load average: 0,08, 0,12, 0,10'));
+      case 'uptime': {
+        const host = await system_probe();
+        out(
+          txt(
+            host
+              ? ` ${new Date().toLocaleTimeString('fr-FR')} up ${duration(host.host.uptime)}, 1 user, load average: ${host.cpu.load
+                  .map((n) => n.toFixed(2).replace('.', ','))
+                  .join(', ')}`
+              : ' uptime indisponible (serveur Express arrêté)'
+          )
+        );
         break;
-      case 'ps':
-        out(txt('    PID TTY          TIME CMD'));
-        out(txt('   1201 tty1     00:00:00 zsh'));
-        out(txt('   1277 tty1     00:00:00 express'));
-        out(txt('   1302 tty1     00:00:02 mate-terminal'));
+      }
+      case 'ip':
+      case 'ifconfig': {
+        const net = await network_probe();
+        if (!net) {
+          out(txt('ip : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        net.interfaces.forEach((i, index) => {
+          out(txt(`${index + 1}: ${i.name}: <${i.up ? 'UP' : 'DOWN'}${i.loopback ? ',LOOPBACK' : ''}> mtu ${i.mtu || '—'}`));
+          if (i.ip) out(txt(`    inet ${i.ip}${i.prefix != null ? '/' + i.prefix : ''}`));
+          if (i.mac) out(txt(`    link/ether ${i.mac}`, 't-dim'));
+        });
+        out(txt(''));
+        out(txt('passerelle : ', 't-dim'), txt(net.gateway || 'aucune route par défaut'));
+        out(txt('DNS        : ', 't-dim'), txt(net.dns.length ? net.dns.join(' · ') : 'aucun'));
         break;
-      case 'free':
-        out(txt('               total        used        free      shared  buff/cache'));
-        out(txt('Mem:           15Gi       3,2Gi        10Gi       218Mi       2,1Gi'));
-        out(txt('Swap:         2,0Gi          0B       2,0Gi'));
+      }
+      case 'ps': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('ps : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        out(txt('    PID %CPU COMMANDE'));
+        host.processes.forEach((p) => {
+          out(
+            txt(String(p.pid).padStart(7, ' ')),
+            txt(String(p.cpu).padStart(5, ' ')),
+            txt(' ' + p.name)
+          );
+        });
         break;
-      case 'df':
-        out(txt('Sys. de fichiers  Taille Utilisé Dispo Uti% Monté sur'));
-        out(txt('/dev/nvme0n1p2     512G    186G   300G  39% /'));
+      }
+      case 'free': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('free : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        const { total, used, free } = host.memory;
+        out(txt('               total        used        free'));
+        out(
+          txt(
+            'Mem:   ' +
+              bytes(total).padStart(11, ' ') +
+              bytes(used).padStart(12, ' ') +
+              bytes(free).padStart(12, ' ')
+          )
+        );
         break;
+      }
+      case 'df': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('df : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        const d = host.disk;
+        out(txt('Sys. de fichiers   Taille   Utilisé     Dispo Uti% Monté sur'));
+        out(
+          txt(
+            String(d.filesystem || '/dev/root').padEnd(18, ' ') +
+              bytes(d.total).padStart(7, ' ') +
+              bytes(d.used).padStart(10, ' ') +
+              bytes(d.avail).padStart(10, ' ') +
+              String(d.percent + '%').padStart(5, ' ') +
+              ' ' +
+              d.mount
+          )
+        );
+        break;
+      }
       case 'neofetch':
       case 'screenfetch':
       case 'fastfetch':
       case 'fetch':
-        neofetch();
+        await neofetch();
         break;
       case 'projects':
       case 'projets': {
@@ -413,42 +574,60 @@ export default function Terminal({ win }) {
         break;
       }
       case 'ping': {
-        const host = arg || 'parrotsec.org';
-        const target = host === 'github.com' ? '140.82.121.4' : host === 'samou2.github.io' ? '185.199.108.153' : '1.1.1.1';
-        out(txt('PING ' + host + ' (' + target + ') 56(84) bytes of data.'));
+        const host = (arg || 'github.com').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
         setBusy(true);
-        [0, 1, 2, 3].forEach((i) => {
-          later(() => {
-            const ms = (12 + Math.random() * 9).toFixed(1);
-            out(
-              txt('64 bytes from ' + target + ': icmp_seq=' + (i + 1) + ' ttl=54 time=' + ms + ' ms', 't-file')
-            );
-          }, 500 * (i + 1));
-        });
-        later(() => {
-          out(txt(''));
-          out(txt('--- ' + host + ' ping statistics ---', 't-strong'));
-          out(txt('4 packets transmitted, 4 received, 0% packet loss, time 3004ms'));
-          out(txt('rtt min/avg/max/mdev = 12.1/16.4/20.9/3.2 ms'));
+        try {
+          const data = await probeJson('/api/network/test', 15000);
+          const found =
+            data.results.find((r) => r.host === host) ||
+            data.results.find((r) => r.host === 'www.' + host) ||
+            data.results.find((r) => r.host.replace(/^www\./, '') === host.replace(/^www\./, ''));
+          if (!found) {
+            err(txt(`ping : « ${host} » ne fait pas partie des cibles mesurées.`));
+            out(txt('cibles disponibles : ' + data.results.map((r) => r.host).join(', '), 't-dim'));
+            break;
+          }
+          out(txt(`PING ${found.host} (${found.ip || '—'}) — poignée de main TCP réelle sur le port ${found.port}`));
+          if (found.ok) {
+            out(txt(`64 bytes from ${found.ip}: tcp_seq=1 ttl=54 time=${found.ms} ms`, 't-file'));
+            out(txt(''));
+            out(txt(`--- ${found.host} ping statistics ---`, 't-strong'));
+            out(txt(`1 paquet transmis, 1 reçu, 0% de perte · résolution DNS ${found.dnsMs} ms`));
+            out(txt(`rtt min/avg/max = ${found.ms}/${found.ms}/${found.ms} ms`));
+          } else {
+            err(txt(`${found.host} injoignable : ${found.error}`));
+          }
+        } catch (e) {
+          err(txt('ping : ' + e.message));
+        } finally {
           setBusy(false);
-        }, 2600);
+        }
         break;
       }
       case 'nmap': {
-        const host = arg || 'parrotsec.org';
-        out(txt('Starting Nmap 7.94SVN ( https://nmap.org ) at ' + new Date().toLocaleTimeString('fr-FR')));
-        out(txt('Nmap scan report for ' + host + ' (185.199.108.153)'));
-        out(txt('Not shown: 996 filtered tcp ports (no-response)'));
-        [
-          ['22/tcp', 'open', 'ssh'],
-          ['80/tcp', 'open', 'http'],
-          ['443/tcp', 'open', 'https'],
-          ['8080/tcp', 'closed', 'http-proxy']
-        ].forEach(([port, state, svc]) => {
-          out(txt(port.padEnd(9, ' '), 't-accent'), txt(state.padEnd(9, ' '), state === 'open' ? 't-ok' : 't-dim'), txt(svc));
-        });
-        out(txt(''));
-        out(txt('Nmap done: 1 IP address (1 host up) scanned in 6.42 seconds', 't-dim'));
+        const host = (arg || 'parrotsec.org').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+        try {
+          const data = await probeJson('/api/network/test', 15000);
+          const found =
+            data.results.find((r) => r.host === host) ||
+            data.results.find((r) => r.host.replace(/^www\./, '') === host.replace(/^www\./, ''));
+          if (!found) {
+            err(txt(`nmap : « ${host} » ne fait pas partie des cibles mesurées.`));
+            break;
+          }
+          out(txt('Sonde TCP réelle exécutée par le serveur — ' + new Date().toLocaleTimeString('fr-FR')));
+          out(txt(`Rapport pour ${found.host} (${found.ip || 'adresse non résolue'})`));
+          out(txt('PORT      ÉTAT      SERVICE', 't-dim'));
+          out(
+            txt('443/tcp   ', 't-accent'),
+            txt(found.ok ? 'ouvert' : 'fermé', found.ok ? 't-ok' : 't-dim'),
+            txt(found.ok ? `   https (${found.ms} ms)` : `   ${found.error}`)
+          );
+          out(txt(''));
+          out(txt('Mesure réelle : résolution DNS + connexion TCP, aucune simulation.', 't-dim'));
+        } catch (e) {
+          err(txt('nmap : ' + e.message));
+        }
         break;
       }
       case 'sudo':
@@ -526,20 +705,33 @@ export default function Terminal({ win }) {
       case 'echo':
         out(txt(rest.join(' ')));
         break;
-      case 'lsblk':
-        out(txt('NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS'));
-        out(txt('nvme0n1     259:0    0   512G  0 disk'));
-        out(txt('├─nvme0n1p1 259:1    0   512M  0 part /boot/efi'));
-        out(txt('└─nvme0n1p2 259:2    0 511,5G  0 part /'));
+      case 'lsblk': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('lsblk : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        const d = host.disk;
+        out(txt('NAME        TAILLE   UTILISÉ      DISPO MONTÉ SUR'));
+        out(
+          txt(String(d.filesystem || '/dev/root').padEnd(12, ' ')),
+          txt(bytes(d.total).padStart(8, ' ')),
+          txt(bytes(d.used).padStart(10, ' ')),
+          txt(bytes(d.avail).padStart(10, ' ')),
+          txt(' ' + d.mount)
+        );
         break;
+      }
       case 'zsh':
       case 'bash':
         out(txt('Vous y êtes déjà. Tapez « help ».', 't-dim'));
         break;
-      case 'parrot':
+      case 'parrot': {
         ART.forEach((row) => out(txt(row, 't-art')));
-        out(txt('Parrot OS — ' + system.distro, 't-dim'));
+        const host = await system_probe();
+        out(txt(host ? host.host.distro + ' · noyau ' + host.host.kernel : 'mesure indisponible', 't-dim'));
         break;
+      }
       case 'secret':
         if (text['/home/samuel/.secret']) text['/home/samuel/.secret'].split('\n').forEach((l) => out(txt(l, 't-dim')));
         break;
@@ -652,7 +844,10 @@ export default function Terminal({ win }) {
       <div className="term-status">
         <span>samuel@parrot: {prettyPath(cwd)}</span>
         <span className="ed-spacer" />
-        <span>zsh · {system.terminal}</span>
+        <span>
+          {(hostInfo && hostInfo.host.shell ? hostInfo.host.shell.split('/').pop() : 'bash')} ·{' '}
+          {hostInfo ? hostInfo.host.hostname : 'connexion…'}
+        </span>
       </div>
     </div>
   );

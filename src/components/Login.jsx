@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
-import { profile, system } from '../os/data.js';
+import { profile } from '../os/data.js';
+import { useSystemInfo } from '../os/sysinfo.js';
 import { getUserName, setUserName } from '../os/session.js';
 
 function useClock() {
@@ -13,6 +14,10 @@ function useClock() {
 }
 
 export default function Login({ onLogin, locked = false }) {
+  const { data: host } = useSystemInfo();
+  const osLabel = host && host.host
+    ? `${host.host.distro.replace(/\s*\(.*\)$/, '')} · noyau ${host.host.kernel}`
+    : 'Samuel OS — portfolio';
   const [name, setName] = useState(() => getUserName());
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
@@ -53,7 +58,7 @@ export default function Login({ onLogin, locked = false }) {
 
       <header className="login-top">
         <span className="login-os">
-          <img src="/assets/sharingan.png" alt="" /> ParrotOS 7.5 (Echo) · KDE Plasma
+          <img src="/assets/sharingan.png" alt="" /> {osLabel}
         </span>
         <span className="login-clock">
           {date} · {time}
@@ -103,14 +108,6 @@ export default function Login({ onLogin, locked = false }) {
             : 'Aucun mot de passe n’est requis — votre prénom suffit pour cette démonstration.'}
         </p>
 
-        <div className="login-meta">
-          <span>
-            <Icon name="monitor" /> Session : Plasma (Wayland)
-          </span>
-          <span>
-            <Icon name="shield" /> {system.distro}
-          </span>
-        </div>
       </main>
 
       <footer className="login-bottom">

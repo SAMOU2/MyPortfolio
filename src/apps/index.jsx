@@ -66,7 +66,25 @@ const terminalMenus = (os, win) => [
     label: 'Édition',
     items: [
       { label: 'Effacer le terminal', shortcut: 'Ctrl+L', run: () => window.dispatchEvent(new CustomEvent('samuel:term-clear', { detail: { id: win.id } })) },
-      { label: 'Copier la sélection', shortcut: 'Ctrl+Shift+C', run: () => { try { document.execCommand('copy'); } catch { /* ignore */ } } }
+      {
+        label: 'Copier la sélection',
+        shortcut: 'Ctrl+Shift+C',
+        run: () => window.dispatchEvent(new CustomEvent('samuel:term-copy', { detail: { id: win.id } }))
+      },
+      {
+        label: 'Copier l’adresse réseau',
+        run: async () => {
+          try {
+            const res = await fetch('/api/network');
+            const data = await res.json();
+            const ip = data.primary ? `${data.primary.name} ${data.primary.ip}/${data.primary.prefix}` : 'aucune interface';
+            await navigator.clipboard.writeText(ip);
+            os.toast('Réseau copié', ip, 'copy');
+          } catch {
+            os.toast('Copie impossible', 'Mesures réseau indisponibles.', 'warning');
+          }
+        }
+      }
     ]
   },
   {
@@ -127,7 +145,7 @@ const apps = {
     component: Welcome
   },
   files: {
-    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, chip: 'Caja', group: 'Système',
+    title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, chip: 'Dolphin', group: 'Système',
     component: Files, menus: filesMenus
   },
   terminal: {
@@ -151,7 +169,7 @@ const apps = {
     component: Contact
   },
   editor: {
-    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, chip: 'Pluma', group: 'Accessoires',
+    title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, chip: 'Kate', group: 'Accessoires',
     component: Editor, keyOf: (args) => 'editor:' + ((args && args.path) || 'sans-titre'), menus: editorMenus
   },
   image: {

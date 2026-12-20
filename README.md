@@ -39,15 +39,26 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
-  réseau, volume, horloge/calendrier, assistant, extinction.
+  réseau, volume, assistant, extinction et **centre de contrôle réel** : luminosité, veilleuse,
+  « ne pas déranger », volume appliqué aux médias, état d'énergie et profil d'alimentation
+  lus sur le serveur.
+- **Calendrier** : mois navigable, jour sélectionnable, **événements créables et supprimables**
+  (conservés dans les préférences), heure et date réelles.
 - **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), sélecteur de
   4 espaces de travail, horloge.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
-  (Fichier, Édition, Affichage…) selon l'application, titre dynamique.
+  (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
+  automatique** quand la fenêtre du navigateur change de taille.
+- **Clic droit** : menu contextuel façon système sur le bureau, les icônes, la barre de
+  titre, la barre des tâches, la liste des fichiers et le fond d'un dossier
+  (ouvrir, réduire, fermer, importer, supprimer, propriétés…).
 - **Personnalisation** : Paramètres → thème (Echo, Breeze, Breeze Dark, Breeze Twilight,
-  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, affichage des icônes du bureau,
-animations.
+  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, **import de fonds
+  personnels (image ou vidéo) avec suppression**, affichage des icônes du bureau, animations.
 - **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
+- **Réglages qui agissent vraiment** : luminosité et veilleuse filtrent le bureau, le volume
+  du panneau s'applique à la lecture du Lecteur multimédia, « ne pas déranger » coupe les
+  bulles de notification (tout en gardant l'historique).
 
 ## Applications
 
@@ -55,16 +66,16 @@ animations.
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | Le portfolio **comme un site web** : accueil, Live Research, 7 projets, compétences, contact, CV — onglets, historique, barre d'URL. |
+| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
 | **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
 | **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
-| **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
-| **Paramètres** | Thèmes avec aperçu, fonds d'écran, options du bureau, réinitialisation. |
-| **Réseau** | Interfaces, Wi-Fi, VPN, pare-feu — clin d'œil Parrot. |
+| **Moniteur système** | Relevés réels du serveur (`/api/system`) : charge CPU, mémoire, disque, uptime, noyau, interfaces — rafraîchis toutes les 6 s. |
+| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés **ou importés depuis l'appareil (image, vidéo MP4/WebM) et supprimables**, options du bureau, réinitialisation. |
+| **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
 | **Bienvenue** | Visite guidée du bureau à la première connexion. |
@@ -123,6 +134,9 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/projects` | Les 7 projets et leurs métadonnées |
 | `GET /api/skills` | Compétences, parcours, langues, statistiques |
 | `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
+| `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |
+| `GET /api/network` | Interfaces (`ip -j addr`), adresse, MAC, passerelle, DNS, Wi-Fi |
+| `GET /api/network/test` | Test réel : résolution DNS + poignée de main TCP 443 sur 5 hôtes connus, latences en ms |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
 | `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
 | `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
@@ -158,8 +172,36 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
   notification de session à la première connexion.
 
+## Centre de contrôle (réglages réels)
+
+| Réglage | Effet réel | Source |
+| --- | --- | --- |
+| Luminosité | filtre `brightness()` appliqué au bureau, mémorisé | préférences locales |
+| Veilleuse | filtre chaud `sepia()` appliqué au bureau | préférences locales |
+| Son | volume appliqué aux `<video>`/`<audio>` du Lecteur, bip de contrôle | préférences locales + Web Audio |
+| Ne pas déranger | supprime les bulles, garde la liste des notifications | préférences locales |
+| Énergie | niveau/état de batterie, secteur, gouverneur CPU | `/api/system` → `/sys/class/power_supply` |
+| Bluetooth | état réel du contrôleur | `bluetoothctl show` (sinon « indisponible ») |
+| Calendrier | événements ajoutés/supprimés, mois navigable | préférences locales |
+
+## Mesures réelles
+
+- L'écran de démarrage, la connexion, le **Réseau**, le **Moniteur système** et le
+  **Terminal** (`uname`, `uptime`, `free`, `df`, `ip`, `neofetch`, `ping`, `nmap`) affichent
+  les valeurs de la machine qui héberge le serveur : commandes bash en **liste blanche**
+  (aucune saisie utilisateur) exécutées par `server/probe.js`, puis exposées en JSON par
+  Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
+- Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
+  met ses résultats en cache 3 s.
+- Le terminal affiche une bannière mesurée (distribution, noyau, hôte), et ses commandes
+  `uname`, `uptime`, `free`, `df`, `lsblk`, `ip`, `ps`, `neofetch`, `ping`, `nmap` renvoient
+  des valeurs réelles ; les menus Édition savent copier la sélection ou l'adresse réseau.
+
 ## Notes
 
+- **Persistance** : les médias importés (images, sons, vidéos) sont enregistrés côté serveur
+  (`server/uploads/`, ignoré par Git) et rechargés au démarrage ; les fonds importés sont
+  rangés dans les préférences locales et réappliqués après rafraîchissement.
 - **Mobile** : les fenêtres s'ouvrent en plein écran sous 760 px, les icônes passent en grille,
   les panneaux se simplifient, les menus Système/Assistant s'effacent sous 520 px.
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
@@ -168,7 +210,8 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
   le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
-  média et l'affichage mobile.
+  média, les menus contextuels, l'import/suppression d'un fond d'écran, le recalage des
+  fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
   Fichiers → Dossier personnel.
 

@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import ContextMenu from './ContextMenu.jsx';
 
 export default function Window({ win }) {
   const os = useOS();
   const meta = os.registry[win.appId];
   const Component = meta && meta.component;
   const [menuIndex, setMenuIndex] = useState(null);
+  const [ctx, setCtx] = useState(null);
   const drag = useRef(null);
   const resizing = useRef(null);
   const raf = useRef(0);
@@ -106,6 +108,11 @@ export default function Window({ win }) {
       <header
         className="win-bar"
         onPointerDown={startDrag}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setCtx({ x: e.clientX, y: e.clientY });
+        }}
         onDoubleClick={(e) => {
           if (!e.target.closest('button')) os.toggleMaximize(win.id);
         }}
@@ -164,6 +171,40 @@ export default function Window({ win }) {
         <Component win={win} />
       </div>
       <div className="win-resize" onPointerDown={startResize} aria-hidden="true" />
+
+      {ctx && (
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          onClose={() => setCtx(null)}
+          items={[
+            {
+              label: 'Réduire',
+              icon: 'up',
+              onClick: () => os.minimizeWindow(win.id)
+            },
+            {
+              label: win.maximized ? 'Restaurer' : 'Agrandir',
+              icon: win.maximized ? 'restart' : 'box',
+              onClick: () => os.toggleMaximize(win.id)
+            },
+            { sep: true },
+            {
+              label: 'Fermer',
+              icon: 'close',
+              onClick: () => os.closeWindow(win.id)
+            },
+            {
+              label: 'Fermer les autres',
+              icon: 'trash',
+              disabled: os.windows.length < 2,
+              onClick: () => {
+                os.windows.filter((w) => w.id !== win.id).forEach((w) => os.closeWindow(w.id));
+              }
+            }
+          ]}
+        />
+      )}
     </section>
   );
 }
