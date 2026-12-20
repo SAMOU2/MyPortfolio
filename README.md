@@ -66,9 +66,9 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
-| **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
+| **Moniteur système** | Relevés réels du serveur (`/api/system`) : charge CPU, mémoire, disque, uptime, noyau, interfaces — rafraîchis toutes les 6 s. |
 | **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés **ou importés depuis l'appareil (image, vidéo MP4/WebM) et supprimables**, options du bureau, réinitialisation. |
-| **Réseau** | Interfaces, Wi-Fi, VPN, pare-feu — clin d'œil Parrot. |
+| **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
 | **Bienvenue** | Visite guidée du bureau à la première connexion. |
@@ -127,6 +127,9 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/projects` | Les 7 projets et leurs métadonnées |
 | `GET /api/skills` | Compétences, parcours, langues, statistiques |
 | `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
+| `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |
+| `GET /api/network` | Interfaces (`ip -j addr`), adresse, MAC, passerelle, DNS, Wi-Fi |
+| `GET /api/network/test` | Test réel : résolution DNS + poignée de main TCP 443 sur 5 hôtes connus, latences en ms |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
 | `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
 | `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
@@ -162,6 +165,16 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
   notification de session à la première connexion.
 
+## Mesures réelles
+
+- L'écran de démarrage, la connexion, le **Réseau**, le **Moniteur système** et le
+  **Terminal** (`uname`, `uptime`, `free`, `df`, `ip`, `neofetch`, `ping`, `nmap`) affichent
+  les valeurs de la machine qui héberge le serveur : commandes bash en **liste blanche**
+  (aucune saisie utilisateur) exécutées par `server/probe.js`, puis exposées en JSON par
+  Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
+- Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
+  met ses résultats en cache 3 s.
+
 ## Notes
 
 - **Persistance** : les médias importés (images, sons, vidéos) sont enregistrés côté serveur
@@ -176,7 +189,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
   le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
   média, les menus contextuels, l'import/suppression d'un fond d'écran, le recalage des
-  fenêtres et l'affichage mobile.
+  fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
   Fichiers → Dossier personnel.
 

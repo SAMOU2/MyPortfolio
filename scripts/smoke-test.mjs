@@ -65,6 +65,62 @@ const stubs = `
       window.__media.push(item);
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, item, folder: item.folder }) });
     }
+    if (u.startsWith('/api/system')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash',
+          host: {
+            hostname: 'smoke-host', user: 'user', distro: 'Debian GNU/Linux 12 (bookworm)',
+            distroId: 'debian', kernel: '6.1.158-smoke', arch: 'x64', platform: 'linux',
+            node: 'v22.22.3', shell: '/bin/bash', uptime: 9370,
+            bootTime: new Date(Date.now() - 9370000).toISOString()
+          },
+          cpu: { model: 'Smoke CPU @ 2.60GHz', cores: 2, load: [0.04, 0.08, 0.06], percent: 2 },
+          memory: { total: 4131278848, used: 302600192, free: 3828678656, percent: 7 },
+          disk: { total: 21834924032, used: 973062144, avail: 20576649216, percent: 5, mount: '/', filesystem: '/dev/root' },
+          network: { interface: 'eth0', ip: '169.254.0.21', prefix: 30, gateway: '169.254.0.22', dns: ['8.8.8.8'] },
+          measuredAt: new Date().toISOString()
+        })
+      });
+    }
+    if (u.startsWith('/api/network/test')) {
+      const targets = [
+        ['github.com', 'code', 1.4],
+        ['www.linkedin.com', 'linkedin', 0.7],
+        ['samou2.github.io', 'globe', 0.9],
+        ['parrotsec.org', 'shield', 1.1]
+      ];
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash',
+          testedAt: new Date().toISOString(), durationMs: 108, reachable: 4, total: 4, averageMs: 1.0,
+          results: targets.map(([host, icon, ms]) => ({
+            host, icon, ms, port: 443, ip: '203.0.113.10', dnsMs: 12.3, ok: true, error: null,
+            label: 'cible de test', url: 'https://' + host
+          }))
+        })
+      });
+    }
+    if (u.startsWith('/api/network')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({
+          ok: true, real: true, source: 'bash', hostname: 'smoke-host', kernel: '6.1.158-smoke',
+          distro: 'Debian GNU/Linux 12 (bookworm)', uptime: 9370, gateway: '169.254.0.22', dns: ['8.8.8.8'],
+          interfaces: [
+            { name: 'lo', up: true, loopback: true, mac: '00:00:00:00:00:00', ip: '127.0.0.1', prefix: 8, mtu: 65536, gateway: null },
+            { name: 'eth0', up: true, loopback: false, mac: '02:fc:00:00:00:05', ip: '169.254.0.21', prefix: 30, mtu: 1500, gateway: '169.254.0.22' }
+          ],
+          primary: { name: 'eth0', up: true, loopback: false, mac: '02:fc:00:00:00:05', ip: '169.254.0.21', prefix: 30, mtu: 1500, gateway: '169.254.0.22' },
+          wifi: null, measuredAt: new Date().toISOString()
+        })
+      });
+    }
     return Promise.resolve({
       ok: true,
       status: 200,
@@ -127,6 +183,8 @@ try {
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
+  check(/Debian GNU\/Linux 12/.test($('.login-os')?.textContent || ''), 'connexion : système réel mesuré par le serveur');
+  check(!$('.login-meta'), 'bandeau « session » statique retiré');
   const nameInput = $('.login-name');
   check(!!nameInput, 'champ prénom');
   setValue(nameInput, 'Amine');
@@ -147,7 +205,10 @@ try {
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
   const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
-  check(releaseToast.includes('ParrotOS 7.5'), 'notification de sortie 7.5');
+  check(
+    releaseToast.includes('smoke-host') && releaseToast.includes('6.1.158-smoke'),
+    'notification de session : mesure réelle du serveur'
+  );
   check(
     (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
     'accent cyan ParrotOS 7.5'
@@ -606,7 +667,54 @@ try {
   window.dispatchEvent(new window.Event('resize'));
   await wait(120);
 
-  log('\n20. Affichage mobile (390 px)');
+  log('\n20. Mesures réelles (bash + Express)');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Réseau'));
+  await wait(320);
+  const netWin = $('.win.app-network');
+  check(!!netWin, 'fenêtre Réseau ouverte');
+  const netText = netWin ? netWin.textContent : '';
+  check(netText.includes('smoke-host'), 'réseau : nom d’hôte réel');
+  check(netText.includes('169.254.0.21/30'), 'réseau : interface et adresse réelles');
+  check(netText.includes('1.4 ms') && netText.includes('4/4 joignables'), 'réseau : latences mesurées');
+  check(!/démonstration statique|ParrotNet|196\.20/.test(netText), 'réseau : aucune donnée simulée');
+  click(netWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Moniteur système'));
+  await wait(320);
+  const sysWin = $('.win.app-system');
+  const sysReal = sysWin ? sysWin.textContent : '';
+  check(sysReal.includes('6.1.158-smoke'), 'moniteur : noyau réel');
+  check(sysReal.includes('7 %') && sysReal.includes('5 %'), 'moniteur : mémoire et disque mesurés');
+  check(!/Aucune analyse réseau réelle/.test(sysReal), 'moniteur : mention « démo » retirée');
+  click(sysWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Terminal'));
+  await wait(260);
+  const termReal = $('.win.app-terminal');
+  const termInput = termReal.querySelector('.term-input');
+  setValue(termInput, 'uname -a');
+  key(termInput, 'Enter');
+  await wait(200);
+  check(
+    termReal.querySelector('.term-out').textContent.includes('smoke-host 6.1.158-smoke'),
+    'terminal : uname réel'
+  );
+  setValue(termInput, 'ip');
+  key(termInput, 'Enter');
+  await wait(220);
+  check(termReal.querySelector('.term-out').textContent.includes('eth0'), 'terminal : ip addr réel');
+  click(termReal.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n21. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
   check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });

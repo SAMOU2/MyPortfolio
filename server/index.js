@@ -9,6 +9,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { systemReport, networkReport, connectivityTest } from './probe.js';
+
 import {
   profile,
   projects,
@@ -113,6 +115,31 @@ api.get('/status', (req, res) => {
     messages,
     projects: projects.length
   });
+});
+
+/* ---------------------------------------- sondes réelles (bash + Express) */
+api.get('/system', async (req, res) => {
+  try {
+    res.json(await systemReport());
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Mesure système impossible.', detail: err.message });
+  }
+});
+
+api.get('/network', async (req, res) => {
+  try {
+    res.json(await networkReport());
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Mesure réseau impossible.', detail: err.message });
+  }
+});
+
+api.get('/network/test', async (req, res) => {
+  try {
+    res.json(await connectivityTest());
+  } catch (err) {
+    res.status(500).json({ ok: false, error: 'Test de connexion impossible.', detail: err.message });
+  }
 });
 
 /* ------------------------------------------------------- médiathèque */
@@ -274,5 +301,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 app.listen(PORT, HOST, () => {
   console.log(`\n👁  Samuel OS — serveur local`);
   console.log(`    http://${HOST}:${PORT}  ${hasBuild ? '(interface compilée)' : '(API seule — lancez npm run build)'}`);
-  console.log(`    API : /api/health · /api/profile · /api/projects · /api/status · /api/media\n`);
+  console.log(
+    `    API : /api/health · /api/profile · /api/projects · /api/status · /api/system · /api/network · /api/media\n`
+  );
 });

@@ -8,11 +8,13 @@ import Window from './Window.jsx';
 import EyesWallpaper from './EyesWallpaper.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
+import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
   const os = useOS();
   const [menu, setMenu] = useState(null);
   const [entering, setEntering] = useState(true);
+  const { data: host } = useSystemInfo();
   const opened = useRef(false);
   const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])];
   const wall = allWalls.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
@@ -35,26 +37,34 @@ export default function Desktop() {
         seen = false;
       }
       if (!seen) os.openApp('welcome');
-      try {
-        if (sessionStorage.getItem('samuel-os:release75') !== '1') {
-          sessionStorage.setItem('samuel-os:release75', '1');
-          setTimeout(
-            () =>
-              os.toast(
-                'ParrotOS 7.5 est disponible',
-                'Noyau 7.2.11 · KDE Plasma 6.8 — votre système est à jour.',
-                'info'
-              ),
-            700
-          );
-        }
-      } catch {
-        /* stockage indisponible */
-      }
     }, 550);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* notification de session remplie avec les mesures réelles du serveur */
+  const notified = useRef(false);
+  useEffect(() => {
+    if (!host || !host.host || notified.current) return;
+    notified.current = true;
+    try {
+      if (sessionStorage.getItem('samuel-os:host-notice') === '1') return;
+      sessionStorage.setItem('samuel-os:host-notice', '1');
+    } catch {
+      /* stockage indisponible */
+    }
+    const t = setTimeout(
+      () =>
+        os.toast(
+          host.host.hostname,
+          `${host.host.distro} · noyau ${host.host.kernel} · ${host.cpu.cores} cœurs`,
+          'info'
+        ),
+      900
+    );
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [host]);
 
   useEffect(() => {
     if (!menu) return;
@@ -157,10 +167,6 @@ export default function Desktop() {
         />
       )}
 
-      <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/sharingan.png" alt="" />
-        <span>Samuel OS 7.5 · Echo</span>
-      </div>
     </div>
   );
 }
