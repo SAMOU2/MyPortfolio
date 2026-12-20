@@ -82,7 +82,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
 | **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
-| **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
+| **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
@@ -128,7 +128,7 @@ Tabulation pour compléter les chemins et les commandes, ↑/↓ pour l'historiq
 ├── home/samuel
 │   ├── Bureau          raccourcis du bureau
 │   ├── Documents
-│   │   ├── Projets     les 7 projets, un dossier par projet (README, captures)
+│   │   ├── Projets     les 14 projets, un dossier par projet (README, liens)
 │   │   ├── Parcours    cursus, diplômes, certifications
 │   │   ├── Competences langages, outils, domaines
 │   │   └── Contact     coordonnées
@@ -146,7 +146,7 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | --- | --- |
 | `GET /api/health` | État minimal du service |
 | `GET /api/profile` | Identité, coordonnées, liens |
-| `GET /api/projects` | Les 7 projets et leurs métadonnées |
+| `GET /api/projects` | Les 14 projets et leurs métadonnées |
 | `GET /api/skills` | Compétences, parcours, langues, statistiques |
 | `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
 | `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |

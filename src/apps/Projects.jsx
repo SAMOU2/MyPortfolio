@@ -32,7 +32,7 @@ export default function Projects({ win }) {
         <div>
           <h2>Logiciels &amp; projets majeurs</h2>
           <p className="muted">
-            {projects.length} projets · Java, C, Python, PHP · 2023 — 2026
+            {projects.length} projets · Java, C, Python, PHP, Solidity · 2023 — 2026
           </p>
         </div>
         <label className="pj-search">
@@ -68,7 +68,7 @@ export default function Projects({ win }) {
                 <span className="pj-cat">{p.catLabel}</span>
                 <h3>{p.name}</h3>
               </div>
-              <span className="pj-version">{p.version}</span>
+              {p.version && <span className="pj-version">{p.version}</span>}
             </div>
 
             <p className="pj-desc">{p.desc}</p>
@@ -79,10 +79,12 @@ export default function Projects({ win }) {
               ))}
             </div>
 
-            <div className="pj-progress" title={p.progress + ' %'}>
-              <span className="pj-bar"><i style={{ width: p.progress + '%' }} /></span>
-              <b>{p.progress} %</b>
-            </div>
+            {p.progress != null && (
+              <div className="pj-progress" title={p.progress + ' %'}>
+                <span className="pj-bar"><i style={{ width: p.progress + '%' }} /></span>
+                <b>{p.progress} %</b>
+              </div>
+            )}
 
             <div className="pj-actions">
               <button className="btn btn-sm btn-primary" onClick={() => os.openApp('browser', { project: p.id })}>
@@ -108,14 +110,16 @@ export default function Projects({ win }) {
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-              <div className="pj-feed">
-                {p.feed.map(([time, label]) => (
-                  <div key={time + label} className="pj-feed-item">
-                    <span>{time}</span>
-                    {label}
-                  </div>
-                ))}
-              </div>
+              {p.feed && p.feed.length > 0 && (
+                <div className="pj-feed">
+                  {p.feed.map(([time, label]) => (
+                    <div key={time + label} className="pj-feed-item">
+                      <span>{time}</span>
+                      {label}
+                    </div>
+                  ))}
+                </div>
+              )}
             </details>
           </article>
         ))}

@@ -109,15 +109,16 @@ export const projects = [
     cat: 'cyber',
     catLabel: 'Cybersécurité',
     icon: 'search',
-    stack: ['Java', 'Multithreading', 'Pentesting'],
+    stack: ['Java', 'Multithreading', 'OSINT'],
     desc: 'Scanner automatisé haute performance identifiant des vulnérabilités web via les moteurs de recherche.',
-    long: "Scanner automatisé haute performance utilisant le multithreading pour identifier des vulnérabilités web à partir de moteurs de recherche. Conçu pour le scanning de données massives, avec gestion des doublons, export des résultats et journalisation en direct.",
+    long: "Scanner automatisé haute performance utilisant le multithreading pour identifier des vulnérabilités web à partir de moteurs de recherche. Architecture multithread fluide traitant plus de 50 000 requêtes, listes noires de domaines, tableau de bord en temps réel et export des résultats. Un module de station satellite virtuelle détecte et collecte du renseignement sur les zones touchées par une menace.",
     features: [
-      'Scan multi-threadé à grande échelle',
-      'Génération dynamique de dorks',
-      'Détection d’expositions sensibles',
-      'Export des résultats',
-      'Live log intégré'
+      'Architecture multithread fluide',
+      'Plus de 50 000 requêtes traitées',
+      'Listes noires de domaines',
+      'Tableau de bord en temps réel',
+      'Station satellite virtuelle (OSINT)',
+      'Export des résultats'
     ],
     links: { site: 'https://samou2.github.io/DorkLS/', repo: 'https://github.com/samou2/DorkLS' },
     progress: 90,
@@ -165,8 +166,9 @@ export const projects = [
     icon: 'box',
     stack: ['Java', 'JavaFX', 'MySQL (Aiven)', 'DeepSeek AI'],
     desc: 'Gestion de stock pour supermarchés avec assistant DeepSeek : dialoguez avec votre stock et anticipez les ruptures.',
-    long: "Gestion de stock intelligente pour supermarchés propulsée par DeepSeek. Dialoguez en langage naturel avec votre stock, anticipez les ruptures, analysez les ventes et détectez les produits en fin de vie. Authentification à deux niveaux (Admin / Employé) et base de données distante MySQL hébergée sur Aiven.",
+    long: "Gestion de stock intelligente pour supermarchés propulsée par DeepSeek. Dialoguez en langage naturel avec votre stock, anticipez les ruptures, analysez les ventes et détectez les produits en fin de vie. Authentification à deux niveaux (Admin / Employé) et base de données distante MySQL hébergée sur Aiven. Projet mené en tant que chef d’équipe d’un groupe de 5 personnes, avec des algorithmes optimisés et une assistance IA intégrée.",
     features: [
+      'Chef d’équipe d’un groupe de 5 personnes',
       'Assistant IA en langage naturel',
       'Prévision des ruptures de stock',
       'Analyse des ventes et produits dormants',
@@ -246,10 +248,11 @@ export const projects = [
     cat: 'data',
     catLabel: 'Données',
     icon: 'chart',
-    stack: ['C', 'Arbres binaires', 'Structures de données'],
+    stack: ['C', 'Assembleur (Emu8086)', 'Arbres binaires'],
     desc: 'Simulation épidémiologique en C avec arbres binaires de recherche, agrégation par pays et par tranche d’âge.',
-    long: "Simulation épidémiologique en langage C générant aléatoirement des patients (nom, prénom, âge, résultat) pour 10 pays. Organisation par pays, tri global par âge et construction d’un arbre binaire de recherche (ABR) indexé par l’âge pour des analyses rapides. Les pourcentages de décès et de guérison par tranche d’âge sont calculés via des parcours de l’ABR, et l’arbre est exporté dans un fichier texte.",
+    long: "Simulation épidémiologique en langage C générant aléatoirement des patients (nom, prénom, âge, résultat) pour 10 pays. Organisation par pays, tri global par âge et construction d’un arbre binaire de recherche (ABR) indexé par l’âge pour des analyses rapides. Les pourcentages de décès et de guérison par tranche d’âge sont calculés via des parcours de l’ABR, et l’arbre est exporté dans un fichier texte. Le projet comprend aussi des programmes bas niveau écrits en assembleur (Emu8086).",
     features: [
+      'Programmes bas niveau en Emu8086',
       'Génération aléatoire de patients sur 10 pays',
       'Organisation et tri par âge',
       'Arbre binaire de recherche indexé',
@@ -268,6 +271,134 @@ export const projects = [
       ['16:30', 'Calculs par tranche d’âge'],
       ['14:10', 'Jeu de données étendu à 10 pays']
     ]
+  },
+
+  {
+    id: 'ms-transformer',
+    name: 'MS-Transformer Zero-Day',
+    short: 'ms-transformer',
+    cat: 'ai',
+    catLabel: 'IA & Cybersécurité',
+    icon: 'bot',
+    stack: ['Python', 'Transformer', 'CICIDS2017', 'Streamlit'],
+    desc: 'Détection d’attaques réseau jamais vues à l’entraînement par un Transformer bi-modal (trafic + journaux système).',
+    long: "Détection d’attaques réseau jamais vues pendant l’entraînement sur le jeu CICIDS2017, avec un encodeur Transformer à deux modalités (trafic réseau et journaux système) comparé à neuf méthodes de détection. Résultats mesurés : 93,12 % de rappel pour 9,03 % de fausses alertes, soit 5 117 attaques détectées sur 5 495. Une interface Streamlit permet de rejouer des lots de trafic.",
+    features: [
+      'Encodeur Transformer bi-modal (trafic + journaux)',
+      'Détection zero-day : classes absentes de l’entraînement',
+      'Comparaison avec neuf méthodes de détection',
+      '93,12 % de rappel · 9,03 % de fausses alertes',
+      '5 117 attaques détectées sur 5 495',
+      'Interface Streamlit de rejeu de trafic'
+    ],
+    links: { site: null, repo: 'https://github.com/SAMOU2/ms-transformer-Zday' }
+  },
+  {
+    id: 'soc',
+    name: 'Security Operations Center (SOC)',
+    short: 'SOC',
+    cat: 'cyber',
+    catLabel: 'Cybersécurité',
+    icon: 'shield',
+    stack: ['Docker', 'Microservices', 'Surveillance', 'Incidents'],
+    desc: 'SOC conteneurisé sur une architecture de trois microservices Docker pour la supervision et la gestion d’incidents.',
+    long: "Centre opérationnel de sécurité (SOC) conteneurisé, bâti sur une architecture de trois microservices exécutés sous Docker, pour la supervision centralisée de la sécurité et la gestion des incidents.",
+    features: [
+      'Architecture de 3 microservices',
+      'Conteneurisation Docker',
+      'Supervision centralisée de la sécurité',
+      'Gestion des incidents'
+    ],
+    links: { site: null, repo: null }
+  },
+  {
+    id: 'ghidra-ai',
+    name: 'Ghidra AI — rétro-ingénierie assistée',
+    short: 'GhidraAI',
+    cat: 'cyber',
+    catLabel: 'Rétro-ingénierie',
+    icon: 'code',
+    stack: ['Ghidra (NSA)', 'IA', 'Rétro-ingénierie'],
+    desc: 'Outil pour Ghidra qui s’appuie sur l’IA pour retrouver et reconstruire le code source d’exécutables compilés.',
+    long: "Outil et extension pour Ghidra (NSA) intégrant de l’IA afin d’aider à retrouver et reconstruire le code source à partir d’exécutables compilés.",
+    features: [
+      'Extension pour Ghidra (NSA)',
+      'Reconstruction du code aidée par l’IA',
+      'Analyse d’exécutables compilés'
+    ],
+    links: { site: null, repo: null }
+  },
+  {
+    id: 'solidity-contracts',
+    name: 'Contrats Solidity — Vote & Time-Lock Vault',
+    short: 'Solidity',
+    cat: 'blockchain',
+    catLabel: 'Blockchain',
+    icon: 'lock',
+    stack: ['Solidity', 'Remix IDE', 'Ethereum'],
+    desc: 'Système de vote décentralisé et coffre temporel (Time-Lock Vault) conçus et déployés sur Remix IDE.',
+    long: "Conception et déploiement sur Remix IDE de deux contrats : un système de vote décentralisé (Polling System) et un coffre temporel (Time-Lock Vault). Le vote impose des restrictions de temps, empêche le double vote grâce aux mappings et désigne automatiquement le gagnant ; le coffre gère les dépôts et retraits d’Ether et de jetons, soumis à block.timestamp.",
+    features: [
+      'Vote décentralisé (Polling System)',
+      'Restrictions de temps sur le scrutin',
+      'Double vote bloqué par mappings',
+      'Gagnant déterminé automatiquement',
+      'Time-Lock Vault : dépôts et retraits d’Ether / jetons',
+      'Retraits conditionnés par block.timestamp'
+    ],
+    links: { site: null, repo: null }
+  },
+  {
+    id: 'rgb-timecrypt',
+    name: 'RGB-TimeCrypt',
+    short: 'RGB-TimeCrypt',
+    cat: 'cyber',
+    catLabel: 'Cryptographie',
+    icon: 'lock',
+    stack: ['AES-256-GCM', 'TOTP / HOTP', 'Stéganographie RGBA'],
+    desc: 'Chiffrement temporel symétrique à clés éphémères (TOTP/HOTP) et encodage par stéganographie RGBA, protégé contre le rejeu.',
+    long: "Algorithme de chiffrement temporel symétrique (AES-256-GCM) reposant sur des clés éphémères dérivées de TOTP/HOTP, avec un encodage par stéganographie RGBA. La clé n’est valable que pendant sa fenêtre temporelle, ce qui bloque les attaques par rejeu.",
+    features: [
+      'Chiffrement AES-256-GCM',
+      'Clés éphémères TOTP / HOTP',
+      'Stéganographie RGBA',
+      'Protection contre les attaques par rejeu'
+    ],
+    links: { site: null, repo: null }
+  },
+  {
+    id: 'ddos-lab',
+    name: 'DDoS Lab',
+    short: 'DDoS-Lab',
+    cat: 'cyber',
+    catLabel: 'Cybersécurité',
+    icon: 'network',
+    stack: ['HTTP GET flood', 'Bots', 'Nmap', 'Whois'],
+    desc: 'Simulateur pédagogique de charge réseau : interface terminal rétro, supervision en temps réel et outils de reconnaissance.',
+    long: "Laboratoire de test de charge réseau à but pédagogique : simulation de floods HTTP GET et de bots, interface terminal rétro, supervision en temps réel et outils de reconnaissance intégrés (Nmap, Ping, Traceroute, Whois).",
+    features: [
+      'Flood HTTP GET et bots',
+      'Interface terminal rétro',
+      'Supervision en temps réel',
+      'Reconnaissance : Nmap, Ping, Traceroute, Whois'
+    ],
+    links: { site: null, repo: null }
+  },
+  {
+    id: 'cryptosteganopro',
+    name: 'CryptoSteganoPro',
+    short: 'CryptoSteganoPro',
+    cat: 'dev',
+    catLabel: 'Développement',
+    icon: 'keyboard',
+    stack: ['Windows', 'Cryptographie', 'Stéganographie'],
+    desc: 'Application de bureau Windows dédiée aux opérations cryptographiques.',
+    long: "Conception et développement d’une application de bureau Windows dédiée aux opérations cryptographiques.",
+    features: [
+      'Application de bureau Windows',
+      'Opérations cryptographiques'
+    ],
+    links: { site: null, repo: null }
   }
 ];
 
@@ -277,7 +408,8 @@ export const categories = [
   { id: 'cyber', label: 'Cybersécurité' },
   { id: 'ai', label: 'IA' },
   { id: 'compiler', label: 'Compilateur' },
-  { id: 'data', label: 'Données' }
+  { id: 'data', label: 'Données' },
+  { id: 'blockchain', label: 'Blockchain' }
 ];
 
 export const techChart = [
@@ -326,7 +458,7 @@ export const languages = [
   ['Anglais', 'Professionnel']
 ];
 
-export const stats = { projects: 7, years: 3, pulls: 100 };
+export const stats = { projects: projects.length, years: 3, pulls: 100 };
 
 export const initialNotifications = [
   {
@@ -497,7 +629,14 @@ text['/home/samuel/Documents/Projets/projets.md'] = `# Mes projets
  10. Gestion de stock & chatbot         Équipe de 5 · IA
  11. C & Assembleur                     COVID-19 · Emu8086
 
-Le détail figure dans l'application CV (PDF d'origine inclus).
+Projets maison (hors CV) :
+
+ 12. GTB                               Java · Oracle SQL · MVC
+ 13. SQLI Scanner                      Java · multithreading · WAF
+ 14. PHP Compiler                      Java · JavaFX · analyse lexicale
+
+Ces 14 projets sont détaillés dans l'application Projets ; les 11 premiers
+correspondent à la rubrique PROJECTS du CV (PDF d'origine inclus).
 `;
 
 text['/etc/ssh/sshd_config'] = `# Configuration SSH — Samuel OS
@@ -513,13 +652,20 @@ projects.forEach((p) => {
   const path = '/home/samuel/Documents/Projets/' + p.short + '/README.md';
   let t = '# ' + p.name + '\n\n';
   t += '**Stack : ' + p.stack.join(' · ') + '**\n';
-  t += 'Version : ' + p.version + '  |  Avancement : ' + p.progress + ' %  |  Mise à jour : ' + p.date + '\n\n';
+  const meta = [];
+  if (p.version) meta.push('Version : ' + p.version);
+  if (p.progress != null) meta.push('Avancement : ' + p.progress + ' %');
+  if (p.date) meta.push('Mise à jour : ' + p.date);
+  if (meta.length) t += meta.join('  |  ') + '\n\n';
+  else t += '\n';
   t += p.long + '\n\n';
   t += '## Fonctionnalités\n' + p.features.map((f) => '  • ' + f).join('\n') + '\n\n';
   t += '## Liens\n';
   t += '  Site officiel : ' + (p.links.site || '—') + '\n';
-  t += '  Dépôt GitHub  : ' + (p.links.repo || 'privé / non publié') + '\n\n';
-  t += '## Journal\n' + p.feed.map((f) => '  [' + f[0] + '] ' + f[1]).join('\n') + '\n';
+  t += '  Dépôt GitHub  : ' + (p.links.repo || 'privé / non publié') + '\n';
+  if (p.feed && p.feed.length) {
+    t += '\n## Journal\n' + p.feed.map((f) => '  [' + f[0] + '] ' + f[1]).join('\n') + '\n';
+  }
   text[path] = t;
 });
 

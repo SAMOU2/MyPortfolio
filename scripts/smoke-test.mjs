@@ -677,6 +677,37 @@ try {
   setValue(search, 'compilateur');
   await wait(80);
   check(projectsWin.textContent.includes('PHP Compiler'), 'recherche de projet');
+  setValue(search, '');
+  await wait(100);
+
+  /* les 11 projets du CV doivent tous être présents dans l'application */
+  const cvProjects = [
+    ['MS-Transformer', 'MS-Transformer Zero-Day'],
+    ['SOC', 'Security Operations Center'],
+    ['DorkLS', 'DorkLS'],
+    ['Ghidra', 'Ghidra AI'],
+    ['Solidity', 'Contrats Solidity'],
+    ['RGB-TimeCrypt', 'RGB-TimeCrypt'],
+    ['DDoS Lab', 'DDoS Lab'],
+    ['MS17-010', 'MS17-010'],
+    ['CryptoSteganoPro', 'CryptoSteganoPro'],
+    ['StockVison', 'StockVison'],
+    ['COVID', 'COVID']
+  ];
+  const cards = [...projectsWin.querySelectorAll('.pj-card')];
+  check(cards.length >= 11, 'tous les projets du CV sont dans l’application (' + cards.length + ')');
+  const missing = cvProjects.filter(([, label]) => !projectsWin.textContent.includes(label));
+  check(missing.length === 0, 'chaque projet du CV est affiché' + (missing.length ? ' — manque : ' + missing.map((m) => m[0]).join(', ') : ''));
+  const transformerCard = cards.find((c) => c.textContent.includes('MS-Transformer Zero-Day'));
+  check(!!transformerCard && !transformerCard.querySelector('.pj-progress'), 'pas d’avancement inventé sur les projets du CV');
+  check(
+    transformerCard?.textContent.includes('93,12') === true,
+    'résultats chiffrés du CV affichés (93,12 % de rappel)'
+  );
+  check(
+    [...projectsWin.querySelectorAll('.chip')].some((c) => c.textContent === 'Blockchain'),
+    'catégorie Blockchain disponible'
+  );
 
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');

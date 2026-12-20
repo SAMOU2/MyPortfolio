@@ -301,20 +301,26 @@ export default function Browser({ win }) {
               <div className="live-head">
                 <span className="live-dot" />
                 <h3>{p.name}</h3>
-                <time>{p.date}</time>
+                {p.date && <time>{p.date}</time>}
               </div>
               <p>{p.desc}</p>
-              <div className="live-progress"><i style={{ width: p.progress + '%' }} /></div>
-              <div className="live-meta">
-                <span>{p.version}</span>
-                <span>{p.progress} %</span>
-              </div>
+              {p.progress != null && (
+                <>
+                  <div className="live-progress"><i style={{ width: p.progress + '%' }} /></div>
+                  <div className="live-meta">
+                    {p.version && <span>{p.version}</span>}
+                    <span>{p.progress} %</span>
+                  </div>
+                </>
+              )}
               <Sparkline seed={i + 2} color={i % 3 === 0 ? '#3ddc84' : i % 3 === 1 ? '#00d2ff' : '#c06ee6'} />
-              <div className="live-feed">
-                {p.feed.slice(0, 3).map(([time, label]) => (
-                  <div key={time + label}><span>{time}</span>{label}</div>
-                ))}
-              </div>
+              {p.feed && p.feed.length > 0 && (
+                <div className="live-feed">
+                  {p.feed.slice(0, 3).map(([time, label]) => (
+                    <div key={time + label}><span>{time}</span>{label}</div>
+                  ))}
+                </div>
+              )}
               <div className="live-actions">
                 <button className="site-link" onClick={() => openProject(p.id)}>Fiche complète →</button>
                 {p.links.site && (
@@ -350,7 +356,7 @@ export default function Browser({ win }) {
     <div className="site">
       <SiteBar activeId={'project:' + p.id} />
       <section className="proj-hero">
-        <p className="site-kicker">{p.catLabel} · {p.version}</p>
+        <p className="site-kicker">{p.version ? `${p.catLabel} · ${p.version}` : p.catLabel}</p>
         <h1 className="site-h1">{p.name}</h1>
         <p className="site-role">{p.stack.join(' · ')}</p>
         <div className="site-cta">
@@ -377,24 +383,35 @@ export default function Browser({ win }) {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          <h3>Avancement</h3>
-          <div className="live-progress big"><i style={{ width: p.progress + '%' }} /></div>
-          <div className="live-meta"><span>Dernière mise à jour : {p.date}</span><span>{p.progress} %</span></div>
+          {p.progress != null && (
+            <>
+              <h3>Avancement</h3>
+              <div className="live-progress big"><i style={{ width: p.progress + '%' }} /></div>
+              <div className="live-meta">
+                {p.date && <span>Dernière mise à jour : {p.date}</span>}
+                <span>{p.progress} %</span>
+              </div>
+            </>
+          )}
         </div>
         <aside className="proj-aside">
           <h4>Fiche technique</h4>
           <dl className="site-dl">
-            <div><dt>Version</dt><dd>{p.version}</dd></div>
+            {p.version && <div><dt>Version</dt><dd>{p.version}</dd></div>}
             <div><dt>Catégorie</dt><dd>{p.catLabel}</dd></div>
             <div><dt>Stack</dt><dd>{p.stack.join(', ')}</dd></div>
-            <div><dt>Avancement</dt><dd>{p.progress} %</dd></div>
+            {p.progress != null && <div><dt>Avancement</dt><dd>{p.progress} %</dd></div>}
           </dl>
-          <h4>Activité récente</h4>
-          <div className="live-feed">
-            {p.feed.map(([time, label]) => (
-              <div key={time + label}><span>{time}</span>{label}</div>
-            ))}
-          </div>
+          {p.feed && p.feed.length > 0 && (
+            <>
+              <h4>Activité récente</h4>
+              <div className="live-feed">
+                {p.feed.map(([time, label]) => (
+                  <div key={time + label}><span>{time}</span>{label}</div>
+                ))}
+              </div>
+            </>
+          )}
           <Sparkline seed={p.id.length + 3} color="#3ddc84" height={70} />
         </aside>
       </div>
