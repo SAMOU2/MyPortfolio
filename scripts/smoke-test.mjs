@@ -960,6 +960,10 @@ try {
   );
 
   const brightInput = cc.querySelectorAll('.cc-slider input[type="range"]')[0];
+  check(
+    brightInput.getAttribute('style')?.includes('--val') === true,
+    'curseur de luminosité piloté par --val (piste continue)'
+  );
   setValue(brightInput, '55');
   await wait(120);
   check(
@@ -971,6 +975,10 @@ try {
     'luminosité enregistrée'
   );
   const volInput = cc.querySelectorAll('.cc-slider input[type="range"]')[1];
+  check(
+    volInput.getAttribute('style')?.includes('--val') === true,
+    'curseur de volume piloté par --val (piste continue)'
+  );
   setValue(volInput, '35');
   await wait(120);
   check(
