@@ -236,7 +236,11 @@ try {
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
-  check(/Debian GNU\/Linux 12/.test($('.login-os')?.textContent || ''), 'connexion : système réel mesuré par le serveur');
+  check(!$('.login-os'), 'connexion : plus de libellé système en haut');
+  check(!!$('.login-clock') && /\d{2}:\d{2}/.test($('.login-clock').textContent), 'connexion : horloge réelle');
+  check(!$('.login-sub') && !$('.login-hint'), 'connexion : sous-titres et mentions de mot de passe retirés');
+  check(!$('.login-credit'), 'connexion : plus de crédit « Portfolio de … »');
+  check(!$('.boot-skip'), 'démarrage : bouton « Passer » retiré');
   check(!$('.login-meta'), 'bandeau « session » statique retiré');
   const nameInput = $('.login-name');
   check(!!nameInput, 'champ prénom');

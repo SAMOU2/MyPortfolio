@@ -79,10 +79,6 @@ export default function Boot({ onDone }) {
 
   return (
     <div className="boot boot-bash">
-      <button className="boot-skip" onClick={onDone} title="Passer le démarrage">
-        Passer ⏭
-      </button>
-
       <div className="bash-term" role="log" aria-label="Démarrage du système">
         <div className="bash-body">
           <p className="bash-line bash-kernel">
