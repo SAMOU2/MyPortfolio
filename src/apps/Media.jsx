@@ -13,6 +13,9 @@ import {
 
 const KIND_ICON = { image: 'image', audio: 'music', video: 'film' };
 
+/* 16 barres : chacune suit une bande de fréquences réelle du son en cours */
+const BAR_COUNT = 16;
+
 export default function Media({ win }) {
   const os = useOS();
   const [items, setItems] = useState([]);
@@ -23,6 +26,11 @@ export default function Media({ win }) {
   const [attempt, setAttempt] = useState(0);
   const inputRef = useRef(null);
   const mediaEl = useRef(null);
+  const audioCtx = useRef(null);
+  const analyser = useRef(null);
+  const sourceEl = useRef(null);
+  const barsRef = useRef([]);
+  const rafRef = useRef(0);
   const volume = os.prefs.volume == null ? 80 : os.prefs.volume;
   const muted = Boolean(os.prefs.muted);
 
@@ -44,6 +52,80 @@ export default function Media({ win }) {
     window.addEventListener('samuel:media-changed', refresh);
     return () => window.removeEventListener('samuel:media-changed', refresh);
   }, [load]);
+
+  /* Spectre réel : le son est branché sur un AnalyserNode, les barres lisent
+     les fréquences effectivement jouées (plus d'animation décorative). */
+  const ensureAnalyser = useCallback(() => {
+    const el = mediaEl.current;
+    if (!el || el.tagName !== 'AUDIO') return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx.current) {
+      audioCtx.current = new Ctx();
+      analyser.current = audioCtx.current.createAnalyser();
+      analyser.current.fftSize = 128;
+      analyser.current.smoothingTimeConstant = 0.72;
+    }
+    if (sourceEl.current !== el) {
+      try {
+        const source = audioCtx.current.createMediaElementSource(el);
+        source.connect(analyser.current);
+        analyser.current.connect(audioCtx.current.destination);
+        sourceEl.current = el;
+      } catch {
+        /* élément déjà branché à un autre contexte */
+      }
+    }
+    if (audioCtx.current.state === 'suspended') {
+      audioCtx.current.resume().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const data = new Uint8Array(64);
+    let last = 0;
+    const tick = (time) => {
+      rafRef.current = requestAnimationFrame(tick);
+      if (time - last < 60) return;
+      last = time;
+      const el = mediaEl.current;
+      const playing = el && el.tagName === 'AUDIO' && !el.paused && analyser.current;
+      if (playing) {
+        analyser.current.getByteFrequencyData(data);
+        const usable = Math.floor(data.length * 0.72);
+        const step = usable / BAR_COUNT;
+        barsRef.current.forEach((bar, i) => {
+          if (!bar) return;
+          let sum = 0;
+          const from = Math.floor(i * step);
+          const to = Math.max(from + 1, Math.floor((i + 1) * step));
+          for (let k = from; k < to; k++) sum += data[k] || 0;
+          const level = Math.round((sum / (to - from) / 255) * 100);
+          bar.style.height = Math.max(6, level) + '%';
+        });
+      } else {
+        barsRef.current.forEach((bar) => {
+          if (bar) bar.style.height = '6%';
+        });
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, []);
+
+  useEffect(
+    () => () => {
+      try {
+        if (audioCtx.current) audioCtx.current.close();
+      } catch {
+        /* contexte déjà fermé */
+      }
+      audioCtx.current = null;
+      analyser.current = null;
+      sourceEl.current = null;
+    },
+    []
+  );
 
   const current = useMemo(
     () => items.find((i) => i.id === currentId) || items[0] || null,
@@ -166,7 +248,11 @@ export default function Media({ win }) {
             <div className="media-audio">
               <div className="media-cover">
                 <Icon name="music" />
-                <span className="media-bars"><i /><i /><i /><i /><i /></span>
+                <span className="media-bars" aria-hidden="true">
+                  {Array.from({ length: BAR_COUNT }, (_, i) => (
+                    <i key={i} ref={(el) => { barsRef.current[i] = el; }} />
+                  ))}
+                </span>
               </div>
               <div className="media-audio-meta">
                 <b>{current.name}</b>
@@ -178,7 +264,11 @@ export default function Media({ win }) {
                 src={current.url}
                 controls
                 autoPlay
-                onLoadedData={() => setBroken(false)}
+                onPlay={ensureAnalyser}
+                onLoadedData={() => {
+                  setBroken(false);
+                  ensureAnalyser();
+                }}
                 onError={() => setBroken(true)}
               />
             </div>

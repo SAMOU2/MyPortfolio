@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { profile } from '../os/data.js';
-import { useSystemInfo } from '../os/sysinfo.js';
 import { getUserName, setUserName } from '../os/session.js';
 
 function useClock() {
@@ -13,11 +12,7 @@ function useClock() {
   return now;
 }
 
-export default function Login({ onLogin, locked = false }) {
-  const { data: host } = useSystemInfo();
-  const osLabel = host && host.host
-    ? `${host.host.distro.replace(/\s*\(.*\)$/, '')} · noyau ${host.host.kernel}`
-    : 'Samuel OS — portfolio';
+export default function Login({ onLogin, locked = false, onPowerOff }) {
   const [name, setName] = useState(() => getUserName());
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
@@ -57,9 +52,6 @@ export default function Login({ onLogin, locked = false }) {
       <div className="login-scrim" />
 
       <header className="login-top">
-        <span className="login-os">
-          <img src="/assets/sharingan.png" alt="" /> {osLabel}
-        </span>
         <span className="login-clock">
           {date} · {time}
         </span>
@@ -75,9 +67,7 @@ export default function Login({ onLogin, locked = false }) {
           <div className="login-user">
             {getUserName() || profile.display} <span>@{profile.user}</span>
           </div>
-        ) : (
-          <p className="login-sub">Votre prénom s’affichera à l’ouverture de la session.</p>
-        )}
+        ) : null}
 
         <form onSubmit={submit}>
           {!locked && (
@@ -102,26 +92,23 @@ export default function Login({ onLogin, locked = false }) {
           </button>
         </form>
 
-        <p className="login-hint">
-          {locked
-            ? 'Aucun mot de passe n’est requis — appuyez sur Entrée pour revenir sur le bureau.'
-            : 'Aucun mot de passe n’est requis — votre prénom suffit pour cette démonstration.'}
-        </p>
-
       </main>
 
       <footer className="login-bottom">
         <button
           className="login-power"
           onClick={() => {
+            if (onPowerOff) {
+              onPowerOff();
+              return;
+            }
             setShake(true);
             setTimeout(() => setShake(false), 400);
           }}
-          title="Éteindre (démo)"
+          title="Éteindre"
         >
           <Icon name="power" />
         </button>
-        <span className="login-credit">Portfolio de {profile.fullName}</span>
       </footer>
     </div>
   );

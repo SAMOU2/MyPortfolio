@@ -50,6 +50,10 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
   (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
   automatique** quand la fenêtre du navigateur change de taille.
+- **Menus de fenêtre réels** : chaque entrée agit — « Nouvelle fenêtre » ouvre une fenêtre
+  supplémentaire, « Fermer » ferme, « Agrandir / Réduire » redimensionnent, « Aller » navigue —
+  et chaque raccourci annoncé (`Ctrl+N`, `Ctrl+Shift+N`, `Ctrl+W`, `Ctrl+S`, `Ctrl+L`,
+  `Ctrl+H`, `F4`, `F11`…) est réellement câblé sur son entrée.
 - **Clic droit** : menu contextuel façon système sur le bureau, les icônes, la barre de
   titre, la barre des tâches, la liste des fichiers et le fond d'un dossier
   (ouvrir, réduire, fermer, importer, supprimer, propriétés…).
@@ -71,7 +75,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
 | **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
-| **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |
+| **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
@@ -160,7 +164,7 @@ src/components/          Boot, Login, Window, panneaux, icônes, toasts, graphiq
 src/apps/                les 15 applications + registre
 src/os/media.js          médiathèque : import, liste, suppression, repli local
 src/styles/os.css        feuille unique (bureau + applications + responsive)
-public/assets/           parrot.png, samuel.jpg, wallpaper.jpg
+public/assets/           CV_Megharba_Samou.pdf, samuel.jpg, fonds d'écran
 public/legacy/           ancienne version du site, toujours accessible
 scripts/smoke-test.mjs   test de fumée jsdom
 ```
@@ -193,7 +197,12 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
-- Le terminal affiche une bannière mesurée (distribution, noyau, hôte), et ses commandes
+- La console de démarrage décrit **la machine du visiteur** (système, navigateur, écran, langues,
+  fuseau horaire, cœurs, réseau) lue via les API du navigateur — chaque visiteur voit sa propre
+  configuration, pas celle du serveur.
+- Le lecteur multimédia affiche un **spectre audio réel** : le son est branché sur un
+  `AnalyserNode` et les barres suivent les fréquences effectivement jouées.
+- Le terminal affiche une invite `utilisateur@hôte` réelle (mesurée par la sonde), et ses commandes
   `uname`, `uptime`, `free`, `df`, `lsblk`, `ip`, `ps`, `neofetch`, `ping`, `nmap` renvoient
   des valeurs réelles ; les menus Édition savent copier la sélection ou l'adresse réseau.
 
@@ -217,6 +226,6 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ## Contact
 
-MEGHARBA SAMOU — Ingénieur en Génie Logiciel, Cybersécurité · OSINT · Développement
+MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
 [github.com/SAMOU2](https://github.com/SAMOU2) · [samou2.github.io](https://samou2.github.io)

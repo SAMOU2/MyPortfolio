@@ -7,6 +7,10 @@ import Desktop from './components/Desktop.jsx';
 import Greeting from './components/Greeting.jsx';
 import { getUserName } from './os/session.js';
 import { OffScreen, SleepScreen } from './components/PowerScreen.jsx';
+import { restoreFiles } from './os/files.js';
+
+/* Les fichiers modifiés dans l'éditeur sont restaurés avant le premier rendu. */
+restoreFiles();
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
@@ -36,6 +40,7 @@ export default function App() {
       {stage === 'boot' && <Boot onDone={() => setStage('login')} />}
       {stage === 'login' && (
         <Login
+          onPowerOff={() => setPower('off')}
           onLogin={(who) => {
             if (who) setName(who);
             setStage(who ? 'greet' : 'desktop');

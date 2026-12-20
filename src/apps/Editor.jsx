@@ -1,19 +1,51 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { prettyPath, text } from '../os/data.js';
+import { prettyPath } from '../os/data.js';
+import { readText, saveText } from '../os/files.js';
 
 export default function Editor({ win }) {
   const os = useOS();
   const path = win.args?.path || 'Sans titre';
   const name = path.split('/').pop();
-  const content = text[path] != null ? text[path] : win.args?.content || '';
-  const lines = content.replace(/\n$/, '').split('\n');
+  const initial = readText(path) != null ? readText(path) : win.args?.content || '';
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  const areaRef = useRef(null);
+  const dirty = value !== saved;
 
   useEffect(() => {
-    os.setWindowTitle(win.id, name + ' — Éditeur de texte');
+    os.setWindowTitle(win.id, name + ' — Éditeur de texte' + (dirty ? ' •' : ''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
+  }, [name, dirty]);
+
+  const save = () => {
+    saveText(path, value);
+    setSaved(value);
+    os.toast('Fichier enregistré', prettyPath(path), 'check');
+  };
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  /* « Enregistrer » depuis le menu Fichier ou Ctrl+S */
+  useEffect(() => {
+    const onSave = (e) => {
+      if (e.detail?.id !== win.id) return;
+      saveRef.current();
+    };
+    window.addEventListener('samuel:editor-save', onSave);
+    return () => window.removeEventListener('samuel:editor-save', onSave);
+  }, [win.id]);
+
+  const syncCursor = () => {
+    const el = areaRef.current;
+    if (!el) return;
+    const upto = el.value.slice(0, el.selectionStart);
+    const lines = upto.split('\n');
+    setCursor({ line: lines.length, col: lines[lines.length - 1].length + 1 });
+  };
 
   return (
     <div className="ed">
@@ -21,30 +53,37 @@ export default function Editor({ win }) {
         <span className="ed-file">
           <span className={'ed-file-ico t-md'}><Icon name={name.endsWith('.md') ? 'md' : 'text'} /></span>
           {name}
+          {dirty && <span className="ed-dirty" title="Modifications non enregistrées">•</span>}
         </span>
         <span className="ed-path">{prettyPath(path)}</span>
         <span className="ed-spacer" />
-        <button className="btn btn-sm" onClick={() => os.toast('Fichier enregistré', prettyPath(path), 'check')}>
+        <button className="btn btn-sm" onClick={save} disabled={!dirty}>
           <Icon name="check" /> Enregistrer
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => os.closeWindow(win.id)}>Fermer</button>
       </div>
       <div className="ed-view">
-        <pre className="ed-code">
-          {lines.map((line, i) => (
-            <div className="ed-line" key={i}>
-              <span className="ed-ln">{i + 1}</span>
-              <span className="ed-lc">{line || ' '}</span>
-            </div>
-          ))}
-        </pre>
+        <textarea
+          ref={areaRef}
+          className="ed-input"
+          value={value}
+          spellCheck={false}
+          onChange={(e) => {
+            setValue(e.target.value);
+            syncCursor();
+          }}
+          onSelect={syncCursor}
+          onClick={syncCursor}
+          onKeyUp={syncCursor}
+          aria-label={'Contenu de ' + name}
+        />
       </div>
       <div className="ed-status">
-        <span>{lines.length} lignes</span>
+        <span>{value.split('\n').length} lignes</span>
         <span>UTF-8</span>
-        <span>Texte brut</span>
+        <span>{dirty ? 'Modifié' : 'Enregistré'}</span>
         <span className="ed-spacer" />
-        <span>Ln 1, Col 1</span>
+        <span>Ln {cursor.line}, Col {cursor.col}</span>
       </div>
     </div>
   );

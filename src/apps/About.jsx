@@ -71,7 +71,7 @@ export default function About({ win }) {
 
         <p className="about-legal">
           Projet personnel de fan, non affilié à Parrot Security ni aux ayants droit de Naruto.
-          « ParrotOS » est un habillage de démonstration ; le Sharingan est un hommage à l’univers
+          « ParrotOS » est un habillage visuel ; le Sharingan est un hommage à l’univers
           de Masashi Kishimoto. Toutes les données affichées sont celles du portfolio de{' '}
           {profile.fullName}.
         </p>

@@ -430,6 +430,7 @@ export default function TopPanel() {
             min="0"
             max="100"
             value={muted ? 0 : volume}
+            style={{ '--val': muted ? 0 : volume }}
             onChange={(e) => setVolume(e.target.value)}
             aria-label="Volume"
           />
@@ -548,7 +549,13 @@ export default function TopPanel() {
               </span>
               <span className="cc-txt">
                 <b>{primary ? primary.name : 'Réseau'}</b>
-                <small>{primary ? `${primary.ip} · ${net && net.dns.length ? net.dns.length + ' DNS' : 'pas de DNS'}` : 'non mesuré'}</small>
+                <small>
+                  {primary
+                    ? primary.prefix != null
+                      ? `${primary.ip}/${primary.prefix}`
+                      : primary.ip
+                    : 'non mesuré'}
+                </small>
               </span>
             </button>
             <button
@@ -613,6 +620,7 @@ export default function TopPanel() {
               min="20"
               max="100"
               value={os.prefs.brightness ?? 100}
+              style={{ '--val': os.prefs.brightness ?? 100 }}
               onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
               aria-label="Luminosité"
             />
@@ -628,6 +636,7 @@ export default function TopPanel() {
               min="0"
               max="100"
               value={muted ? 0 : volume}
+              style={{ '--val': muted ? 0 : volume }}
               onChange={(e) => setVolume(e.target.value)}
               aria-label="Volume"
             />

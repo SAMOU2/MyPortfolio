@@ -84,6 +84,45 @@ export default function Window({ win }) {
     else if (item.app) os.openApp(item.app, item.args || {});
   };
 
+  /* Raccourcis clavier : toute entrée de menu qui annonce un raccourci l'exécute vraiment. */
+  useEffect(() => {
+    if (!isActive) return;
+    const comboOf = (e) => {
+      const parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+      parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+      return parts.join('+');
+    };
+    const onKey = (e) => {
+      if (!e.key) return;
+      const pressed = comboOf(e);
+      const rows = [];
+      (menus || []).forEach((m) =>
+        (m.items || []).forEach((it) => {
+          if (!it.sep && it.shortcut) rows.push(it);
+        })
+      );
+      const item = rows.find((it) => it.shortcut.replace(/\s+/g, '') === pressed);
+      if (!item) return;
+      e.preventDefault();
+      e.stopPropagation();
+      runItem(item);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  });
+
+  useEffect(() => {
+    if (menuIndex === null) return;
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setMenuIndex(null);
+    };
+    document.addEventListener('keydown', onEsc);
+    return () => document.removeEventListener('keydown', onEsc);
+  }, [menuIndex]);
+
   if (!meta) return null;
 
   return (

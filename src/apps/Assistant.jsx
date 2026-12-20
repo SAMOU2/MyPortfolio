@@ -169,7 +169,7 @@ function answer(input, os) {
   }
 
   return {
-    text: `Je ne suis qu’un assistant de démonstration, mais je connais bien le portfolio : essayez « projets », « compétences », « CV », « contact » ou « parcours ».`,
+    text: `Je suis un assistant local : je réponds à partir des données du portfolio — essayez « projets », « compétences », « CV », « contact » ou « parcours ».`,
     actions: [
       { label: 'Projets', app: 'projects' },
       { label: 'Contact', app: 'contact' }

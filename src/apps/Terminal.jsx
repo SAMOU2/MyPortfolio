@@ -17,6 +17,7 @@ import {
   daysSince
 } from '../os/data.js';
 import { bytes, duration, probeJson } from '../os/sysinfo.js';
+import { getClient } from '../os/client.js';
 
 let lineSeq = 0;
 
@@ -67,7 +68,7 @@ const COMMANDS = [
   ['ping <hôte>, nmap <hôte>', 'connexions testées pour de vrai'],
   ['theme <id>, wallpaper <id>', 'personnaliser le bureau'],
   ['clear, history, exit', 'terminal'],
-  ['reboot, poweroff, lock', 'session (démo)']
+  ['reboot, poweroff, lock', 'session']
 ];
 
 const ART_COLOR = '#3ddc84';
@@ -244,6 +245,7 @@ export default function Terminal({ win }) {
 
   const neofetch = async () => {
     const host = await system_probe();
+    const client = await getClient();
     const info = host
       ? [
           ['OS', `${host.host.distro} ${host.host.arch}`],
@@ -251,7 +253,13 @@ export default function Terminal({ win }) {
           ['Noyau', host.host.kernel],
           ['Uptime', duration(host.host.uptime)],
           ['Shell', host.host.shell],
-          ['Résolution', window.innerWidth + 'x' + window.innerHeight],
+          ['Poste', `${client.os}${client.arch ? ' ' + client.arch : ''} · ${client.browser}`],
+          [
+            'Écran',
+            client.screen ? `${client.screen.width}x${client.screen.height} @ ${client.screen.dpr}x` : 'non exposé'
+          ],
+          ['Langue', client.languages[0] || '—'],
+          ['Fuseau', client.timezone || '—'],
           ['CPU', `${host.cpu.model} (${host.cpu.cores} cœurs)`],
           ['Charge', host.cpu.load.join(' / ')],
           ['Mémoire', `${bytes(host.memory.used)} / ${bytes(host.memory.total)}`],

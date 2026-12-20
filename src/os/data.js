@@ -8,16 +8,17 @@ export const profile = {
   display: 'Samuel',
   user: 'samuel',
   host: 'parrot',
-  title: 'Ingénieur en Génie Logiciel',
-  subtitle: 'Cybersécurité · OSINT · Développement',
+  title: 'Étudiant en génie logiciel',
+  subtitle: 'Cybersécurité · Blockchain · OSINT',
   tagline:
-    'Je conçois des logiciels sûrs, des outils d’analyse et des interfaces qui donnent vie aux données.',
-  bio: "Étudiant ingénieur en génie logiciel à l’université Abderrahmane Mira de Béjaïa, je construis des applications complètes — de la base de données à l’interface — et j’explore la cybersécurité offensive : scanners de vulnérabilités, recherche OSINT et analyse d’exploits. J’aime les systèmes propres, les architectures MVC bien découpées et les outils qui font gagner du temps.",
+    'Je construis mes propres outils pour relier la théorie à la pratique de la sécurité — Red et Blue Teaming.',
+  bio: "Étudiant en génie logiciel à l’université Abderrahmane Mira de Béjaïa, passionné par la cybersécurité, l’OSINT et le développement d’outils de sécurité. Je pratique le développement multithread, la conception d’algorithmes cryptographiques, les smart contracts Solidity et l’analyse réseau — en construisant mes propres solutions pour relier la théorie à la pratique de la sécurité (Blue/Red Teaming).",
   location: 'Tazmalt, Béjaïa — Algérie',
   email: 'samoumegharba76@gmail.com',
   email2: 'samoumegharba210@gmail.com',
-  phone: '+213 774 37 13 79',
-  phoneRaw: '+213774371379',
+  phone: '+213 799 655 134',
+  phoneRaw: '+213799655134',
+  credly: 'https://www.credly.com/users/megharba-samou',
   university: 'Université Abderrahmane Mira — Béjaïa',
   github: 'https://github.com/samou2',
   githubUser: 'samou2',
@@ -26,7 +27,7 @@ export const profile = {
   meet: 'https://meet.google.com/aew-euvh-cex',
   photo: '/assets/samuel.jpg',
   startDate: '2023-09-01',
-  website: 'samou2.github.io'
+  website: 'samoumegharba.vercel.app'
 };
 
 export const themes = [
@@ -289,22 +290,163 @@ export const techChart = [
 ];
 
 export const skills = {
-  dev: ['Java', 'Python', 'C', 'JavaScript', 'SQL', 'PHP', 'Assembleur'],
-  tools: ['Cybersécurité', 'Oracle DB', 'Linux', 'Git', 'Three.js', 'WiX Toolset', 'DeepSeek']
+  dev: ['Solidity', 'Python', 'C', 'Java', 'JavaScript', 'PHP', 'SQL', 'HTML', 'CSS', 'Assembleur (Emu8086)'],
+  tools: [
+    'Docker',
+    'Ghidra (NSA)',
+    'Remix IDE',
+    'Windows',
+    'Linux',
+    'APIs réseau',
+    'Scapy',
+    'Snort',
+    'Suricata'
+  ],
+  expertise: [
+    'Cybersécurité',
+    'Smart Contracts & Blockchain',
+    'Blue/Red Teaming',
+    'OSINT',
+    'Reverse Engineering',
+    'Microservices',
+    'Cryptographie',
+    'Analyse réseau'
+  ]
 };
 
 export const education = [
   {
     year: '2023 — présent',
-    title: 'Diplôme d’ingénieur en Informatique — Génie Logiciel',
+    title: 'Diplôme d’ingénieur en informatique — Génie logiciel',
     place: 'Université Abderrahmane Mira — Béjaïa',
-    desc: 'Spécialisation en génie logiciel, bases de données, architectures applicatives et sécurité des systèmes.'
+    desc: 'Software Engineering : bases de données, architectures applicatives, cryptographie et sécurité des systèmes.'
   },
   {
-    year: 'Baccalauréat',
+    year: '2023',
     title: 'Baccalauréat Mathématiques — moyenne 15,05 / 20',
     place: 'Lycée Mohamed Boudiaf — Tazmalt',
-    desc: 'Série mathématiques, mention obtenue avec une moyenne de 15,05.'
+    desc: 'Série mathématiques, mention obtenue avec une moyenne de 15,05 / 20.'
+  }
+];
+
+export const experiences = [
+  {
+    role: 'Stagiaire — Blockchain',
+    org: 'CodeAlpha',
+    place: 'Télétravail',
+    year: '2024',
+    bullets: [
+      'Système de vote Solidity avec restrictions temporelles, prévention du double vote via mappings et détermination automatique du vainqueur.',
+      'Smart contract Time-Lock Vault sécurisé, gérant les dépôts et retraits d’Ether et de tokens limités par block.timestamp.'
+    ]
+  },
+  {
+    role: 'Stagiaire — Cybersécurité',
+    org: 'CodeAlpha',
+    place: 'Télétravail',
+    year: '2024',
+    bullets: [
+      'Analyseur de trafic réseau (packet sniffer) pour capturer, disséquer et analyser les flux (IP, protocoles, charges utiles).',
+      'Déploiement d’un NIDS avec règles et alertes personnalisées pour une surveillance du trafic en temps réel.'
+    ]
+  },
+  {
+    role: 'Stagiaire — Programmation Java',
+    org: 'CodeAlpha',
+    place: 'Télétravail',
+    year: '2024',
+    bullets: [
+      'Projets Java complets : conception orientée objet, logique métier et déploiement.'
+    ]
+  },
+  {
+    role: 'Plateforme de gestion de crise ORSEC',
+    org: 'Projet de génie logiciel — Wilaya de Sétif & commune de Tichy',
+    place: 'Algérie',
+    year: '2024',
+    bullets: [
+      'Plateforme de réponse d’urgence couvrant l’ensemble des workflows des deux plans ORSEC pour coordonner les opérations de crise.'
+    ]
+  }
+];
+
+export const certifications = [
+  {
+    group: 'Cybersécurité',
+    items: [
+      'IBM SkillsBuild',
+      'LinkedIn Learning — Fondamentaux, paysage des menaces',
+      'Oxford Home Study Centre',
+      'OPSWAT — Protection des infrastructures critiques',
+      'HP LIFE — Sensibilisation'
+    ]
+  },
+  {
+    group: 'Autres',
+    items: [
+      'Discovering Blockchain — Udacity',
+      'Google Ads Measurement — Google',
+      'IA pour les professionnels, planification stratégique, CX — HP LIFE'
+    ]
+  }
+];
+
+/* Projets tels qu’ils figurent sur le CV (PDF) */
+export const cvProjects = [
+  {
+    name: 'MS-Transformer Zero-Day',
+    tag: 'IA & cybersécurité',
+    desc: 'Détection d’attaques réseau jamais vues à l’entraînement sur CICIDS2017, avec un encodeur Transformer bi-modal (trafic réseau + logs système) comparé à neuf méthodes de détection ; 93,12 % de rappel pour 9,03 % de fausses alertes (5 117 attaques détectées sur 5 495) et une interface Streamlit pour rejouer des lots de trafic.'
+  },
+  {
+    name: 'Security Operations Center (SOC)',
+    tag: 'Microservices & Docker',
+    desc: 'SOC conteneurisé bâti sur une architecture de 3 microservices exécutés sous Docker, pour la supervision sécurité et la gestion des incidents centralisées.'
+  },
+  {
+    name: 'DorkLS',
+    tag: 'OSINT',
+    desc: 'Outil desktop d’automatisation du Google Dorking, architecture multithread fluide gérant plus de 50 000 requêtes, blacklists et tableau de bord temps réel ; module de station satellite virtuelle pour détecter et collecter du renseignement sur les zones touchées par une menace.'
+  },
+  {
+    name: 'Ghidra AI — Reverse engineering',
+    tag: 'Reverse engineering',
+    desc: 'Extension pour Ghidra (NSA) intégrant une IA pour aider à récupérer et reconstruire du code source depuis des exécutables compilés.'
+  },
+  {
+    name: 'Smart contracts Solidity',
+    tag: 'Blockchain',
+    desc: 'Conception et déploiement sur Remix IDE d’un système de vote décentralisé (Polling System) et d’un Time-Lock Vault pour crypto-actifs.'
+  },
+  {
+    name: 'RGB-TimeCrypt',
+    tag: 'Cryptographie',
+    desc: 'Algorithme de chiffrement temporel symétrique (AES-256-GCM) à clés éphémères (TOTP/HOTP) et stéganographie RGBA, protégé contre les attaques par rejeu.'
+  },
+  {
+    name: 'DDoS Lab',
+    tag: 'Réseau',
+    desc: 'Simulateur pédagogique de charge réseau (HTTP GET flood, bots) avec interface terminal rétro, supervision temps réel et outils de reconnaissance (Nmap, Ping, Traceroute, Whois).'
+  },
+  {
+    name: 'Recherche MS17-010',
+    tag: 'Cybersécurité',
+    desc: 'Analyse de réseaux Windows locaux et documentation technique sur l’exploitation et la mitigation de la vulnérabilité critique MS17-010 (EternalBlue).'
+  },
+  {
+    name: 'CryptoSteganoPro',
+    tag: 'Cryptographie',
+    desc: 'Conception et développement d’une application desktop Windows dédiée aux opérations cryptographiques.'
+  },
+  {
+    name: 'Gestion de stock & chatbot',
+    tag: 'Génie logiciel',
+    desc: 'Chef de projet d’une équipe de 5 personnes : application desktop, algorithmes optimisés et assistance IA intégrée.'
+  },
+  {
+    name: 'Logiciels C & Assembleur',
+    tag: 'Bas niveau',
+    desc: 'Outil en C pour le suivi statistique de la COVID-19 et programmes bas niveau en Assembleur (Emu8086).'
   }
 ];
 
@@ -338,7 +480,7 @@ export const initialNotifications = [
 export const text = {};
 
 text['/home/samuel/README.md'] = `# MEGHARBA SAMOU
-### Ingénieur en Génie Logiciel · Cybersécurité & OSINT
+### Étudiant en génie logiciel · Cybersécurité & Blockchain
 
 Bienvenue dans mon portfolio, présenté comme un système Parrot GNU/Linux.
 Tout ce que vous voyez est navigable : icônes, dossiers, terminal, applications.
@@ -349,7 +491,7 @@ Tout ce que vous voyez est navigable : icônes, dossiers, terminal, applications
   • Menu Applications → Projets / CV / Contact / Moniteur système
 
 ## Contenu du dossier personnel
-  ~/Documents/Projets     mes 7 projets (Java, C, Python, PHP)
+  ~/Documents/Projets     mes projets (Java, Python, C, Solidity)
   ~/Documents/Parcours    formation universitaire
   ~/Documents/Competences mes compétences techniques
   ~/Images                photo et fonds d’écran
@@ -358,7 +500,7 @@ Tout ce que vous voyez est navigable : icônes, dossiers, terminal, applications
 
 ## Contact
   Email    : samoumegharba76@gmail.com
-  Téléphone: +213 774 37 13 79
+  Téléphone: +213 799 655 134
   GitHub   : github.com/samou2
   LinkedIn : linkedin.com/in/samou-megharba
   Adresse  : Tazmalt, Béjaïa — Algérie
@@ -408,21 +550,19 @@ Série mathématiques.
 
 text['/home/samuel/Documents/Competences/competences.md'] = `# Compétences techniques
 
-## Développement
-  Java           ████████████████████░░  90 %
-  Python         ████████████████░░░░░░  75 %
-  C              ███████████████░░░░░░░  70 %
-  JavaScript     ██████████████░░░░░░░░  68 %
-  SQL (Oracle)   █████████████████░░░░░  82 %
-  PHP            ████████████░░░░░░░░░░  60 %
-  Assembleur     █████████░░░░░░░░░░░░░  45 %
+## Langages
+  Solidity · Python · C · Java · JavaScript · PHP · SQL · HTML · CSS
+  Assembleur (Emu8086)
 
-## Expertise & outils
-  Cybersécurité · Pentesting · OSINT
-  Oracle Database · MySQL (Aiven) · JDBC
-  Linux (Parrot, Debian, Kali) · Bash / Zsh
-  Git & GitHub · Three.js · WiX Toolset
-  DeepSeek API · JavaFX · MVC · Git & GitHub
+## Outils & systèmes
+  Docker · Ghidra (NSA) · Remix IDE
+  Windows · Linux · APIs réseau
+  Scapy · Snort · Suricata
+
+## Expertise
+  Cybersécurité · Smart Contracts & Blockchain · Blue/Red Teaming
+  OSINT · Reverse Engineering · Microservices
+  Cryptographie · Analyse réseau
 
 ## Langues
   Arabe (maternel) · Kabyle (maternel) · Français (courant) · Anglais (professionnel)
@@ -432,9 +572,9 @@ text['/home/samuel/Documents/Contact/contact.vcf'] = `BEGIN:VCARD
 VERSION:3.0
 N:MEGHARBA;SAMOU;;;
 FN:MEGHARBA SAMOU
-TITLE:Ingénieur en Génie Logiciel
+TITLE:Étudiant en génie logiciel — Cybersécurité & Blockchain
 ORG:Université Abderrahmane Mira — Béjaïa
-TEL;TYPE=CELL:+213774371379
+TEL;TYPE=CELL:+213799655134
 EMAIL;TYPE=INTERNET:samoumegharba76@gmail.com
 EMAIL;TYPE=INTERNET;PREF:samoumegharba210@gmail.com
 URL:https://github.com/samou2
@@ -476,15 +616,19 @@ Astuce : tapez « matrix » dans le terminal.
 
 text['/home/samuel/Documents/Projets/projets.md'] = `# Mes projets
 
-  1. GTB — Gestion de Bibliothèque      Java · Oracle SQL · MVC
-  2. Dork Searcher Ultimate (DorkLS)    Java · Multithreading
-  3. SQLI Scanner                       Java · WAF Bypass
-  4. StockVison                         Java · JavaFX · DeepSeek
-  5. MS17-010 — EternalBlue             Recherche sécurité
-  6. PHP Compiler                       Java · JavaFX
-  7. Analyse statistique COVID-19       C · Arbres binaires
+  1. MS-Transformer Zero-Day            IA · Transformer · CICIDS2017
+  2. Security Operations Center (SOC)   3 microservices · Docker
+  3. DorkLS                             OSINT · multithreading
+  4. Ghidra AI                          Reverse engineering · NSA Ghidra
+  5. Smart contracts Solidity           Blockchain · Remix IDE
+  6. RGB-TimeCrypt                      AES-256-GCM · TOTP/HOTP · stéganographie
+  7. DDoS Lab                           Réseau · Nmap · supervision
+  8. MS17-010 — EternalBlue             Recherche sécurité
+  9. CryptoSteganoPro                   Cryptographie · Windows
+ 10. Gestion de stock & chatbot         Équipe de 5 · IA
+ 11. C & Assembleur                     COVID-19 · Emu8086
 
-Chaque dossier contient un README.md détaillé et les liens utiles.
+Le détail figure dans l'application CV (PDF d'origine inclus).
 `;
 
 text['/etc/ssh/sshd_config'] = `# Configuration SSH — Samuel OS

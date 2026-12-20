@@ -229,14 +229,23 @@ try {
   await wait(1300);
   const bootLog = $('.bash-body')?.textContent || '';
   check(!$('.bash-head') && !$('.bash-dots'), 'démarrage sans cadre de fenêtre (console plein écran)');
-  check(/Linux version/.test(bootLog), 'ligne noyau réelle en tête de console');
-  check(/uname -srm/.test(bootLog), 'commandes bash exécutées au démarrage');
-  check(/smoke-host/.test(bootLog) && /PRETTY_NAME="Debian/.test(bootLog), 'sorties bash réelles (hôte + distribution)');
-  await wait(2700);
+  check(/session visiteur/.test(bootLog), 'console de démarrage : session du visiteur');
+  check(!/smoke-host|Debian GNU\/Linux 12|6\.1\.158-smoke/.test(bootLog), 'console : plus de données du serveur');
+  check(/uname -srm/.test(bootLog) && /xdpyinfo/.test(bootLog), 'commandes bash exécutées au démarrage');
+  check(/LANG=/.test(bootLog), 'console : langue réelle du navigateur');
+  check(/Time zone: /.test(bootLog), 'console : fuseau horaire réel');
+  await wait(900);
+  const bootFull = $('.bash-body')?.textContent || '';
+  check(/cœurs logiques/.test(bootFull) && /networkctl status/.test(bootFull), 'console : cœurs et réseau réels du visiteur');
+  await wait(2400);
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
-  check(/Debian GNU\/Linux 12/.test($('.login-os')?.textContent || ''), 'connexion : système réel mesuré par le serveur');
+  check(!$('.login-os'), 'connexion : plus de libellé système en haut');
+  check(!!$('.login-clock') && /\d{2}:\d{2}/.test($('.login-clock').textContent), 'connexion : horloge réelle');
+  check(!$('.login-sub') && !$('.login-hint'), 'connexion : sous-titres et mentions de mot de passe retirés');
+  check(!$('.login-credit'), 'connexion : plus de crédit « Portfolio de … »');
+  check(!$('.boot-skip'), 'démarrage : bouton « Passer » retiré');
   check(!$('.login-meta'), 'bandeau « session » statique retiré');
   const nameInput = $('.login-name');
   check(!!nameInput, 'champ prénom');
@@ -342,6 +351,16 @@ try {
   check(!!$('.win.app-projects'), 'Projets ouvert');
   check(!!$('.win.app-browser'), 'Navigateur ouvert');
   check(!!$('.win.app-cv'), 'CV ouvert');
+  const cvText = $('.win.app-cv')?.textContent || '';
+  check(
+    /MS-Transformer/.test(cvText) && /CodeAlpha/.test(cvText) && /Ghidra/.test(cvText),
+    'CV aligné sur le vrai curriculum (projets, stages, certifications)'
+  );
+  check(
+    !!$('.win.app-cv a[href="/assets/CV_Megharba_Samou.pdf"]'),
+    'CV : PDF d’origine téléchargeable'
+  );
+  check(/\+213 799 655 134/.test(cvText), 'CV : téléphone réel du curriculum');
   check(!!$('.win.app-contact'), 'Contact ouvert');
   check(!!$('.win.app-network'), 'Réseau ouvert');
 
@@ -377,10 +396,73 @@ try {
   await wait(220);
   out = term.querySelector('.term-out').textContent;
   check(out.includes('smoke-host') && out.includes('6.1.158-smoke'), 'commande neofetch (mesures réelles)');
+  check(/Poste\s*:/.test(out) && /Fuseau\s*:/.test(out) && /Écran\s*:/.test(out), 'neofetch : poste réel du visiteur');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);
   check($$('.win').some((w) => w.textContent.includes('GTB')), 'open gtb');
+
+  log('\n6b. Menus et raccourcis de fenêtre');
+  const menuBtn = (w, label) =>
+    [...w.querySelectorAll('.win-menu-item')].find((b) => b.textContent.trim() === label);
+  const menuRow = (w, label) =>
+    [...w.querySelectorAll('.app-menu-row')].find((b) => b.textContent.includes(label));
+  const termCount = () => $$('.win.app-terminal').length;
+  const termBefore = termCount();
+  const termA = $('.win.app-terminal');
+  click(menuBtn(termA, 'Fichier'));
+  await wait(60);
+  check(!!menuRow(termA, 'Nouvelle fenêtre'), 'menu Fichier du terminal listé');
+  click(menuRow(termA, 'Nouvelle fenêtre'));
+  await wait(200);
+  check(termCount() === termBefore + 1, '« Nouvelle fenêtre » ouvre vraiment une 2e fenêtre');
+  const termB = $$('.win.app-terminal').pop();
+  click(menuBtn(termB, 'Fichier'));
+  await wait(60);
+  click(menuRow(termB, 'Fermer'));
+  await wait(200);
+  check(termCount() === termBefore, '« Fermer » ferme la fenêtre depuis le menu');
+
+  const termC = $('.win.app-terminal');
+  termC.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+  await wait(60);
+  click(menuBtn(termC, 'Affichage'));
+  await wait(60);
+  click(menuRow(termC, 'Agrandir'));
+  await wait(200);
+  check(termC.className.includes('max'), '« Agrandir » agrandit réellement la fenêtre');
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F11', bubbles: true }));
+  await wait(200);
+  check(!termC.className.includes('max'), 'raccourci F11 annoncé par le menu : fonctionne');
+  setValue(termC.querySelector('.term-input'), 'ls');
+  key(termC.querySelector('.term-input'), 'Enter');
+  await wait(150);
+  check(
+    termC.querySelector('.term-out').textContent.includes('README.md'),
+    'sortie du terminal présente avant Ctrl+L'
+  );
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'l', ctrlKey: true, bubbles: true }));
+  await wait(150);
+  check(
+    !termC.querySelector('.term-out').textContent.includes('README.md'),
+    'raccourci Ctrl+L efface réellement le terminal'
+  );
+
+  const filesA = $('.win.app-files');
+  const filesCount = () => $$('.win.app-files').length;
+  const filesBefore = filesCount();
+  filesA.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+  click(menuBtn(filesA, 'Fichier'));
+  await wait(60);
+  click(menuRow(filesA, 'Nouvelle fenêtre'));
+  await wait(200);
+  check(filesCount() === filesBefore + 1, '« Nouvelle fenêtre » fonctionne aussi dans Fichiers');
+  const filesB = $$('.win.app-files').pop();
+  click(menuBtn(filesB, 'Fichier'));
+  await wait(60);
+  click(menuRow(filesB, 'Fermer'));
+  await wait(200);
+  check(filesCount() === filesBefore, 'Fichiers : « Fermer » referme la nouvelle fenêtre');
 
   log('\n7. Fichiers');
   const filesWin = $('.win.app-files');
@@ -420,6 +502,32 @@ try {
   dbl(readme);
   await wait(160);
   check($$('.win.app-editor').length >= 1, 'README ouvert dans l’éditeur');
+  const edWin = $$('.win.app-editor').pop();
+  const edInput = edWin.querySelector('.ed-input');
+  check(!!edInput, 'éditeur : zone de texte réellement modifiable');
+  const saveBtnOf = (w) => [...w.querySelectorAll('.btn')].find((b) => b.textContent.includes('Enregistrer'));
+  check(saveBtnOf(edWin)?.disabled === true, '« Enregistrer » inactif tant que le fichier est intact');
+  setValue(edInput, '# README GTB\n\nmodifié pendant le test');
+  await wait(120);
+  check(saveBtnOf(edWin)?.disabled === false, '« Enregistrer » devient actif après modification');
+  click(saveBtnOf(edWin));
+  await wait(200);
+  check(
+    (window.localStorage.getItem('samuel-os-files-v1') || '').includes('modifié pendant le test'),
+    'enregistrement réel du fichier dans le stockage du navigateur'
+  );
+  click([...edWin.querySelectorAll('.btn')].find((b) => b.textContent.trim() === 'Fermer'));
+  await wait(200);
+  const readmeAgain = [...filesWin.querySelectorAll('.file-item')].find((n) => n.textContent.includes('README'));
+  dbl(readmeAgain);
+  await wait(250);
+  const edAgain = $$('.win.app-editor').pop();
+  check(
+    (edAgain?.querySelector('.ed-input')?.value || '').includes('modifié pendant le test'),
+    'fichier rouvert avec le contenu enregistré'
+  );
+  click([...edAgain.querySelectorAll('.btn')].find((b) => b.textContent.trim() === 'Fermer'));
+  await wait(200);
 
   log('\n7b. Import d’un média');
   const videosPlace = [...filesWin.querySelectorAll('.fm-place')].find((n) => n.textContent.includes('Vidéos'));
@@ -858,6 +966,10 @@ try {
   );
 
   const brightInput = cc.querySelectorAll('.cc-slider input[type="range"]')[0];
+  check(
+    brightInput.getAttribute('style')?.includes('--val') === true,
+    'curseur de luminosité piloté par --val (piste continue)'
+  );
   setValue(brightInput, '55');
   await wait(120);
   check(
@@ -869,6 +981,10 @@ try {
     'luminosité enregistrée'
   );
   const volInput = cc.querySelectorAll('.cc-slider input[type="range"]')[1];
+  check(
+    volInput.getAttribute('style')?.includes('--val') === true,
+    'curseur de volume piloté par --val (piste continue)'
+  );
   setValue(volInput, '35');
   await wait(120);
   check(

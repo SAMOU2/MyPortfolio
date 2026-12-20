@@ -21,7 +21,7 @@ const filesMenus = (os, win) => [
   {
     label: 'Fichier',
     items: [
-      { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+N', run: () => os.openApp('files', { path: win.args?.path || '/home/samuel' }) },
+      { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+N', run: () => os.openApp('files', { path: win.args?.path || '/home/samuel' }, { fresh: true }) },
       {
         label: 'Importer un média…',
         shortcut: 'Ctrl+I',
@@ -57,7 +57,7 @@ const terminalMenus = (os, win) => [
   {
     label: 'Fichier',
     items: [
-      { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+Shift+N', run: () => os.openApp('terminal', { cwd: '/home/samuel' }) },
+      { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+Shift+N', run: () => os.openApp('terminal', { cwd: '/home/samuel' }, { fresh: true }) },
       { sep: true },
       { label: 'Fermer', shortcut: 'Ctrl+W', action: 'close' }
     ]
@@ -107,7 +107,11 @@ const editorMenus = (os, win) => [
   {
     label: 'Fichier',
     items: [
-      { label: 'Enregistrer', shortcut: 'Ctrl+S', run: () => os.toast('Fichier enregistré', win.args?.path || 'Document', 'check') },
+      {
+        label: 'Enregistrer',
+        shortcut: 'Ctrl+S',
+        run: () => window.dispatchEvent(new CustomEvent('samuel:editor-save', { detail: { id: win.id } }))
+      },
       { sep: true },
       { label: 'Fermer', shortcut: 'Ctrl+W', action: 'close' }
     ]

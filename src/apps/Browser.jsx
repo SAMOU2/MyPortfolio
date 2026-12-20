@@ -233,12 +233,12 @@ export default function Browser({ win }) {
       <section className="site-hero">
         <p className="site-kicker">PORTFOLIO · GÉNIE LOGICIEL &amp; CYBERSÉCURITÉ</p>
         <h1>{profile.fullName}</h1>
-        <p className="site-role">Ingénieur en Génie Logiciel · Expert Cybersécurité &amp; OSINT</p>
+        <p className="site-role">{profile.title} · {profile.subtitle}</p>
         <p className="site-lead">{profile.bio}</p>
         <div className="site-cta">
           <button className="site-btn primary" onClick={() => siteTab('projects-page')}>Voir les projets</button>
           <button className="site-btn" onClick={() => siteTab('contact-page')}>Me contacter</button>
-          <button className="site-btn ghost" onClick={() => os.openApp('cv')}>Télécharger le CV</button>
+          <a className="site-btn ghost" href="/assets/CV_Megharba_Samou.pdf" download>Télécharger le CV</a>
         </div>
         <dl className="site-stats">
           <div><dt>{stats.projects}</dt><dd>projets</dd></div>
@@ -684,9 +684,9 @@ export default function Browser({ win }) {
       </div>
 
       <div className="br-status">
-        <span>{current.url.startsWith('https') ? 'Connexion sécurisée' : 'Page locale'}</span>
+        <span>{current.url.startsWith('https') ? 'Page interne' : 'Page locale'}</span>
         <span className="ed-spacer" />
-        <span>Affichage simulé</span>
+        <span>{current.url}</span>
       </div>
     </div>
   );
