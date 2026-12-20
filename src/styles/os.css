@@ -2357,3 +2357,42 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .eyes-wall * { animation: none !important; }
 }
+
+/* barre d'adresse éditable + recherche web */
+.br-url { cursor: text; }
+.br-url input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 0;
+  color: #c2d4db;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+.br-url input::placeholder { color: #7b8f97; }
+.br-url:focus-within { border-color: rgba(34, 211, 238, 0.45); box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.08); }
+
+.newtab-web {
+  margin-top: 6px;
+  border-color: rgba(34, 211, 238, 0.25) !important;
+  background: rgba(34, 211, 238, 0.06) !important;
+}
+.newtab-web .ico { color: var(--accent) !important; }
+.newtab-web b { color: #d8f6ff; }
+
+.newtab-block-head small { font-size: 10px; color: #7f929b; }
+.newtab-ext { display: flex; flex-wrap: wrap; gap: 6px; }
+.newtab-extlink {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  color: #cfe2ea;
+}
+.newtab-extlink .ico { width: 13px; height: 13px; color: var(--accent); }
+.newtab-extlink:hover { background: rgba(34, 211, 238, 0.08); border-color: rgba(34, 211, 238, 0.3); }

@@ -55,7 +55,7 @@ animations.
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | Le portfolio **comme un site web** : accueil, Live Research, 7 projets, compétences, contact, CV — onglets, historique, barre d'URL. |
+| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
 | **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
 | **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |

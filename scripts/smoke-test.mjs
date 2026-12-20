@@ -330,7 +330,11 @@ try {
   check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
   check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
+  check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
+  setValue(ntSearch, 'naruto');
+  await wait(120);
+  check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
   setValue(ntSearch, 'gtb');
   await wait(120);
   check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
