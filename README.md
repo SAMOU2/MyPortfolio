@@ -37,20 +37,22 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | --- | --- |
 | **Démarrage** | Console **bash plein écran** (pas de fenêtre) : ligne noyau, puis `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
 | **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
-| **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
+| **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. |
 
 - **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
-  contrôle, réseau, volume, date/heure, batterie ou secteur, notifications (badge), extinction,
-  corbeille et un chevron qui ouvre toutes les commandes du panneau — rien n'est hors d'atteinte,
-  même quand la place manque.
+  contrôle, réseau, volume, batterie ou secteur, notifications (badge), extinction, corbeille et
+  un chevron qui ouvre toutes les commandes du panneau — rien n'est hors d'atteinte, même quand
+  la place manque.
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
-  réseau, volume, assistant, extinction et **centre de contrôle réel** : luminosité, veilleuse,
-  « ne pas déranger », volume appliqué aux médias, état d'énergie et profil d'alimentation
-  lus sur le serveur.
-- **Calendrier** : mois navigable, jour sélectionnable, **événements créables et supprimables**
-  (conservés dans les préférences), heure et date réelles.
-- **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), sélecteur de
-  4 espaces de travail, horloge.
+  réseau, volume, assistant et extinction.
+- **Centre de contrôle réel** : tuiles Wi‑Fi (interface et adresse), Bluetooth (état lu par
+  `bluetoothctl`), « ne pas déranger » et veilleuse, quatre raccourcis (Terminal, Fichiers,
+  Moniteur, Réglages), curseurs **Affichage** et **Son** avec icône intégrée, périphérique de
+  sortie audio lu dans le navigateur, état d'énergie et profil d'alimentation du serveur.
+- **Calendrier** : ouvert par la **date de la barre du bas**, mois navigable, jour sélectionnable,
+  **événements créables et supprimables** (conservés dans les préférences), heure et date réelles.
+- **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), corbeille,
+  et la **date et l'heure réelles** (clic = calendrier).
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
   (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
   automatique** quand la fenêtre du navigateur change de taille.
@@ -175,8 +177,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ## Références visuelles
 
-- Habillage repris des captures ParrotOS : panneau translucide avec pager 1–4 et horloge empilée,
-  contrôles de fenêtre à droite, menu catégorisé, fonds sombres.
+- Habillage repris des captures ParrotOS : panneau translucide avec pager 1–4, contrôles de
+  fenêtre à droite, menu catégorisé, fonds sombres. La date et l'heure vivent dans la barre du
+  bas, comme sur la capture du bureau.
 - Aucun numéro de version de distribution n'est affiché en dur dans l'interface : ces libellés
   ont été retirés au profit des valeurs réelles.
 
@@ -189,6 +192,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 | Son | volume appliqué aux `<video>`/`<audio>` du Lecteur, bip de contrôle | préférences locales + Web Audio |
 | Ne pas déranger | supprime les bulles, garde la liste des notifications | préférences locales |
 | Énergie | niveau/état de batterie, secteur, gouverneur CPU | `/api/system` → `/sys/class/power_supply` |
+| Mode d'énergie | Efficacité / Équilibré / Performance change la fréquence réelle des relevés `/api/system` (30 s / 6 s / 2 s) | préférences locales |
 | Bluetooth | état réel du contrôleur | `bluetoothctl show` (sinon « indisponible ») |
 | Calendrier | événements ajoutés/supprimés, mois navigable | préférences locales |
 

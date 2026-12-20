@@ -71,7 +71,9 @@ const paths = {
   window: '<rect x="3.2" y="4.6" width="17.6" height="14.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.2 8.6h17.6" stroke="currentColor" stroke-width="1.4"/>',
   copy: '<rect x="8.4" y="8.4" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 5.6H5.6c-1.1 0-2 .9-2 2v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
-  eye: '<path d="M2.4 12S5.8 6 12 6s9.6 6 9.6 6-3.4 6-9.6 6-9.6-6-9.6-6z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+  eye: '<path d="M2.4 12S5.8 6 12 6s9.6 6 9.6 6-3.4 6-9.6 6-9.6-6-9.6-6z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  sun: '<circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  bluetooth: '<path d="M12 2.8v18.4M12 2.8l5 4.1-10 8.9M12 21.2l5-4.1-10-8.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 
 export function Icon({ name, className = '', size }) {

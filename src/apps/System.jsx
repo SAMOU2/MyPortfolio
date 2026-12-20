@@ -3,11 +3,19 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile, projects, techChart, stats, daysSince } from '../os/data.js';
 import { Donut } from '../components/Charts.jsx';
-import { bytes, duration, useConnectionTest, useSystemInfo } from '../os/sysinfo.js';
+import {
+  bytes,
+  duration,
+  powerPollMs,
+  useConnectionTest,
+  useSystemInfo
+} from '../os/sysinfo.js';
 
 export default function SystemApp({ win }) {
   const os = useOS();
-  const { data: host, error: hostError, reload } = useSystemInfo(6000);
+  /* le mode d'énergie choisi dans le centre de contrôle change réellement
+     la fréquence de lecture des mesures du serveur */
+  const { data: host, error: hostError, reload } = useSystemInfo(powerPollMs(os.prefs.powerMode));
   const { data: test, run } = useConnectionTest();
 
   useEffect(() => {

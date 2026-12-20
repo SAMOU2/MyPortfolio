@@ -6,6 +6,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const cache = { system: null, network: null, test: null };
 
+/* Rythme réel des relevés système selon le mode d'énergie choisi.
+   Le mode ne simule rien : il change la fréquence des appels à /api/system. */
+export const POWER_MODES = [
+  { id: 'eco', label: 'Efficacité', ms: 30000 },
+  { id: 'balanced', label: 'Équilibré', ms: 6000 },
+  { id: 'boost', label: 'Performance', ms: 2000 }
+];
+
+export function powerPollMs(mode) {
+  const found = POWER_MODES.find((m) => m.id === mode);
+  return found ? found.ms : POWER_MODES[1].ms;
+}
+
 export async function probeJson(url, timeout = 8000) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
