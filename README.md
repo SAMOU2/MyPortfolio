@@ -227,7 +227,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
   interne — plus de colonnes cassées ni d'icônes sous la barre du bas ; les **menus du panneau
   défilent** horizontalement pour que la **pastille reste toujours visible** ; le pager d'espaces de
   travail, la batterie, la corbeille et l'étiquette utilisateur s'effacent au fil des paliers ;
-  les menus Système/Assistant s'effacent sous 520 px.
+  les menus Système/Assistant s'effacent sous 520 px ; les **menus du panneau**
+  (Applications, Places, Système, centre de contrôle, notifications, calendrier) sont bornés à la
+  largeur de l'écran et passent en **pleine largeur avec une seule colonne** sous 560 px.
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).

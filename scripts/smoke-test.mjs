@@ -580,8 +580,8 @@ try {
   log('\n8b. Nouvel onglet du navigateur');
   click(browser.querySelector('.br-newtab'));
   await wait(180);
-  check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
-  check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
+  check(!!browser.querySelector('.newtab-search'), 'page nouvel onglet');
+  check(browser.querySelectorAll('.newtab-tile').length === 0, 'grille de raccourcis retirée');
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
@@ -590,6 +590,11 @@ try {
   check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
   setValue(ntSearch, 'gtb');
   await wait(120);
+  /* le champ ne doit pas être remonté quand le navigateur se re-rend :
+     sinon la saisie perd le focus à chaque frappe */
+  setValue(browser.querySelector('.br-url input'), 'recherche');
+  await wait(120);
+  check(doc.contains(ntSearch) && ntSearch.value === 'gtb', 'champ de recherche stable (pas de remontage)');
   check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
   click(browser.querySelector('.newtab-result'));
   await wait(160);
@@ -1208,6 +1213,17 @@ try {
   check(/\.desktop-icons\s*\{[^}]*overflow-y: auto/.test(css), 'icônes du bureau défilantes');
   check(/\.panel-menus\s*\{[^}]*overflow-x: auto/.test(css), 'menus du panneau défilants');
   check($$('.panel-menus .panel-btn').length >= 3 && !!$('.tray-pill'), 'menus + pastille présents sur mobile');
+  check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
+  check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
+  check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
+  check(/@media \(max-width: 560px\)[\s\S]*?\.panel-drop \{[\s\S]{0,80}?left: 4px/.test(css), 'menus en pleine largeur sous 560 px');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(150);
+  const appsDrop = $('.panel-drop.menu-apps') || $('.panel-drop');
+  check(!!appsDrop, 'menu Applications ouvert');
+  const dropStyle = appsDrop?.getAttribute('style') || '';
+  check(/left:\s*-?\d+px/.test(dropStyle), 'menu Applications positionné dans l\'écran');
+  if (appsDrop) click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));

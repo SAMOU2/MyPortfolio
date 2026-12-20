@@ -790,7 +790,10 @@ kbd {
 .panel-drop {
   position: fixed;
   top: calc(var(--panel-top) + 4px);
-  min-width: 280px;
+  /* jamais plus large que l'écran : les menus se replient au lieu de déborder */
+  min-width: min(280px, calc(100vw - 12px));
+  max-width: calc(100vw - 12px);
+  box-sizing: border-box;
   max-height: calc(100vh - var(--panel-top) - 60px);
   background: rgba(15, 22, 28, 0.97);
   border: 1px solid var(--win-border);
@@ -807,7 +810,7 @@ kbd {
 .menu-system { width: 300px; }
 .net-drop { width: 268px; }
 .fm-place-lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.tray-drop { right: 8px; left: auto; min-width: 268px; }
+.tray-drop { right: 8px; left: auto; min-width: min(268px, calc(100vw - 16px)); }
 .drop-search {
   display: flex;
   align-items: center;
@@ -1854,6 +1857,9 @@ kbd {
   color: #eef6f9; font-size: 13.5px;
 }
 .newtab-search input::placeholder { color: #7d939c; }
+.newtab-search input::-webkit-search-cancel-button,
+.newtab-search input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+.newtab-search:focus-within { background: rgba(255, 255, 255, 0.06); }
 .newtab-clear {
   background: none; border: none; color: #93a8b0; font-size: 18px; line-height: 1;
   padding: 0 4px; border-radius: 4px;
@@ -1876,20 +1882,6 @@ kbd {
 .newtab-result b { display: block; font-size: 12.5px; font-weight: 500; }
 .newtab-result small { display: block; font-size: 10.5px; color: #8ea3ab; margin-top: 1px; }
 .newtab-none { font-size: 11.5px; color: #8ea3ab; padding: 4px 2px; }
-
-.newtab-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.newtab-tile {
-  display: flex; align-items: center; gap: 10px; text-align: left;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 9px; padding: 11px 12px; color: #e3edf2;
-  transition: border-color 0.15s, background 0.15s;
-}
-.newtab-tile:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); }
-.newtab-tile-ico { width: 32px; height: 32px; flex: none; border-radius: 7px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.09); color: #b8cfd8; }
-.newtab-tile-ico .ico { width: 16px; height: 16px; }
-.newtab-tile b { display: block; font-size: 12px; font-weight: 500; }
-.newtab-tile small { display: block; font-size: 10px; color: #8ba1a9; margin-top: 2px; }
 
 .newtab-block { display: flex; flex-direction: column; gap: 9px; }
 .newtab-block-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #7f949c; }
@@ -1919,12 +1911,10 @@ kbd {
 .newtab-foot i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 
 @media (max-width: 760px) {
-  .newtab-grid { grid-template-columns: 1fr 1fr; }
   .site.newtab { padding: 26px 16px 22px; }
   .newtab-brand b { font-size: 15px; }
 }
 @media (max-width: 520px) {
-  .newtab-grid { grid-template-columns: 1fr; }
   .newtab-search { height: 40px; }
   .newtab-go { padding: 6px 9px; }
 }
@@ -2945,3 +2935,24 @@ kbd {
 .boot-bash .bash-out { color: #9fb6bf; }
 .boot-bash .bash-block { margin-bottom: 7px; }
 .boot-bash .bash-cursor { display: inline-block; margin-top: 4px; }
+
+/* ==========================================================================
+   MENUS DU PANNEAU SUR ÉCRANS ÉTROITS
+   Placés en fin de feuille : ils doivent gagner sur les largeurs fixes
+   (.cc-drop, .notif-drop, .cal-drop…) déclarées plus haut.
+   ========================================================================== */
+@media (max-width: 560px) {
+  .panel-drop {
+    left: 4px;
+    right: 4px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .tray-drop { left: 4px; right: 4px; }
+  .app-grid { grid-template-columns: 1fr; }
+  .cc-grid { grid-template-columns: 1fr; }
+  .cc-quick { grid-template-columns: repeat(2, 1fr); }
+  .drop-label { font-size: 9.5px; }
+  .app-tile { padding: 7px 6px; font-size: 11.5px; }
+}
