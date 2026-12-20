@@ -9,7 +9,15 @@ import {
   humanSize,
   resolvePath
 } from '../os/data.js';
-import { MEDIA_FOLDERS, folderLabel, humanMediaSize, listMedia, uploadMediaList } from '../os/media.js';
+import {
+  MEDIA_FOLDERS,
+  deleteMedia,
+  folderLabel,
+  humanMediaSize,
+  listMedia,
+  uploadMediaList
+} from '../os/media.js';
+import ContextMenu from '../components/ContextMenu.jsx';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -51,6 +59,7 @@ export default function Files({ win }) {
   const [history, setHistory] = useState([initial]);
   const [hi, setHi] = useState(0);
   const [selected, setSelected] = useState(null);
+  const [ctx, setCtx] = useState(null);
   const [filter, setFilter] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [media, setMedia] = useState([]);
@@ -275,6 +284,11 @@ export default function Files({ win }) {
           setDragOver(false);
           importFiles(e.dataTransfer.files);
         }}
+        onContextMenu={(e) => {
+          if (e.target.closest('.file-item')) return;
+          e.preventDefault();
+          setCtx({ x: e.clientX, y: e.clientY, node: null });
+        }}
       >
         <div className="fm-toolbar">
           <button className="tb-btn" onClick={() => go(-1)} disabled={hi <= 0} title="Précédent">
@@ -393,6 +407,12 @@ export default function Files({ win }) {
                       else choose(node.name);
                     }}
                     onDoubleClick={() => openNode(node, full)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      choose(node.name);
+                      setCtx({ x: e.clientX, y: e.clientY, node, full });
+                    }}
                     title={node.name}
                   >
                     <span className={'file-tile t-' + meta.tint}>
@@ -426,6 +446,91 @@ export default function Files({ win }) {
           <span className="fm-selinfo">{selected || ''}</span>
         </div>
       </div>
+
+      {ctx && (
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          onClose={() => setCtx(null)}
+          items={
+            ctx.node
+              ? [
+                  {
+                    label: ctx.node.type === 'dir' ? 'Ouvrir le dossier' : 'Ouvrir',
+                    icon: ctx.node.type === 'dir' ? 'folder' : 'file',
+                    onClick: () => openNode(ctx.node, ctx.full)
+                  },
+                  ctx.node.media && {
+                    label: 'Ouvrir dans le lecteur',
+                    icon: 'play',
+                    onClick: () => openNode(ctx.node, ctx.full)
+                  },
+                  { sep: true },
+                  ctx.node.media && {
+                    label: 'Supprimer',
+                    icon: 'trash',
+                    danger: true,
+                    onClick: async () => {
+                      const ok = await deleteMedia(ctx.node.media);
+                      if (!ok) {
+                        os.toast('Suppression impossible', 'Le service n’a pas répondu.', 'warning');
+                        return;
+                      }
+                      os.toast('Média supprimé', ctx.node.name, 'info');
+                      const list = await listMedia();
+                      setMedia(list);
+                    }
+                  },
+                  {
+                    label: 'Copier le nom',
+                    icon: 'copy',
+                    onClick: () => {
+                      try {
+                        navigator.clipboard?.writeText(ctx.node.name);
+                      } catch {
+                        /* presse-papiers indisponible */
+                      }
+                      os.toast('Nom copié', ctx.node.name, 'info');
+                    }
+                  },
+                  {
+                    label: 'Propriétés',
+                    icon: 'info',
+                    onClick: () =>
+                      os.toast(
+                        ctx.node.name,
+                        (ctx.node.type === 'dir' ? 'Dossier' : 'Fichier') +
+                          (ctx.node.size ? ' · ' + ctx.node.size : ''),
+                        'info'
+                      )
+                  }
+                ]
+              : [
+                  {
+                    label: 'Importer un média',
+                    icon: 'upload',
+                    onClick: () => fileRef.current?.click()
+                  },
+                  {
+                    label: 'Actualiser',
+                    icon: 'refresh',
+                    onClick: async () => setMedia(await listMedia())
+                  },
+                  { sep: true },
+                  {
+                    label: 'Dossier parent',
+                    icon: 'up',
+                    onClick: () => nav(parentPath(path))
+                  },
+                  {
+                    label: 'Ouvrir un terminal ici',
+                    icon: 'terminal',
+                    onClick: () => os.openApp('terminal', { cwd: path })
+                  }
+                ]
+          }
+        />
+      )}
     </div>
   );
 }

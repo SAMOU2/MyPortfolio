@@ -43,10 +43,14 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), sélecteur de
   4 espaces de travail, horloge.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
-  (Fichier, Édition, Affichage…) selon l'application, titre dynamique.
+  (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
+  automatique** quand la fenêtre du navigateur change de taille.
+- **Clic droit** : menu contextuel façon système sur le bureau, les icônes, la barre de
+  titre, la barre des tâches, la liste des fichiers et le fond d'un dossier
+  (ouvrir, réduire, fermer, importer, supprimer, propriétés…).
 - **Personnalisation** : Paramètres → thème (Echo, Breeze, Breeze Dark, Breeze Twilight,
-  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, affichage des icônes du bureau,
-animations.
+  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, **import de fonds
+  personnels (image ou vidéo) avec suppression**, affichage des icônes du bureau, animations.
 - **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
 
 ## Applications
@@ -63,7 +67,7 @@ animations.
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
-| **Paramètres** | Thèmes avec aperçu, fonds d'écran, options du bureau, réinitialisation. |
+| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés **ou importés depuis l'appareil (image, vidéo MP4/WebM) et supprimables**, options du bureau, réinitialisation. |
 | **Réseau** | Interfaces, Wi-Fi, VPN, pare-feu — clin d'œil Parrot. |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
@@ -160,6 +164,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ## Notes
 
+- **Persistance** : les médias importés (images, sons, vidéos) sont enregistrés côté serveur
+  (`server/uploads/`, ignoré par Git) et rechargés au démarrage ; les fonds importés sont
+  rangés dans les préférences locales et réappliqués après rafraîchissement.
 - **Mobile** : les fenêtres s'ouvrent en plein écran sous 760 px, les icônes passent en grille,
   les panneaux se simplifient, les menus Système/Assistant s'effacent sous 520 px.
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
@@ -168,7 +175,8 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
   le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
-  média et l'affichage mobile.
+  média, les menus contextuels, l'import/suppression d'un fond d'écran, le recalage des
+  fenêtres et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
   Fichiers → Dossier personnel.
 

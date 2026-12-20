@@ -485,7 +485,128 @@ try {
   const ctls = $('.win .win-ctls');
   check(!!ctls && ctls.lastElementChild?.classList.contains('close'), 'contrôles de fenêtre à droite (Breeze)');
 
-  log('\n16. Affichage mobile (390 px)');
+  log('\n16. Menu contextuel système (clic droit)');
+  const rightClick = (el, x, y) =>
+    el &&
+    el.dispatchEvent(
+      new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y })
+    );
+  rightClick($('.desktop'), 420, 300);
+  await wait(80);
+  check(!!$('.ctx-menu'), 'clic droit sur le bureau → menu contextuel');
+  check(/Terminal ici/i.test($('.ctx-menu')?.textContent || ''), 'menu du bureau : « Terminal ici »');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(80);
+  check(!$('.ctx-menu'), 'Échap referme le menu contextuel');
+
+  rightClick($('.panel.top'), 500, 14);
+  await wait(80);
+  check(/Tout réduire/i.test($('.ctx-menu')?.textContent || ''), 'clic droit sur le panneau → menu du panneau');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+
+  rightClick($('.dicon'), 130, 180);
+  await wait(80);
+  check(/Ouvrir/i.test($('.ctx-menu')?.textContent || ''), 'clic droit sur une icône → menu de l’icône');
+  check(/Propriétés/i.test($('.ctx-menu')?.textContent || ''), 'menu d’icône : « Propriétés »');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+
+  log('\n17. Fonds d’écran importés');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Paramètres'));
+  await wait(260);
+  const setWin = $('.win.app-settings');
+  check(!!setWin, 'fenêtre Paramètres ouverte');
+  const navWall = [...(setWin?.querySelectorAll('.set-nav') || [])].find((b) => /Fond d’écran/.test(b.textContent));
+  click(navWall);
+  await wait(120);
+  const importBtn = [...(setWin?.querySelectorAll('.wp-actions button') || [])][0];
+  check(/Importer un fond/.test(importBtn?.textContent || ''), 'bouton d’import de fond d’écran');
+  const wallInput = setWin?.querySelector('.wp-actions input[type="file"]');
+  check(!!wallInput, 'sélecteur de fichier pour le fond d’écran');
+  const pngFile = new window.File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'mon-fond.png', {
+    type: 'image/png'
+  });
+  Object.defineProperty(wallInput, 'files', { value: [pngFile], configurable: true });
+  wallInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(320);
+  check($$('.wp-card.wp-custom').length === 1, 'fond importé affiché dans la galerie');
+  const prefsAfterImport = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+  check((prefsAfterImport.customWalls || []).length === 1, 'fond importé enregistré (persistant)');
+  check(
+    String(prefsAfterImport.wallpaper || '').startsWith('wall-') &&
+      prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
+    'fond importé sélectionné automatiquement'
+  );
+  check(
+    ((doc.querySelector('.wallpaper')?.getAttribute('style') || '') + doc.body.innerHTML).includes('/uploads/image/mon-fond.png'),
+    'fond importé appliqué au bureau'
+  );
+  const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
+    type: 'video/mp4'
+  });
+  Object.defineProperty(wallInput, 'files', { value: [mp4File], configurable: true });
+  wallInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(320);
+  check($$('.wp-card.wp-custom').length === 2, 'fond vidéo accepté (MP4)');
+  const videoWall = $('.wallpaper-video');
+  check(!!videoWall && /\/uploads\/video\/mon-fond\.mp4/.test(videoWall.getAttribute('src') || ''), 'fond vidéo appliqué au bureau');
+  click($('.wp-card.wp-custom .wp-del'));
+  await wait(240);
+  click($('.wp-card.wp-custom .wp-del'));
+  await wait(280);
+  check($$('.wp-card.wp-custom').length === 0, 'fonds importés supprimés de la galerie');
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').customWalls || []).length === 0,
+    'suppression enregistrée (persistante)'
+  );
+  check(!$('.wallpaper-video'), 'bureau revenu à un fond intégré après suppression');
+  click(setWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n18. Menu contextuel dans les fichiers');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Fichiers'));
+  await wait(260);
+  const fmWin = $('.win.app-files');
+  check(!!fmWin, 'fenêtre Fichiers ouverte');
+  rightClick(fmWin?.querySelector('.fm-main'), 300, 300);
+  await wait(100);
+  check(/Importer un média/i.test($('.ctx-menu')?.textContent || ''), 'clic droit dans un dossier → menu fichiers');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(60);
+  click(fmWin.querySelector('.ctl.close'));
+  await wait(160);
+
+  log('\n19. Fenêtres réactives');
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(140);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Projets'));
+  await wait(240);
+  const rw = $('.win.app-projects');
+  Object.defineProperty(window, 'innerWidth', { value: 820, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 620, configurable: true });
+  window.dispatchEvent(new window.Event('resize'));
+  await wait(160);
+  const rect = {
+    x: parseFloat(rw.style.left),
+    y: parseFloat(rw.style.top),
+    w: parseFloat(rw.style.width),
+    h: parseFloat(rw.style.height)
+  };
+  check(rect.x >= 0 && rect.x + rect.w <= 826, 'fenêtre recalée dans la largeur visible');
+  check(rect.y >= 0 && rect.y + rect.h <= 620, 'fenêtre recalée dans la hauteur visible');
+  click(rw.querySelector('.ctl.close'));
+  await wait(160);
+  Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+  window.dispatchEvent(new window.Event('resize'));
+  await wait(120);
+
+  log('\n20. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
   check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });

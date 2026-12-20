@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile } from '../os/data.js';
+import ContextMenu from './ContextMenu.jsx';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -28,6 +29,7 @@ export default function TopPanel() {
   const [volume, setVolume] = useState(72);
   const [muted, setMuted] = useState(false);
   const [session, setSession] = useState(true);
+  const [ctx, setCtx] = useState(null);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -89,7 +91,15 @@ export default function TopPanel() {
   };
 
   return (
-    <header className="panel top" ref={rootRef}>
+    <header
+      className="panel top"
+      ref={rootRef}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setPanel(null);
+        setCtx({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu Samuel OS" aria-label="Menu principal">
         <img src="/assets/sharingan.png" alt="" />
       </button>
@@ -387,6 +397,39 @@ export default function TopPanel() {
             <Icon name="power" /> <span>Éteindre</span>
           </button>
         </div>
+      )}
+
+      {ctx && (
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          onClose={() => setCtx(null)}
+          items={[
+            {
+              label: 'Paramètres',
+              icon: 'palette',
+              onClick: () => os.openApp('settings')
+            },
+            {
+              label: 'Fond d’écran',
+              icon: 'image',
+              onClick: () => os.openApp('settings', { section: 'wallpaper' })
+            },
+            { sep: true },
+            {
+              label: 'Tout réduire',
+              icon: 'window',
+              onClick: () => os.minimizeAll(os.workspace)
+            },
+            {
+              label: 'Moniteur système',
+              icon: 'chart',
+              onClick: () => os.openApp('system')
+            },
+            { sep: true },
+            { label: 'Verrouiller', icon: 'lock', onClick: () => os.lock() }
+          ]}
+        />
       )}
     </header>
   );

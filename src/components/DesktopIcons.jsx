@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { isMobile, useOS } from '../os/os.jsx';
+import ContextMenu from './ContextMenu.jsx';
 
 const ITEMS = [
   { id: 'home', label: 'Dossier personnel', icon: 'folder', app: 'files', args: { path: '/home/samuel' }, tint: 'dir' },
@@ -17,6 +18,7 @@ const ITEMS = [
 export default function DesktopIcons() {
   const os = useOS();
   const [selected, setSelected] = useState(null);
+  const [menu, setMenu] = useState(null);
 
   const open = (item) => {
     os.openApp(item.app, item.args || {});
@@ -33,6 +35,12 @@ export default function DesktopIcons() {
             if (isMobile()) open(item);
           }}
           onDoubleClick={() => open(item)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setSelected(item.id);
+            setMenu({ x: e.clientX, y: e.clientY, item });
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') open(item);
           }}
@@ -44,6 +52,29 @@ export default function DesktopIcons() {
           <span className="dicon-label">{item.label}</span>
         </button>
       ))}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Ouvrir', icon: menu.item.icon, onClick: () => open(menu.item) },
+            menu.item.args?.path && {
+              label: 'Afficher dans Fichiers',
+              icon: 'folder',
+              onClick: () => os.openApp('files', menu.item.args)
+            },
+            { sep: true },
+            {
+              label: 'Propriétés',
+              icon: 'info',
+              onClick: () =>
+                os.toast(menu.item.label, 'Raccourci du bureau — double-clic pour ouvrir.', 'info')
+            }
+          ]}
+        />
+      )}
     </div>
   );
 }

@@ -21,11 +21,12 @@ const DEFAULT_PREFS = {
   animations: true,
   blur: true,
   clock24: true,
-  v: 5
+  customWalls: [],
+  v: 6
 };
 
 /* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
-const PREFS_VERSION = 5;
+const PREFS_VERSION = 6;
 
 function loadPrefs() {
   try {
@@ -33,7 +34,14 @@ function loadPrefs() {
     if (!raw) return { ...DEFAULT_PREFS };
     const saved = JSON.parse(raw);
     if (saved.v !== PREFS_VERSION) {
-      return { ...DEFAULT_PREFS, ...saved, theme: 'echo', wallpaper: 'sharingan-live', v: PREFS_VERSION };
+      return {
+        ...DEFAULT_PREFS,
+        ...saved,
+        theme: 'echo',
+        wallpaper: saved.wallpaper || 'sharingan-live',
+        customWalls: Array.isArray(saved.customWalls) ? saved.customWalls : [],
+        v: PREFS_VERSION
+      };
     }
     return { ...DEFAULT_PREFS, ...saved };
   } catch {
@@ -131,6 +139,25 @@ function windowsReducer(state, action) {
           w.id === action.id ? { ...w, maximized: !w.maximized } : w
         )
       };
+    case 'reflow': {
+      const { vw, vh } = action;
+      const topH = 32;
+      const botH = 44;
+      return {
+        ...state,
+        wins: state.wins.map((w) => {
+          if (w.maximized) return w;
+          const maxW = Math.max(240, vw - 12);
+          const maxH = Math.max(200, vh - topH - botH - 12);
+          const ww = Math.max(220, Math.min(w.w, maxW));
+          const hh = Math.max(160, Math.min(w.h, maxH));
+          const x = Math.max(4, Math.min(w.x, vw - ww - 4));
+          const y = Math.max(topH + 4, Math.min(w.y, vh - botH - hh - 4));
+          if (ww === w.w && hh === w.h && x === w.x && y === w.y) return w;
+          return { ...w, x, y, w: ww, h: hh };
+        })
+      };
+    }
     case 'rect':
       return {
         ...state,
@@ -181,6 +208,19 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
       /* stockage indisponible */
     }
   }, [prefs]);
+
+  /* fenêtres réactives : on recale chaque fenêtre dans la vue au redimensionnement */
+  useEffect(() => {
+    const reflow = () =>
+      dispatch({ type: 'reflow', vw: window.innerWidth, vh: window.innerHeight });
+    window.addEventListener('resize', reflow);
+    window.addEventListener('orientationchange', reflow);
+    reflow();
+    return () => {
+      window.removeEventListener('resize', reflow);
+      window.removeEventListener('orientationchange', reflow);
+    };
+  }, []);
 
   const setPrefs = useCallback((patch) => {
     setPrefsState((prev) => ({ ...prev, ...patch, v: PREFS_VERSION }));
