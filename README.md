@@ -222,8 +222,12 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - **Persistance** : les médias importés (images, sons, vidéos) sont enregistrés côté serveur
   (`server/uploads/`, ignoré par Git) et rechargés au démarrage ; les fonds importés sont
   rangés dans les préférences locales et réappliqués après rafraîchissement.
-- **Mobile** : les fenêtres s'ouvrent en plein écran sous 760 px, les icônes passent en grille,
-  les panneaux se simplifient, les menus Système/Assistant s'effacent sous 520 px.
+- **Mobile / petites fenêtres** : les fenêtres s'ouvrent en plein écran sous 760 px ; les icônes du
+  bureau passent d'une colonne (grand écran) à une **grille de 4 puis 3 colonnes** avec défilement
+  interne — plus de colonnes cassées ni d'icônes sous la barre du bas ; les **menus du panneau
+  défilent** horizontalement pour que la **pastille reste toujours visible** ; le pager d'espaces de
+  travail, la batterie, la corbeille et l'étiquette utilisateur s'effacent au fil des paliers ;
+  les menus Système/Assistant s'effacent sous 520 px.
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).

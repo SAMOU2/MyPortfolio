@@ -1199,6 +1199,15 @@ try {
   click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Terminal'));
   await wait(200);
   check($('.win.app-terminal')?.className.includes('max'), 'fenêtre plein écran sur mobile');
+
+  // feuille de style : paliers responsive attendus (jsdom ne calcule pas la mise en page)
+  const css = fs.readFileSync('src/styles/os.css', 'utf8');
+  check(css.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'), 'icônes en grille de 4 sous 760 px');
+  check(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'icônes en grille de 3 sous 520 px');
+  check(/@media \(max-width: 520px\)/.test(css) && /\.task-title\s*\{\s*display: none/.test(css), 'barre des tâches compacte sous 520 px');
+  check(/\.desktop-icons\s*\{[^}]*overflow-y: auto/.test(css), 'icônes du bureau défilantes');
+  check(/\.panel-menus\s*\{[^}]*overflow-x: auto/.test(css), 'menus du panneau défilants');
+  check($$('.panel-menus .panel-btn').length >= 3 && !!$('.tray-pill'), 'menus + pastille présents sur mobile');
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));
