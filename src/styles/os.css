@@ -1857,6 +1857,9 @@ kbd {
   color: #eef6f9; font-size: 13.5px;
 }
 .newtab-search input::placeholder { color: #7d939c; }
+.newtab-search input::-webkit-search-cancel-button,
+.newtab-search input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+.newtab-search:focus-within { background: rgba(255, 255, 255, 0.06); }
 .newtab-clear {
   background: none; border: none; color: #93a8b0; font-size: 18px; line-height: 1;
   padding: 0 4px; border-radius: 4px;
@@ -1879,20 +1882,6 @@ kbd {
 .newtab-result b { display: block; font-size: 12.5px; font-weight: 500; }
 .newtab-result small { display: block; font-size: 10.5px; color: #8ea3ab; margin-top: 1px; }
 .newtab-none { font-size: 11.5px; color: #8ea3ab; padding: 4px 2px; }
-
-.newtab-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.newtab-tile {
-  display: flex; align-items: center; gap: 10px; text-align: left;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 9px; padding: 11px 12px; color: #e3edf2;
-  transition: border-color 0.15s, background 0.15s;
-}
-.newtab-tile:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); }
-.newtab-tile-ico { width: 32px; height: 32px; flex: none; border-radius: 7px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.09); color: #b8cfd8; }
-.newtab-tile-ico .ico { width: 16px; height: 16px; }
-.newtab-tile b { display: block; font-size: 12px; font-weight: 500; }
-.newtab-tile small { display: block; font-size: 10px; color: #8ba1a9; margin-top: 2px; }
 
 .newtab-block { display: flex; flex-direction: column; gap: 9px; }
 .newtab-block-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #7f949c; }
@@ -1922,12 +1911,10 @@ kbd {
 .newtab-foot i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 
 @media (max-width: 760px) {
-  .newtab-grid { grid-template-columns: 1fr 1fr; }
   .site.newtab { padding: 26px 16px 22px; }
   .newtab-brand b { font-size: 15px; }
 }
 @media (max-width: 520px) {
-  .newtab-grid { grid-template-columns: 1fr; }
   .newtab-search { height: 40px; }
   .newtab-go { padding: 6px 9px; }
 }

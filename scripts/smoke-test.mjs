@@ -580,8 +580,8 @@ try {
   log('\n8b. Nouvel onglet du navigateur');
   click(browser.querySelector('.br-newtab'));
   await wait(180);
-  check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
-  check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
+  check(!!browser.querySelector('.newtab-search'), 'page nouvel onglet');
+  check(browser.querySelectorAll('.newtab-tile').length === 0, 'grille de raccourcis retirée');
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
@@ -590,6 +590,11 @@ try {
   check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
   setValue(ntSearch, 'gtb');
   await wait(120);
+  /* le champ ne doit pas être remonté quand le navigateur se re-rend :
+     sinon la saisie perd le focus à chaque frappe */
+  setValue(browser.querySelector('.br-url input'), 'recherche');
+  await wait(120);
+  check(doc.contains(ntSearch) && ntSearch.value === 'gtb', 'champ de recherche stable (pas de remontage)');
   check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
   click(browser.querySelector('.newtab-result'));
   await wait(160);
