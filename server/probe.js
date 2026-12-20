@@ -5,6 +5,7 @@
    ========================================================================== */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import net from 'node:net';
 import dns from 'node:dns';
 import os from 'node:os';
@@ -192,8 +193,97 @@ export async function wifi() {
   return { ssid, link: link || null };
 }
 
+
+/* ---------------------------------------------- énergie, session, audio */
+
+/* Batterie réelle : /sys/class/power_supply/BAT* */
+export function battery() {
+  const base = '/sys/class/power_supply';
+  let names = [];
+  try {
+    names = fs.readdirSync(base);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    const dir = path.join(base, name);
+    const type = readText(path.join(dir, 'type')).trim();
+    if (type !== 'Battery') continue;
+    const capacity = Number(readText(path.join(dir, 'capacity')).trim());
+    const status = readText(path.join(dir, 'status')).trim() || null;
+    return {
+      name,
+      percent: Number.isFinite(capacity) ? capacity : null,
+      state: status,
+      charging: status ? /charging/i.test(status) : null
+    };
+  }
+  return null;
+}
+
+export function acPower() {
+  const base = '/sys/class/power_supply';
+  let names = [];
+  try {
+    names = fs.readdirSync(base);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    const dir = path.join(base, name);
+    if (!/^(AC|ACAD|ADP|ACPI_AC)$/i.test(readText(path.join(dir, 'type')).trim())) continue;
+    const online = readText(path.join(dir, 'online')).trim();
+    return { name, online: online === '1' };
+  }
+  return null;
+}
+
+/* Profil d'alimentation réel (gouverneur CPU) — lecture seule côté site */
+export function powerProfile() {
+  const cpuDir = '/sys/devices/system/cpu/cpu0/cpufreq';
+  const governor = readText(cpuDir + '/scaling_governor').trim() || null;
+  const driver = readText(cpuDir + '/scaling_driver').trim() || null;
+  let writable = false;
+  try {
+    fs.accessSync(cpuDir + '/scaling_governor', fs.constants.W_OK);
+    writable = true;
+  } catch {
+    writable = false;
+  }
+  return { governor, driver, writable };
+}
+
+export async function bluetooth() {
+  const { out } = await run('bluetoothctl', ['show']);
+  if (!out) return { available: false, powered: null, name: null };
+  return {
+    available: true,
+    powered: /Powered:\s+yes/i.test(out),
+    name: (out.match(/Name:\s+(.+)/) || [])[1] || null
+  };
+}
+
+export async function audioSink() {
+  const { out } = await run('pactl', ['info']);
+  if (!out) return null;
+  const sink = (out.match(/Nom par défaut\s*:\s*([^\n]+)/) || out.match(/Default Sink\s*:\s*([^\n]+)/) || [])[1];
+  return sink ? sink.trim() : null;
+}
+
+export async function processes(limit = 8) {
+  const { out } = await run('ps', ['-eo', 'pid,pcpu,comm', '--sort=-pcpu'], 2500);
+  const rows = out.split('\n').slice(1).filter(Boolean).slice(0, limit);
+  return rows
+    .map((line) => {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 3) return null;
+      return { pid: Number(parts[0]), cpu: Number(parts[1]), name: parts.slice(2).join(' ') };
+    })
+    .filter(Boolean);
+}
+
 export async function systemReport() {
-  const [ifaces, space] = await Promise.all([interfaces(), disk()]);
+  const [ifaces, space, bt, procs] = await Promise.all([interfaces(), disk(), bluetooth(), processes()]);
   const c = cpu();
   const mem = memory();
   return {
@@ -227,8 +317,17 @@ export async function systemReport() {
       ip: ifaces.primary ? ifaces.primary.ip : null,
       prefix: ifaces.primary ? ifaces.primary.prefix : null,
       gateway: ifaces.primary ? ifaces.primary.gateway : null,
-      dns: dnsServers()
+      dns: dnsServers(),
+      interfaces: ifaces.list,
+      wifi: null
     },
+    power: {
+      battery: battery(),
+      ac: acPower(),
+      profile: powerProfile()
+    },
+    bluetooth: bt,
+    processes: procs,
     measuredAt: new Date().toISOString()
   };
 }

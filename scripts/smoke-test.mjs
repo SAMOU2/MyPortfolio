@@ -303,9 +303,9 @@ try {
   check(out.includes('/home/samuel/Documents'), 'commande cd + pwd');
   setValue(input, 'neofetch');
   key(input, 'Enter');
-  await wait(80);
+  await wait(220);
   out = term.querySelector('.term-out').textContent;
-  check(out.includes('ParrotOS 7.5') && out.includes('samuel@parrot'), 'commande neofetch');
+  check(out.includes('smoke-host') && out.includes('6.1.158-smoke'), 'commande neofetch (mesures réelles)');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);
@@ -714,7 +714,92 @@ try {
   click(termReal.querySelector('.ctl.close'));
   await wait(160);
 
-  log('\n21. Affichage mobile (390 px)');
+  log('\n21. Centre de contrôle, calendrier et terminal réels');
+  const ccBtn = $('.tray-btn.cc-btn');
+  check(!!ccBtn, 'bouton Centre de contrôle dans le panneau');
+  click(ccBtn);
+  await wait(140);
+  const cc = $('.cc-drop');
+  check(!!cc, 'centre de contrôle ouvert');
+  const ccText = cc ? cc.textContent : '';
+  check(/Veilleuse/.test(ccText) && /Ne pas déranger/.test(ccText), 'tuiles veilleuse et ne pas déranger');
+  check(/Luminosité/.test(ccText) && /Son/.test(ccText), 'curseurs luminosité et son');
+  check(/Batterie|secteur|Énergie/.test(ccText), 'état d’énergie réel affiché');
+  check(/Profil d’alimentation/.test(ccText), 'profil d’alimentation lu sur le serveur');
+
+  const nightTile = [...cc.querySelectorAll('.cc-tile')].find((t) => /Veilleuse/.test(t.textContent));
+  click(nightTile);
+  await wait(120);
+  check(
+    (doc.documentElement.style.getPropertyValue('--screen-warm') || '0') !== '0',
+    'veilleuse appliquée au bureau (filtre réel)'
+  );
+  click(nightTile);
+  await wait(120);
+  check(
+    (doc.documentElement.style.getPropertyValue('--screen-warm') || '0') === '0',
+    'veilleuse désactivée'
+  );
+
+  const brightInput = cc.querySelectorAll('.cc-slider input[type="range"]')[0];
+  setValue(brightInput, '55');
+  await wait(120);
+  check(
+    Math.abs(Number(doc.documentElement.style.getPropertyValue('--screen-dim')) - 0.55) < 0.02,
+    'luminosité appliquée réellement'
+  );
+  check(
+    Number(JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').brightness) === 55,
+    'luminosité enregistrée'
+  );
+  const volInput = cc.querySelectorAll('.cc-slider input[type="range"]')[1];
+  setValue(volInput, '35');
+  await wait(120);
+  check(
+    Number(JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').volume) === 35,
+    'volume réel enregistré'
+  );
+
+  const dndTile = [...cc.querySelectorAll('.cc-tile')].find((t) => /Ne pas déranger/.test(t.textContent));
+  click(dndTile);
+  await wait(120);
+  check(
+    JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').dnd === true,
+    'ne pas déranger activé'
+  );
+  click(dndTile);
+  await wait(120);
+  click(ccBtn);
+  await wait(120);
+
+  const clockBtn2 = $('.tray-clock');
+  click(clockBtn2);
+  await wait(140);
+  const cal = $('.cal-drop');
+  check(!!cal && /Événements/.test(cal.textContent), 'calendrier réel ouvert');
+  click([...cal.querySelectorAll('.link-btn')].find((b) => /Nouvel événement/.test(b.textContent)));
+  await wait(120);
+  const eventInput = cal.querySelector('.cal-event-form input');
+  check(!!eventInput, 'formulaire de nouvel événement');
+  setValue(eventInput, 'Dentiste');
+  await wait(80);
+  click(cal.querySelector('.cal-event-form button[type="submit"]'));
+  await wait(160);
+  check(/Dentiste/.test(cal.textContent), 'événement ajouté et affiché');
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').events || []).length === 1,
+    'événement enregistré (persistant)'
+  );
+  click(cal.querySelector('.cal-event-del'));
+  await wait(140);
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').events || []).length === 0,
+    'événement supprimé'
+  );
+  click(clockBtn2);
+  await wait(120);
+
+  log('\n22. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
   check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });

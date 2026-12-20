@@ -22,11 +22,17 @@ const DEFAULT_PREFS = {
   blur: true,
   clock24: true,
   customWalls: [],
-  v: 6
+  volume: 80,
+  muted: false,
+  brightness: 100,
+  nightLight: false,
+  dnd: false,
+  events: [],
+  v: 7
 };
 
 /* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
-const PREFS_VERSION = 6;
+const PREFS_VERSION = 7;
 
 function loadPrefs() {
   try {
@@ -201,6 +207,10 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     root.style.setProperty('--accent', theme.accent);
     root.style.setProperty('--accent-2', theme.accent2);
     root.classList.toggle('no-anim', !prefs.animations);
+    /* luminosité et veilleuse réelles : filtre appliqué au bureau */
+    root.style.setProperty('--screen-dim', String(Math.max(0.2, (prefs.brightness ?? 100) / 100)));
+    root.style.setProperty('--screen-warm', prefs.nightLight ? '0.35' : '0');
+    root.classList.toggle('night-light', Boolean(prefs.nightLight));
     root.classList.toggle('no-blur', !prefs.blur);
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -263,7 +273,12 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
   const closeAll = useCallback((ws) => dispatch({ type: 'close-all', ws }), []);
   const minimizeAll = useCallback((ws) => dispatch({ type: 'minimize-all', ws }), []);
 
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+
   const toast = useCallback((title, body, icon = 'info') => {
+    /* « Ne pas déranger » : plus aucune bulle, les notifications restent dans la liste */
+    if (prefsRef.current.dnd) return;
     const id = ++toastSeq;
     setToasts((list) => [...list.slice(-4), { id, title, body, icon }]);
     window.clearTimeout(timers.current[id]);

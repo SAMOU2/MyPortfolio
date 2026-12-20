@@ -39,7 +39,11 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
-  réseau, volume, horloge/calendrier, assistant, extinction.
+  réseau, volume, assistant, extinction et **centre de contrôle réel** : luminosité, veilleuse,
+  « ne pas déranger », volume appliqué aux médias, état d'énergie et profil d'alimentation
+  lus sur le serveur.
+- **Calendrier** : mois navigable, jour sélectionnable, **événements créables et supprimables**
+  (conservés dans les préférences), heure et date réelles.
 - **Barre du bas** : liste des fenêtres (clic = réduire/restaurer, × = fermer), sélecteur de
   4 espaces de travail, horloge.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
@@ -52,6 +56,9 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
   Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, **import de fonds
   personnels (image ou vidéo) avec suppression**, affichage des icônes du bureau, animations.
 - **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
+- **Réglages qui agissent vraiment** : luminosité et veilleuse filtrent le bureau, le volume
+  du panneau s'applique à la lecture du Lecteur multimédia, « ne pas déranger » coupe les
+  bulles de notification (tout en gardant l'historique).
 
 ## Applications
 
@@ -165,6 +172,18 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
   notification de session à la première connexion.
 
+## Centre de contrôle (réglages réels)
+
+| Réglage | Effet réel | Source |
+| --- | --- | --- |
+| Luminosité | filtre `brightness()` appliqué au bureau, mémorisé | préférences locales |
+| Veilleuse | filtre chaud `sepia()` appliqué au bureau | préférences locales |
+| Son | volume appliqué aux `<video>`/`<audio>` du Lecteur, bip de contrôle | préférences locales + Web Audio |
+| Ne pas déranger | supprime les bulles, garde la liste des notifications | préférences locales |
+| Énergie | niveau/état de batterie, secteur, gouverneur CPU | `/api/system` → `/sys/class/power_supply` |
+| Bluetooth | état réel du contrôleur | `bluetoothctl show` (sinon « indisponible ») |
+| Calendrier | événements ajoutés/supprimés, mois navigable | préférences locales |
+
 ## Mesures réelles
 
 - L'écran de démarrage, la connexion, le **Réseau**, le **Moniteur système** et le
@@ -174,6 +193,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
+- Le terminal affiche une bannière mesurée (distribution, noyau, hôte), et ses commandes
+  `uname`, `uptime`, `free`, `df`, `lsblk`, `ip`, `ps`, `neofetch`, `ping`, `nmap` renvoient
+  des valeurs réelles ; les menus Édition savent copier la sélection ou l'adresse réseau.
 
 ## Notes
 

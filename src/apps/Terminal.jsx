@@ -110,11 +110,42 @@ export default function Terminal({ win }) {
     const onHelp = (e) => {
       if (e.detail?.id === win.id) execRef.current('help');
     };
+    const onCopy = async (e) => {
+      if (e.detail?.id !== win.id) return;
+      const selection = String(window.getSelection ? window.getSelection() : '').trim();
+      const buffer = (endRef.current?.innerText || '')
+        .split('\n')
+        .slice(-40)
+        .join('\n')
+        .trim();
+      const payload = selection || buffer;
+      if (!payload) {
+        os.toast('Rien à copier', 'Sélectionnez du texte dans le terminal.', 'warning');
+        return;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(payload);
+        } else {
+          const area = document.createElement('textarea');
+          area.value = payload;
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+        }
+        os.toast('Copié', selection ? 'Sélection copiée dans le presse-papiers.' : 'Dernière sortie copiée.', 'copy');
+      } catch {
+        os.toast('Copie refusée', 'Le navigateur a bloqué l’accès au presse-papiers.', 'warning');
+      }
+    };
     window.addEventListener('samuel:term-clear', onClear);
     window.addEventListener('samuel:term-help', onHelp);
+    window.addEventListener('samuel:term-copy', onCopy);
     return () => {
       window.removeEventListener('samuel:term-clear', onClear);
       window.removeEventListener('samuel:term-help', onHelp);
+      window.removeEventListener('samuel:term-copy', onCopy);
     };
   }, [win.id]);
 
@@ -131,16 +162,41 @@ export default function Terminal({ win }) {
   const dim = (str) => ({ text: str, cls: 't-dim' });
   const txt = (str, cls) => ({ text: str, cls: cls || '' });
 
-  /* bannière d'accueil */
+  const [hostInfo, setHostInfo] = useState(null);
+
+  /* bannière d'accueil : le système affiché vient du serveur, pas d'un texte figé */
   useEffect(() => {
+    let alive = true;
     const banner = [
-      [txt('ParrotOS 7.5 (Echo) — noyau ' + system.kernel, 't-accent')],
       [txt('Samuel OS · portfolio de ' + profile.fullName, 't-strong')],
-      [txt('Dernière connexion : aujourd’hui sur tty1', 't-dim')],
+      [
+        txt(
+          'Dernière connexion : ' +
+            new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
+          't-dim'
+        )
+      ],
       [txt('Tapez ', ''), txt('help', 't-accent'), txt(' pour la liste des commandes, ', ''), txt('neofetch', 't-accent'), txt(' pour le système.', '')],
       [txt('')]
     ];
     banner.forEach((segs) => push('', segs));
+    (async () => {
+      try {
+        const h = await probeJson('/api/system');
+        if (!alive || !h) return;
+        setHostInfo(h);
+        const label = `${h.host.distro.replace(/\s*\(.*\)$/, '')} — noyau ${h.host.kernel} · ${h.host.hostname}`;
+        setLines((prev) => [
+          { id: ++lineSeq, kind: '', segments: [{ text: label, cls: 't-accent' }] },
+          ...prev
+        ]);
+      } catch {
+        /* serveur arrêté : on n'affiche simplement pas la ligne système */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -395,12 +451,22 @@ export default function Terminal({ win }) {
         out(txt('DNS        : ', 't-dim'), txt(net.dns.length ? net.dns.join(' · ') : 'aucun'));
         break;
       }
-      case 'ps':
-        out(txt('    PID TTY          TIME CMD'));
-        out(txt('   1201 tty1     00:00:00 zsh'));
-        out(txt('   1277 tty1     00:00:00 express'));
-        out(txt('   1302 tty1     00:00:02 kitty'));
+      case 'ps': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('ps : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        out(txt('    PID %CPU COMMANDE'));
+        host.processes.forEach((p) => {
+          out(
+            txt(String(p.pid).padStart(7, ' ')),
+            txt(String(p.cpu).padStart(5, ' ')),
+            txt(' ' + p.name)
+          );
+        });
         break;
+      }
       case 'free': {
         const host = await system_probe();
         if (!host) {
@@ -639,20 +705,33 @@ export default function Terminal({ win }) {
       case 'echo':
         out(txt(rest.join(' ')));
         break;
-      case 'lsblk':
-        out(txt('NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS'));
-        out(txt('nvme0n1     259:0    0   512G  0 disk'));
-        out(txt('├─nvme0n1p1 259:1    0   512M  0 part /boot/efi'));
-        out(txt('└─nvme0n1p2 259:2    0 511,5G  0 part /'));
+      case 'lsblk': {
+        const host = await system_probe();
+        if (!host) {
+          out(txt('lsblk : mesures indisponibles (serveur Express arrêté)'));
+          break;
+        }
+        const d = host.disk;
+        out(txt('NAME        TAILLE   UTILISÉ      DISPO MONTÉ SUR'));
+        out(
+          txt(String(d.filesystem || '/dev/root').padEnd(12, ' ')),
+          txt(bytes(d.total).padStart(8, ' ')),
+          txt(bytes(d.used).padStart(10, ' ')),
+          txt(bytes(d.avail).padStart(10, ' ')),
+          txt(' ' + d.mount)
+        );
         break;
+      }
       case 'zsh':
       case 'bash':
         out(txt('Vous y êtes déjà. Tapez « help ».', 't-dim'));
         break;
-      case 'parrot':
+      case 'parrot': {
         ART.forEach((row) => out(txt(row, 't-art')));
-        out(txt('Parrot OS — ' + system.distro, 't-dim'));
+        const host = await system_probe();
+        out(txt(host ? host.host.distro + ' · noyau ' + host.host.kernel : 'mesure indisponible', 't-dim'));
         break;
+      }
       case 'secret':
         if (text['/home/samuel/.secret']) text['/home/samuel/.secret'].split('\n').forEach((l) => out(txt(l, 't-dim')));
         break;
@@ -765,7 +844,10 @@ export default function Terminal({ win }) {
       <div className="term-status">
         <span>samuel@parrot: {prettyPath(cwd)}</span>
         <span className="ed-spacer" />
-        <span>zsh · {system.terminal}</span>
+        <span>
+          {(hostInfo && hostInfo.host.shell ? hostInfo.host.shell.split('/').pop() : 'bash')} ·{' '}
+          {hostInfo ? hostInfo.host.hostname : 'connexion…'}
+        </span>
       </div>
     </div>
   );
