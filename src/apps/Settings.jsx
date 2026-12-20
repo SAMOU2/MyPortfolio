@@ -35,7 +35,7 @@ export default function Settings({ win }) {
   const wallInput = useRef(null);
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'Paramètres — Apparence');
+    os.setWindowTitle(win.id, 'Paramètres');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
 

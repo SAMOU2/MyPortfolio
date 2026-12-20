@@ -192,6 +192,11 @@ try {
   check(!$('.login-meta'), 'bandeau « session » statique retiré');
   const nameInput = $('.login-name');
   check(!!nameInput, 'champ prénom');
+  const loginPhoto = $('.login-avatar img');
+  check(
+    !!loginPhoto && /\.(jpe?g|png|webp|avif)$/i.test(loginPhoto.getAttribute('src') || ''),
+    'photo de profil réelle sur la connexion'
+  );
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
   await wait(1400);
@@ -325,7 +330,13 @@ try {
   click(homeBtn);
   await wait(120);
   check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
-  check(($('.win.app-files .win-chip')?.textContent || '').trim() === 'Dolphin', 'Fichiers estampillé Dolphin');
+  check(!$('.win-chip'), 'petits labels de barre de titre retirés (plus de « Dolphin », « Apparence »…)');
+  check(
+    !['Dolphin', 'Apparence', 'Kate', 'Gwenview', 'Kitty'].some((label) =>
+      $$('.win-bar').some((bar) => bar.textContent.includes(label))
+    ),
+    'aucun nom d’application tierce dans les barres de titre'
+  );
   const crumbs = [...filesWin.querySelectorAll('.crumb')].map((n) => n.textContent).join(' › ');
   check(!/home|samuel/.test(crumbs) && crumbs.includes('Dossier personnel'), 'fil d’Ariane sans chemin');
   const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
