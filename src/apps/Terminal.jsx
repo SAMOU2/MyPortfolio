@@ -132,7 +132,7 @@ export default function Terminal({ win }) {
   /* bannière d'accueil */
   useEffect(() => {
     const banner = [
-      [txt('Parrot GNU/Linux 6.2 (Lorikeet) — noyau ' + system.kernel, 't-accent')],
+      [txt('ParrotOS 7.5 (Echo) — noyau ' + system.kernel, 't-accent')],
       [txt('Samuel OS · portfolio de ' + profile.fullName, 't-strong')],
       [txt('Dernière connexion : aujourd’hui sur tty1', 't-dim')],
       [txt('Tapez ', ''), txt('help', 't-accent'), txt(' pour la liste des commandes, ', ''), txt('neofetch', 't-accent'), txt(' pour le système.', '')],
@@ -322,7 +322,7 @@ export default function Terminal({ win }) {
         out(txt('uid=1000(samuel) gid=1000(samuel) groupes=1000(samuel),27(sudo),100(users)'));
         break;
       case 'uname':
-        out(txt(rest.includes('-a') ? 'Linux parrot 6.8.0-45parrot1-amd64 #1 SMP PREEMPT_DYNAMIC Parrot 6.2 x86_64 GNU/Linux' : 'Linux'));
+        out(txt(rest.includes('-a') ? 'Linux parrot 7.2.11-parrot1-amd64 #1 SMP PREEMPT_DYNAMIC ParrotOS 7.5 x86_64 GNU/Linux' : 'Linux'));
         break;
       case 'date':
         out(txt(new Date().toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'medium' })));

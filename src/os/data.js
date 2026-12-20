@@ -31,25 +31,25 @@ export const profile = {
 
 export const system = {
   name: 'Samuel OS',
-  distro: 'Parrot OS 6.2 (Lorikeet)',
-  base: 'Debian 12 “Bookworm”',
-  kernel: '6.8.0-45parrot1-amd64',
-  desktop: 'MATE 1.26.2',
-  wm: 'Marco',
+  distro: 'ParrotOS 7.5 (Echo)',
+  base: 'Debian 13.6 “Trixie”',
+  kernel: '7.2.11-parrot1-amd64',
+  desktop: 'KDE Plasma 6.8',
+  wm: 'KWin · Wayland',
   shell: 'zsh 5.9',
-  terminal: 'mate-terminal',
+  terminal: 'kitty',
   cpu: 'Intel Core i7-1165G7 @ 2.80 GHz × 8',
   gpu: 'Mesa Intel Iris Xe Graphics',
   ram: '16 Gio',
   disk: '512 Gio SSD NVMe',
   arch: 'x86_64',
-  packages: 2894,
-  version: '1.0 “Samuel”',
+  packages: 3271,
+  version: '7.5 “Echo”',
   stack: 'React 18 · Vite · Express'
 };
 
 export const themes = [
-  { id: 'echo', name: 'Echo', desc: 'Parrot · vert néon', accent: '#3ddc84', accent2: '#00d2ff', bg: '#101820' },
+  { id: 'echo', name: 'Echo', desc: 'ParrotOS 7.5 · cyan', accent: '#22d3ee', accent2: '#ff4fd8', bg: '#0a0a18' },
   { id: 'breeze', name: 'Breeze', desc: 'Clair · bleu océan', accent: '#2c9ad6', accent2: '#63d0ff', bg: '#0e1720' },
   { id: 'breeze-dark', name: 'Breeze Dark', desc: 'Sombre · acier', accent: '#3daee9', accent2: '#9de0ff', bg: '#0b1016' },
   { id: 'twilight', name: 'Breeze Twilight', desc: 'Nuit · violet', accent: '#c06ee6', accent2: '#7a9dff', bg: '#130f1c' },
@@ -58,6 +58,12 @@ export const themes = [
 ];
 
 export const wallpapers = [
+  {
+    id: 'parrot75',
+    name: 'ParrotOS 7.5',
+    thumb: '/assets/wallpaper-75.jpg',
+    css: "url('/assets/wallpaper-75.jpg') center / cover no-repeat, #06060f"
+  },
   {
     id: 'neon',
     name: 'Neon Parrot',
@@ -332,6 +338,13 @@ export const stats = { projects: 7, years: 3, pulls: 100 };
 
 export const initialNotifications = [
   {
+    id: 'n0',
+    icon: 'star',
+    title: 'ParrotOS 7.5 est disponible',
+    body: 'Noyau 7.2.11, KDE Plasma 6.8 et outils de sécurité à jour. Votre système est à jour.',
+    time: 'à l’instant'
+  },
+  {
     id: 'n1',
     icon: 'shield',
     title: 'Pare-feu actif',
@@ -548,7 +561,7 @@ const projectDir = (p) =>
 
 export const fsTree = dir('/', [
   dir('bin', [], { sys: true }),
-  dir('boot', [file('vmlinuz-6.8.0-45parrot1-amd64', { kind: 'binary', size: '9,8 Mio' })], { sys: true }),
+  dir('boot', [file('vmlinuz-7.2.11-parrot1-amd64', { kind: 'binary', size: '11,4 Mio' })], { sys: true }),
   dir('dev', [], { sys: true }),
   dir('etc', [
     dir('parrot', [file('parrot-release', { kind: 'binary', size: '62 o' })]),
@@ -583,8 +596,20 @@ export const fsTree = dir('/', [
         file('dorkls_v3_linux_x64.tar.gz', { kind: 'archive', size: '7,4 Mio', toast: 'Archive DorkLS — voir le dépôt GitHub pour les sources.' }),
         file('CV.pdf', { kind: 'pdf', open: { app: 'cv' }, icon: 'pdf' })
       ]),
-      dir('Musique', [file('focus-mix.ogg', { kind: 'media', size: '3,1 Mio', toast: 'Aucun lecteur audio installé sur cette session.' })]),
-      dir('Vidéos', [file('demo-gtb.mp4', { kind: 'media', size: '24,6 Mio', toast: 'Lecteur vidéo non installé sur cette session.' })]),
+      dir('Musique', [
+        file('focus-mix.ogg', {
+          kind: 'media',
+          size: '3,1 Mio',
+          open: { app: 'media', args: { demoName: 'focus-mix.ogg' } }
+        })
+      ]),
+      dir('Vidéos', [
+        file('demo-gtb.mp4', {
+          kind: 'media',
+          size: '24,6 Mio',
+          open: { app: 'media', args: { demoName: 'demo-gtb.mp4' } }
+        })
+      ]),
       dir('Public', []),
       dir('Modèles', []),
       textFile('README.md', home + '/README.md', { icon: 'md' }),

@@ -91,7 +91,7 @@ export default function TopPanel() {
   return (
     <header className="panel top" ref={rootRef}>
       <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu Samuel OS" aria-label="Menu principal">
-        <img src="/assets/parrot.png" alt="" />
+        <img src="/assets/parrot-75.png" alt="" />
       </button>
 
       <nav className="panel-menus">
@@ -114,6 +114,19 @@ export default function TopPanel() {
       </div>
 
       <div className="panel-tray">
+        <div className="ws-pager" aria-label="Espaces de travail">
+          {[1, 2, 3, 4].map((n) => (
+            <button
+              key={n}
+              className={'ws-btn' + (os.workspace === n ? ' active' : '')}
+              onClick={() => os.setWorkspace(n)}
+              title={'Espace de travail ' + n}
+            >
+              {n}
+              {os.windows.some((w) => w.ws === n) && <i className="ws-dot" />}
+            </button>
+          ))}
+        </div>
         <button className="tray-btn assistant-btn" title="Assistant Samuel" onClick={() => openApp('assistant')}>
           <Icon name="bot" />
         </button>
@@ -329,7 +342,7 @@ export default function TopPanel() {
             <Icon name={muted ? 'volume' : 'mute'} />
             <span>{muted ? 'Réactiver le son' : 'Couper le son'}</span>
           </button>
-          <p className="vol-note">Sortie : Haut-parleurs internes · MATE</p>
+          <p className="vol-note">Sortie : Haut-parleurs internes · PipeWire</p>
         </div>
       )}
 

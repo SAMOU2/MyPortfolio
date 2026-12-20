@@ -94,7 +94,7 @@ export default function Welcome({ win }) {
       </div>
 
       <footer className="wel-foot">
-        <span>Samuel OS {system.version} · React + Express · inspiré de Parrot GNU/Linux</span>
+        <span>Samuel OS {system.version} · React + Express · inspiré de ParrotOS 7.5</span>
         <div className="wel-foot-actions">
           <button className="link-btn" onClick={() => os.openApp('about')}>
             <Icon name="info" /> À propos

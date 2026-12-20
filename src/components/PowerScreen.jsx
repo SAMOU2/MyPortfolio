@@ -5,7 +5,7 @@ import { profile } from '../os/data.js';
 export function OffScreen() {
   return (
     <div className="power-screen off">
-      <img src="/assets/parrot.png" alt="" className="power-logo" />
+      <img src="/assets/parrot-75.png" alt="" className="power-logo" />
       <h1>Système arrêté</h1>
       <p>Merci de votre visite. Il est maintenant possible de fermer cet onglet.</p>
       <div className="power-actions">
@@ -16,7 +16,7 @@ export function OffScreen() {
           <Icon name="mail" /> Écrire à Samuel
         </a>
       </div>
-      <span className="power-credit">Samuel OS · Parrot GNU/Linux 6.2</span>
+      <span className="power-credit">Samuel OS · ParrotOS 7.5</span>
     </div>
   );
 }

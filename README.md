@@ -5,10 +5,12 @@ qui démarre, demande une session, puis laisse explorer le parcours, les projets
 comme on fouille un vrai disque dur — avec un terminal, un gestionnaire de fichiers et un
 navigateur qui affiche le site.
 
+- **ParrotOS 7.5 « Echo »** simulé : KDE Plasma 6.8, noyau 7.2.11, base Debian 13.6 « Trixie ».
 - **Interface et contenu en français**, utilisateur `samuel@parrot`, dossier personnel `/home/samuel`.
 - **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
-- D'après **Parrot Security OS 6.2 « Lorikeet »** (MATE 1.26, Marco), palette vert néon / cyan sur bleu nuit.
+- Repères visuels repris de ParrotOS 7.5 : logo cyan au perroquet noir, panneau KDE translucide
+  avec pager 1–4, contrôles de fenêtre à droite, fonds cyberpunk bleu nuit / cyan / magenta.
 
 ---
 
@@ -33,7 +35,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Kernel** | Journal de démarrage ligne à ligne (`systemd`, `parrot`, `NetworkManager`…). |
 | **Splash** | Logo Parrot, barre de progression, puis écran de session. |
 | **Connexion** | Carte de session « Samuel », mot de passe libre, bouton « Se connecter ». |
-| **Bureau** | Fonds d'écran, 10 icônes, panneau MATE en haut, barre des tâches en bas. |
+| **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
   réseau, volume, horloge/calendrier, assistant, extinction.
@@ -49,13 +51,14 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 
 | Application | Ce qu'elle contient |
 | --- | --- |
-| **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Dossiers réels, fil d'Ariane, vue liste/grille, fichiers cachés. |
+| **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
 | **Navigateur** | Le portfolio **comme un site web** : accueil, Live Research, 7 projets, compétences, contact, CV — onglets, historique, barre d'URL. |
 | **Projets** | 7 projets majeurs (GTB, DorkLS, SQLIS, StockVison, MS17-010, PHP Compiler, Analyse COVID-19), filtres, recherche, fiches détaillées. |
 | **CV** | CV imprimable (A4, `window.print()`), parcours, compétences, langues, contact. |
 | **Éditeur** | Lecture/écriture des fichiers texte du système (README des projets…). |
-| **Visionneuse** | Images du dossier `/home/samuel/Images`. |
+| **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
+| **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Compteurs animés, anneau CPU, état de l'API Express (`/api/status`), processus. |
 | **Paramètres** | Thèmes avec aperçu, fonds d'écran, options du bureau, réinitialisation. |
@@ -119,6 +122,9 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/skills` | Compétences, parcours, langues, statistiques |
 | `GET /api/status` | Version, nœud, uptime, nombre de messages, pile technique |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
+| `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
+| `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
+| `DELETE /api/media/:id` | Supprime le fichier et son entrée |
 
 Le serveur sert `dist/` avec repli SPA, et renvoie une 404 JSON pour les routes API inconnues.
 
@@ -133,12 +139,22 @@ src/os/data.js           source de vérité : profil, projets, compétences, th�
 src/os/os.jsx            contexte bureau : fenêtres, espaces, préférences, notifications
 src/os/icons.jsx         icônes SVG (aucune dépendance)
 src/components/          Boot, Login, Window, panneaux, icônes, toasts, graphiques
-src/apps/                les 14 applications + registre
+src/apps/                les 15 applications + registre
+src/os/media.js          médiathèque : import, liste, suppression, repli local
 src/styles/os.css        feuille unique (bureau + applications + responsive)
 public/assets/           parrot.png, samuel.jpg, wallpaper.jpg
 public/legacy/           ancienne version du site, toujours accessible
 scripts/smoke-test.mjs   test de fumée jsdom
 ```
+
+## Références visuelles (ParrotOS 7.5)
+
+- Sortie de **ParrotOS 7.5 « Echo »** début décembre 2026 : base Debian 13.6 « Trixie », noyau
+  7.2.11, KDE Plasma par défaut, nouveau spin Hyprland « Cyberpunk », `parrot-upgrade` en place.
+- Captures de bureau reprises : panneau KDE translucide avec pager 1–4 et horloge empilée,
+  contrôles de fenêtre à droite, menu catégorisé, logo rond cyan au perroquet noir.
+- Le badge « ParrotOS 7.5 is officially out! » du site officiel est repris sous forme de
+  notification de session à la première connexion.
 
 ## Notes
 
@@ -148,8 +164,11 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
-  connexion, les 14 applications, les commandes du terminal, le formulaire, les thèmes,
-  le verrouillage, les fenêtres, les espaces de travail et l'affichage mobile.
+  connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
+  le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
+  média et l'affichage mobile.
+- L'ancien README du bureau a été retiré : le fichier reste consultable dans
+  Fichiers → Dossier personnel.
 
 ## Contact
 

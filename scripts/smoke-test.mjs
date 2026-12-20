@@ -36,15 +36,44 @@ const stubs = `
   window.scrollTo = () => {};
   window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, closed: false });
   document.execCommand = () => true;
-  window.fetch = (url) => Promise.resolve({
-    ok: true,
-    status: 200,
-    json: () => Promise.resolve({
-      ok: true, status: 'online', service: 'Express', version: '1.0.0', node: 'v22.22.3',
-      uptimeSeconds: 9370, messages: 3, projects: 7, time: new Date().toISOString(),
-      message: 'Message reçu. Samuel vous répondra dès que possible.'
-    })
-  });
+  window.__media = [];
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    const method = (opts && opts.method) || 'GET';
+    if (u.startsWith('/api/media') && method === 'DELETE') {
+      const id = u.split('/').pop();
+      window.__media = window.__media.filter((m) => m.id !== id);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+    }
+    if (u.startsWith('/api/media')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: window.__media.length, items: window.__media.slice() }) });
+    }
+    if (u.includes('/api/upload')) {
+      const name = decodeURIComponent((u.split('name=')[1] || 'fichier').split('+').join(' '));
+      const kind = (opts && opts.headers && String(opts.headers['Content-Type']).startsWith('video/')) ? 'video' : 'image';
+      const item = {
+        id: 'up-' + (window.__media.length + 1),
+        name,
+        kind,
+        mime: opts && opts.headers ? opts.headers['Content-Type'] : 'application/octet-stream',
+        size: (opts && opts.body && opts.body.size) || 4096,
+        at: new Date().toISOString(),
+        url: '/uploads/' + kind + '/' + name,
+        folder: kind === 'video' ? '/home/samuel/Vidéos' : '/home/samuel/Images'
+      };
+      window.__media.push(item);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, item, folder: item.folder }) });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({
+        ok: true, status: 'online', service: 'Express', version: '1.0.0', node: 'v22.22.3',
+        uptimeSeconds: 9370, messages: 3, projects: 7, time: new Date().toISOString(),
+        message: 'Message reçu. Samuel vous répondra dès que possible.'
+      })
+    });
+  };
   Element.prototype.scrollIntoView = () => {};
 `;
 
@@ -52,6 +81,7 @@ const errors = [];
 const vc = new VirtualConsole();
 vc.on('jsdomError', (e) => errors.push('jsdom: ' + (e.stack || e.message)));
 vc.on('error', (...args) => errors.push('console.error: ' + args.join(' ')));
+
 
 const dom = new JSDOM(
   `<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body>
@@ -99,6 +129,17 @@ try {
   await wait(1200);
   check(!!$('.desktop'), 'bureau affiché');
   check($$('.dicon').length >= 8, 'icônes du bureau');
+  check(($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'), 'fond ParrotOS 7.5 par défaut');
+  check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
+  check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
+  await wait(1500);
+  const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
+  check(releaseToast.includes('ParrotOS 7.5'), 'notification de sortie 7.5');
+  check(
+    (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
+    'accent cyan ParrotOS 7.5'
+  );
+  check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('parrot-75'), 'logo 7.5 dans le panneau');
 
   log('\n3. Fenêtre de bienvenue');
   await wait(900);
@@ -157,7 +198,6 @@ try {
   check(!!$('.win.app-browser'), 'Navigateur ouvert');
   check(!!$('.win.app-cv'), 'CV ouvert');
   check(!!$('.win.app-contact'), 'Contact ouvert');
-  check(!!$('.win.app-editor'), 'Éditeur ouvert');
   check(!!$('.win.app-network'), 'Réseau ouvert');
 
   log('\n6. Terminal');
@@ -185,7 +225,7 @@ try {
   key(input, 'Enter');
   await wait(80);
   out = term.querySelector('.term-out').textContent;
-  check(out.includes('Parrot GNU/Linux') && out.includes('samuel@parrot'), 'commande neofetch');
+  check(out.includes('ParrotOS 7.5') && out.includes('samuel@parrot'), 'commande neofetch');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);
@@ -221,6 +261,27 @@ try {
   await wait(160);
   check($$('.win.app-editor').length >= 1, 'README ouvert dans l’éditeur');
 
+  log('\n7b. Import d’un média');
+  const videosPlace = [...filesWin.querySelectorAll('.fm-place')].find((n) => n.textContent.includes('Vidéos'));
+  click(videosPlace);
+  await wait(120);
+  check(filesWin.textContent.includes('demo-gtb.mp4'), 'dossier Vidéos');
+  const drop = new window.Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, 'dataTransfer', {
+    value: { files: [new window.File(['demo'], 'ma-video.mp4', { type: 'video/mp4' })] }
+  });
+  filesWin.querySelector('.fm-main').dispatchEvent(drop);
+  await wait(350);
+  check(filesWin.textContent.includes('ma-video.mp4'), 'vidéo importée listée');
+  check(!!filesWin.querySelector('.fm-place.active') && filesWin.querySelector('.fm-place.active').textContent.includes('Vidéos'), 'rangée dans Vidéos');
+  check(window.__media.some((m) => m.name === 'ma-video.mp4' && m.folder === '/home/samuel/Vidéos'), 'API d’import appelée');
+  const imported = [...filesWin.querySelectorAll('.file-item')].find((n) => n.textContent.includes('ma-video.mp4'));
+  dbl(imported);
+  await wait(250);
+  check(!!$('.win.app-media'), 'lecteur multimédia ouvert');
+  check(!!$('.win.app-media .media-video') || !!$('.win.app-media .media-empty'), 'zone de lecture présente');
+  check(!$('.toast') || !doc.body.textContent.includes('Aucun lecteur audio installé'), 'plus de message « aucun lecteur »');
+
   log('\n8. Navigateur & pages du site');
   const browser = $('.win.app-browser');
   check(browser.textContent.includes('MEGHARBA SAMOU'), 'page d’accueil du site');
@@ -240,6 +301,20 @@ try {
   click(contactTab);
   await wait(140);
   check(browser.textContent.includes('Contactez-moi'), 'page contact du site');
+
+  log('\n8b. Nouvel onglet du navigateur');
+  click(browser.querySelector('.br-newtab'));
+  await wait(180);
+  check(!!browser.querySelector('.newtab-grid'), 'page nouvel onglet');
+  check(browser.querySelectorAll('.newtab-tile').length === 6, '6 tuiles d’accès rapide');
+  check(browser.querySelectorAll('.newtab-chip').length === 7, '7 raccourcis projets');
+  const ntSearch = browser.querySelector('.newtab-search input');
+  setValue(ntSearch, 'gtb');
+  await wait(120);
+  check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
+  click(browser.querySelector('.newtab-result'));
+  await wait(160);
+  check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
 
   log('\n9. Contact (API Express simulée)');
   const contact = $('.win.app-contact');
@@ -284,6 +359,7 @@ try {
     setValue(aiInput, 'Quels sont tes projets ?');
     assistant.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     await wait(1100);
+    check(!assistant.querySelector('.ai-suggestions'), 'suggestions de départ supprimées');
     check(assistant.querySelectorAll('.ai-msg').length >= 3, 'réponse de l’assistant');
     check(assistant.textContent.includes('projets'), 'contenu de la réponse');
   } else {
@@ -362,6 +438,8 @@ try {
   click(ws1);
   await wait(100);
   check($$('.win').length > 0, 'retour au bureau 1');
+  const ctls = $('.win .win-ctls');
+  check(!!ctls && ctls.lastElementChild?.classList.contains('close'), 'contrôles de fenêtre à droite (Breeze)');
 
   log('\n16. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');

@@ -45,7 +45,7 @@ export default function Login({ onLogin, locked = false }) {
 
       <header className="login-top">
         <span className="login-os">
-          <img src="/assets/parrot.png" alt="" /> Parrot GNU/Linux 6.2 (Lorikeet)
+          <img src="/assets/parrot-75.png" alt="" /> ParrotOS 7.5 (Echo) · KDE Plasma
         </span>
         <span className="login-clock">
           {date} · {time}
@@ -95,7 +95,7 @@ export default function Login({ onLogin, locked = false }) {
 
         <div className="login-meta">
           <span>
-            <Icon name="monitor" /> Session : MATE
+            <Icon name="monitor" /> Session : Plasma (Wayland)
           </span>
           <span>
             <Icon name="shield" /> {system.distro}

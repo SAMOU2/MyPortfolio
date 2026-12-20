@@ -9,8 +9,6 @@ const normalize = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
-const SUGGESTIONS = ['Quels sont tes projets ?', 'Comment te contacter ?', 'Montre-moi ton CV', 'Quelles sont tes compétences ?'];
-
 let msgSeq = 0;
 
 function answer(input, os) {
@@ -185,8 +183,7 @@ export default function Assistant({ win }) {
     {
       id: 'm0',
       from: 'bot',
-      text: 'Bonjour 👋 Je suis l’assistant de Samuel OS. Posez-moi une question sur ses projets, ses compétences, son parcours ou ses coordonnées.',
-      actions: SUGGESTIONS.slice(0, 3).map((s) => ({ label: s, prompt: s }))
+      text: 'Bonjour 👋 Je suis l’assistant de Samuel OS. Posez-moi une question sur ses projets, ses compétences, son parcours ou ses coordonnées.'
     }
   ]);
   const [input, setInput] = useState('');
@@ -266,14 +263,6 @@ export default function Assistant({ win }) {
             <div className="ai-bubble typing"><i /><i /><i /></div>
           </div>
         )}
-      </div>
-
-      <div className="ai-suggestions">
-        {SUGGESTIONS.map((s) => (
-          <button key={s} className="chip" onClick={() => send(s)}>
-            {s}
-          </button>
-        ))}
       </div>
 
       <form

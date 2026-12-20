@@ -6,7 +6,8 @@ import {
   findProjectByUrl,
   profile,
   projects,
-  stats
+  stats,
+  system
 } from '../os/data.js';
 import { Sparkline } from '../components/Charts.jsx';
 
@@ -411,21 +412,148 @@ export default function Browser({ win }) {
     </div>
   );
 
-  const NewTabPage = () => (
-    <div className="site site-external">
-      <div className="ext-card">
-        <img src="/assets/parrot.png" alt="" className="newtab-logo" />
-        <h2>Nouvel onglet</h2>
-        <p>Que souhaitez-vous consulter ?</p>
-        <div className="newtab-links">
-          <button className="site-link" onClick={() => siteTab('home')}>Accueil</button>
-          <button className="site-link" onClick={() => siteTab('live')}>Live Research</button>
-          <button className="site-link" onClick={() => siteTab('projects-page')}>Projets</button>
-          <button className="site-link" onClick={() => siteTab('contact-page')}>Contact</button>
+  const NewTabPage = () => {
+    const [query, setQuery] = useState('');
+    const norm = (v) =>
+      String(v)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+    const pages = [
+      { id: 'home', label: 'Accueil', sub: 'Présentation & recherche', icon: 'home', keys: 'accueil home portfolio index samuel', run: () => siteTab('home') },
+      { id: 'live', label: 'Live Research', sub: 'Recherche en cours', icon: 'chart', keys: 'live recherche research veille', run: () => siteTab('live') },
+      { id: 'projects', label: 'Projets', sub: `${projects.length} réalisations`, icon: 'projects', keys: 'projets projets-page realisations travaux', run: () => siteTab('projects-page') },
+      { id: 'contact', label: 'Contact', sub: 'Formulaire & coordonnées', icon: 'mail', keys: 'contact mail email ecrire joindre', run: () => siteTab('contact-page') },
+      { id: 'cv', label: 'CV', sub: 'Parcours complet', icon: 'pdf', keys: 'cv curriculum parcours resume', run: () => os.openApp('cv') },
+      { id: 'github', label: 'GitHub', sub: '@' + profile.githubUser, icon: 'github', keys: 'github code depot repo', run: () => os.openExternal(profile.github) }
+    ];
+
+    const value = query.trim();
+    const matches = value
+      ? projects
+          .filter((p) =>
+            norm([p.name, p.short, p.catLabel, p.desc, p.stack.join(' ')].join(' ')).includes(norm(value))
+          )
+          .slice(0, 4)
+      : [];
+    const pageMatch = value ? pages.find((p) => norm(p.keys).includes(norm(value))) : null;
+
+    const search = (e) => {
+      e.preventDefault();
+      if (!value) return;
+      if (pageMatch) pageMatch.run();
+      else if (matches[0]) openProject(matches[0].id);
+      else os.toast('Navigateur', `Aucun résultat pour « ${value} »`, 'warning');
+    };
+
+    const recent = tabs
+      .filter((t) => t.kind !== 'newtab')
+      .slice(-4)
+      .reverse();
+
+    return (
+      <div className="site newtab">
+        <div className="newtab-inner">
+          <div className="newtab-brand">
+            <img src="/assets/parrot-75.png" alt="" className="newtab-logo" />
+            <div>
+              <b>samou2.github.io</b>
+              <span>Portfolio de Megharba Samou</span>
+            </div>
+          </div>
+
+          <form className="newtab-search" onSubmit={search}>
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher une page ou un projet…"
+              aria-label="Rechercher sur le site"
+            />
+            {query && (
+              <button type="button" className="newtab-clear" onClick={() => setQuery('')} title="Effacer">
+                ×
+              </button>
+            )}
+            <button type="submit" className="newtab-go">Aller</button>
+          </form>
+
+          {value && (
+            <div className="newtab-results">
+              {pageMatch && (
+                <button className="newtab-result" onClick={pageMatch.run}>
+                  <Icon name={pageMatch.icon} />
+                  <span><b>{pageMatch.label}</b><small>Page du site</small></span>
+                </button>
+              )}
+              {matches.map((p) => (
+                <button key={p.id} className="newtab-result" onClick={() => openProject(p.id)}>
+                  <Icon name="projects" />
+                  <span><b>{p.short}</b><small>{p.catLabel} · {p.stack.slice(0, 2).join(', ')}</small></span>
+                </button>
+              ))}
+              {!pageMatch && matches.length === 0 && (
+                <p className="newtab-none">Aucun résultat — essayez « gtb », « cv » ou « contact ».</p>
+              )}
+            </div>
+          )}
+
+          {!value && (
+            <>
+              <div className="newtab-grid">
+                {pages.map((p) => (
+                  <button key={p.id} className="newtab-tile" onClick={p.run}>
+                    <span className="newtab-tile-ico"><Icon name={p.icon} /></span>
+                    <span><b>{p.label}</b><small>{p.sub}</small></span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="newtab-block">
+                <div className="newtab-block-head">
+                  <span>Projets</span>
+                  <button className="link-btn" onClick={() => siteTab('projects-page')}>Tout voir →</button>
+                </div>
+                <div className="newtab-chips">
+                  {projects.map((p) => (
+                    <button key={p.id} className="newtab-chip" onClick={() => openProject(p.id)}>
+                      {p.short}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {recent.length > 0 && (
+                <div className="newtab-block">
+                  <div className="newtab-block-head"><span>Pages récentes</span></div>
+                  <div className="newtab-recent">
+                    {recent.map((t) => (
+                      <button
+                        key={t.id}
+                        className="newtab-recent-row"
+                        onClick={() => setActive(t.id)}
+                        title={t.url}
+                      >
+                        <Icon name={t.icon || 'globe'} />
+                        <span>{t.title}</span>
+                        <small>{t.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="newtab-foot">
+            <span><i /> {system.distro} · {system.desktop}</span>
+            <span>React 18 · Express</span>
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   let page = null;
   if (current.kind === 'home') page = <HomePage />;

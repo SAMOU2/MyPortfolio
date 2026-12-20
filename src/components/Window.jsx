@@ -110,11 +110,6 @@ export default function Window({ win }) {
           if (!e.target.closest('button')) os.toggleMaximize(win.id);
         }}
       >
-        <div className="win-ctls">
-          <button className="ctl close" title="Fermer" onClick={() => os.closeWindow(win.id)} />
-          <button className="ctl min" title="Réduire" onClick={() => os.minimizeWindow(win.id)} />
-          <button className="ctl max" title="Agrandir" onClick={() => os.toggleMaximize(win.id)} />
-        </div>
         <div className="win-heading">
           <span className="win-heading-ico">
             <Icon name={meta.icon || 'window'} />
@@ -122,7 +117,12 @@ export default function Window({ win }) {
           <span className="win-title">{win.title || meta.title}</span>
         </div>
         <div className="win-extra">
-          <span className="win-chip">{meta.chip || 'MATE'}</span>
+          <span className="win-chip">{meta.chip || 'KDE'}</span>
+        </div>
+        <div className="win-ctls">
+          <button className="ctl min" title="Réduire" onClick={() => os.minimizeWindow(win.id)} />
+          <button className="ctl max" title="Agrandir" onClick={() => os.toggleMaximize(win.id)} />
+          <button className="ctl close" title="Fermer" onClick={() => os.closeWindow(win.id)} />
         </div>
       </header>
 

@@ -10,8 +10,15 @@ import Toasts from './Toasts.jsx';
 export default function Desktop() {
   const os = useOS();
   const [menu, setMenu] = useState(null);
+  const [entering, setEntering] = useState(true);
   const opened = useRef(false);
   const wall = os.wallpapers.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
+
+  /* le perroquet termine son vol puis laisse place au bureau */
+  useEffect(() => {
+    const t = setTimeout(() => setEntering(false), 1250);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (opened.current) return;
@@ -25,6 +32,22 @@ export default function Desktop() {
         seen = false;
       }
       if (!seen) os.openApp('welcome');
+      try {
+        if (sessionStorage.getItem('samuel-os:release75') !== '1') {
+          sessionStorage.setItem('samuel-os:release75', '1');
+          setTimeout(
+            () =>
+              os.toast(
+                'ParrotOS 7.5 est disponible',
+                'Noyau 7.2.11 · KDE Plasma 6.8 — votre système est à jour.',
+                'info'
+              ),
+            700
+          );
+        }
+      } catch {
+        /* stockage indisponible */
+      }
     }, 550);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,7 +66,7 @@ export default function Desktop() {
 
   return (
     <div
-      className="desktop"
+      className={'desktop' + (entering ? ' entering' : '')}
       onContextMenu={(e) => {
         if (e.target.closest('.win, .panel, .desktop-icons')) return;
         e.preventDefault();
@@ -55,6 +78,13 @@ export default function Desktop() {
     >
       <div className="wallpaper" style={{ background: wall.css }} />
       <div className="wallpaper-vignette" />
+
+      {entering && (
+        <div className="entry-bird" aria-hidden="true">
+          <span className="entry-trail" />
+          <img src="/assets/parrot-75.png" alt="" />
+        </div>
+      )}
 
       <TopPanel />
 
@@ -146,7 +176,7 @@ export default function Desktop() {
       )}
 
       <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/parrot.png" alt="" />
+        <img src="/assets/parrot-75.png" alt="" />
         <span>Samuel OS 1.0 · Parrot GNU/Linux</span>
       </div>
     </div>

@@ -11,6 +11,7 @@ import CV from './CV.jsx';
 import Welcome from './Welcome.jsx';
 import Assistant from './Assistant.jsx';
 import Network from './Network.jsx';
+import Media from './Media.jsx';
 import Terminal from './Terminal.jsx';
 
 const goTo = (win, path) =>
@@ -21,6 +22,11 @@ const filesMenus = (os, win) => [
     label: 'Fichier',
     items: [
       { label: 'Nouvelle fenêtre', shortcut: 'Ctrl+N', run: () => os.openApp('files', { path: win.args?.path || '/home/samuel' }) },
+      {
+        label: 'Importer un média…',
+        shortcut: 'Ctrl+I',
+        run: () => window.dispatchEvent(new CustomEvent('samuel:files-import', { detail: { id: win.id } }))
+      },
       { label: 'Ouvrir dans un terminal', shortcut: 'F4', run: () => window.dispatchEvent(new CustomEvent('samuel:files-terminal', { detail: { id: win.id } })) },
       { sep: true },
       { label: 'Fermer', shortcut: 'Ctrl+W', action: 'close' }
@@ -125,7 +131,7 @@ const apps = {
     component: Files, menus: filesMenus
   },
   terminal: {
-    title: 'Terminal', icon: 'terminal', width: 900, height: 560, chip: 'MATE Terminal', group: 'Système',
+    title: 'Terminal', icon: 'terminal', width: 900, height: 560, chip: 'Kitty', group: 'Système',
     component: Terminal, menus: terminalMenus
   },
   projects: {
@@ -149,7 +155,7 @@ const apps = {
     component: Editor, keyOf: (args) => 'editor:' + ((args && args.path) || 'sans-titre'), menus: editorMenus
   },
   image: {
-    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, chip: 'Eye of MATE', group: 'Accessoires',
+    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, chip: 'Gwenview', group: 'Accessoires',
     component: ImageViewer, keyOf: (args) => 'image:' + ((args && args.src) || 'default'), menus: imageMenus
   },
   assistant: {
@@ -157,7 +163,7 @@ const apps = {
     component: Assistant
   },
   system: {
-    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, chip: 'MATE System Monitor', group: 'Système',
+    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, chip: 'Plasma System Monitor', group: 'Système',
     component: SystemApp
   },
   settings: {
@@ -171,6 +177,10 @@ const apps = {
   network: {
     title: 'Réseau', icon: 'network', width: 800, height: 640, chip: 'Connexions', group: 'Système',
     component: Network
+  },
+  media: {
+    title: 'Lecteur multimédia', icon: 'play', width: 940, height: 640, chip: 'Celluloid', group: 'Accessoires',
+    component: Media, keyOf: (args) => 'media:' + ((args && args.id) || 'default')
   }
 };
 
