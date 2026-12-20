@@ -2,17 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import ContextMenu from './ContextMenu.jsx';
-import { clock, useConnectionTest, useNetworkInfo, useSystemInfo } from '../os/sysinfo.js';
+import {
+  useConnectionTest,
+  useNetworkInfo,
+  useSystemInfo,
+  POWER_MODES,
+  powerPollMs
+} from '../os/sysinfo.js';
 import { listDir } from '../os/data.js';
-
-/* clé locale AAAA-MM-JJ (pas de décalage UTC) */
-const dayKey = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-const MONTHS_FR = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
-];
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -28,13 +25,12 @@ export default function TopPanel() {
   const os = useOS();
   const [panel, setPanel] = useState(null);
   const [anchor, setAnchor] = useState(0);
-  const [now, setNow] = useState(new Date());
   const [search, setSearch] = useState('');
-  const [calMonth, setCalMonth] = useState(() => new Date());
-  const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
-  const [eventForm, setEventForm] = useState({ open: false, title: '', time: '09:00' });
+  const [audioOut, setAudioOut] = useState('');
+  const powerMode = os.prefs.powerMode || 'balanced';
   const { data: net } = useNetworkInfo(30000);
-  const { data: host } = useSystemInfo(20000);
+  /* la fréquence réelle des relevés suit le mode d'énergie choisi */
+  const { data: host } = useSystemInfo(powerPollMs(powerMode));
   const { data: connTest, run: runConnTest } = useConnectionTest();
 
   /* volume, luminosité, veilleuse et « ne pas déranger » sont réels et persistés */
@@ -48,26 +44,46 @@ export default function TopPanel() {
   const governor = host && host.power && host.power.profile ? host.power.profile.governor : null;
   const bluetooth = host ? host.bluetooth : null;
   const primary = net ? net.primary : null;
-  const events = Array.isArray(os.prefs.events) ? os.prefs.events : [];
+  /* lecture réelle du périphérique de sortie audio du navigateur */
+  useEffect(() => {
+    let alive = true;
+    const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+    if (!md || typeof md.enumerateDevices !== 'function') return undefined;
+    md.enumerateDevices()
+      .then((list) => {
+        if (!alive) return;
+        const outs = list.filter((d) => d.kind === 'audiooutput');
+        const named = outs.find((d) => d.label);
+        setAudioOut(named ? named.label : outs.length ? 'Sortie audio de l’appareil' : '');
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  const eventsOf = (key) => events.filter((e) => e.date === key).sort((a, b) => a.time.localeCompare(b.time));
-  const addEvent = () => {
-    const title = eventForm.title.trim();
-    if (!title) {
-      os.toast('Événement vide', 'Donnez un titre à votre événement.', 'warning');
+  const audioName = audioOut || 'Sortie audio du navigateur';
+
+  /* Bluetooth : état réellement lu sur le serveur, aucune bascule inventée */
+  const showBluetooth = () => {
+    if (!bluetooth) {
+      os.toast('Bluetooth', 'Mesure en cours…', 'info');
       return;
     }
-    const entry = {
-      id: 'ev' + Date.now(),
-      title,
-      date: selectedDay,
-      time: eventForm.time || '09:00'
-    };
-    os.setPrefs({ events: [...events, entry] });
-    setEventForm({ open: false, title: '', time: '09:00' });
-    os.toast('Événement ajouté', `${entry.title} · ${entry.date} à ${entry.time}`, 'calendar');
+    if (!bluetooth.available) {
+      os.toast(
+        'Bluetooth indisponible',
+        'Aucun contrôleur Bluetooth détecté sur la machine du serveur.',
+        'warning'
+      );
+      return;
+    }
+    os.toast(
+      'Bluetooth',
+      `${bluetooth.powered ? 'Allumé' : 'Éteint'}${bluetooth.name ? ' · ' + bluetooth.name : ''}`,
+      'network'
+    );
   };
-  const removeEvent = (id) => os.setPrefs({ events: events.filter((e) => e.id !== id) });
 
   /* petit bip réel au volume courant pour entendre le réglage */
   const testSound = () => {
@@ -90,11 +106,6 @@ export default function TopPanel() {
   };
   const [ctx, setCtx] = useState(null);
   const rootRef = useRef(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     if (!panel) return;
@@ -133,21 +144,7 @@ export default function TopPanel() {
     return acc;
   }, {});
 
-  const timeStr = now.toLocaleTimeString('fr-FR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: !os.prefs.clock24
-  });
-  const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-
   const trashCount = listDir('/corbeille').length;
-
-  const monthLabel = `${MONTHS_FR[calMonth.getMonth()]} ${calMonth.getFullYear()}`;
-  const firstDay = (new Date(calMonth.getFullYear(), calMonth.getMonth(), 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
-  const todayKey = dayKey(now);
-  const shiftMonth = (delta) =>
-    setCalMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
 
   const openApp = (id, args) => {
     os.openApp(id, args);
@@ -233,15 +230,6 @@ export default function TopPanel() {
           </button>
 
           <button
-            className={'tray-clock' + (panel === 'cal' ? ' active' : '')}
-            onClick={(e) => toggle('cal', e)}
-            title={dateStr + ' · ' + timeStr}
-          >
-            <span className="tray-date">{dateStr}</span>
-            <b>{timeStr}</b>
-          </button>
-
-          <button
             className={'tray-battery' + (panel === 'cc' ? ' active' : '')}
             title={
               battery
@@ -311,7 +299,13 @@ export default function TopPanel() {
           <button className="drop-row" onClick={(e) => toggle('vol', e)}>
             <Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> <span>Volume</span>
           </button>
-          <button className="drop-row" onClick={(e) => toggle('cal', e)}>
+          <button
+            className="drop-row"
+            onClick={() => {
+              setPanel(null);
+              document.dispatchEvent(new CustomEvent('samuel-os:calendar'));
+            }}
+          >
             <Icon name="calendar" /> <span>Calendrier</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('cc', e)}>
@@ -513,142 +507,39 @@ export default function TopPanel() {
         </div>
       )}
 
-      {panel === 'cal' && (
-        <div className="panel-drop tray-drop cal-drop">
-          <div className="cal-top">
-            <b className="cal-clock">{timeStr}</b>
-            <span>{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
-          </div>
-          <div className="cal-head">
-            <button className="cal-nav" onClick={() => shiftMonth(-1)} title="Mois précédent">
-              <Icon name="back" />
-            </button>
-            <span>{monthLabel}</span>
-            <button className="cal-nav" onClick={() => shiftMonth(1)} title="Mois suivant">
-              <Icon name="forward" />
-            </button>
-            <button className="cal-nav today" onClick={() => { setCalMonth(new Date()); setSelectedDay(todayKey); }} title="Aujourd’hui">
-              aujourd’hui
-            </button>
-          </div>
-          <div className="cal-grid">
-            {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
-              <span className="cal-dow" key={i}>{d}</span>
-            ))}
-            {Array.from({ length: firstDay }).map((_, i) => (
-              <span key={'b' + i} />
-            ))}
-            {Array.from({ length: daysInMonth }).map((_, i) => {
-              const date = new Date(calMonth.getFullYear(), calMonth.getMonth(), i + 1);
-              const key = dayKey(date);
-              const has = events.some((e) => e.date === key);
-              return (
-                <button
-                  key={'d' + i}
-                  className={
-                    'cal-day' +
-                    (key === todayKey ? ' today' : '') +
-                    (key === selectedDay ? ' selected' : '') +
-                    (has ? ' has-events' : '')
-                  }
-                  onClick={() => setSelectedDay(key)}
-                >
-                  {i + 1}
-                </button>
-              );
-            })}
-          </div>
-          <div className="cal-events">
-            <div className="cal-events-head">
-              <span>Événements, {new Date(selectedDay + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
-              <button
-                className="link-btn"
-                onClick={() => setEventForm((f) => ({ ...f, open: !f.open }))}
-              >
-                + Nouvel événement
-              </button>
-            </div>
-            {eventsOf(selectedDay).length === 0 && <p className="empty-note">Aucun événement.</p>}
-            {eventsOf(selectedDay).map((e) => (
-              <div className="cal-event" key={e.id}>
-                <span className="cal-event-time">{e.time}</span>
-                <span className="cal-event-title">{e.title}</span>
-                <button className="cal-event-del" title="Supprimer" onClick={() => removeEvent(e.id)}>
-                  <Icon name="close" />
-                </button>
-              </div>
-            ))}
-            {eventForm.open && (
-              <form
-                className="cal-event-form"
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  addEvent();
-                }}
-              >
-                <input
-                  value={eventForm.title}
-                  onChange={(e) => setEventForm((f) => ({ ...f, title: e.target.value }))}
-                  placeholder="Titre de l’événement"
-                  aria-label="Titre de l’événement"
-                />
-                <input
-                  type="time"
-                  value={eventForm.time}
-                  onChange={(e) => setEventForm((f) => ({ ...f, time: e.target.value }))}
-                  aria-label="Heure"
-                />
-                <button className="btn btn-sm" type="submit">Ajouter</button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
       {panel === 'cc' && (
         <div className="panel-drop tray-drop cc-drop">
           <div className="cc-grid">
-            <button className="cc-tile" onClick={() => openApp('network')}>
+            <button className="cc-tile" onClick={() => openApp('network')} title="Ouvrir le détail du réseau">
               <span className={'cc-ico' + (primary && primary.up ? ' on' : '')}>
                 <Icon name="wifi" />
               </span>
               <span className="cc-txt">
-                <b>{primary ? primary.name : 'Réseau'}</b>
+                <b>{primary ? primary.name : net ? 'Réseau' : 'Mesure…'}</b>
                 <small>
                   {primary
                     ? primary.prefix != null
                       ? `${primary.ip}/${primary.prefix}`
                       : primary.ip
-                    : 'non mesuré'}
+                    : net
+                      ? 'aucune interface active'
+                      : 'lecture du serveur…'}
                 </small>
               </span>
             </button>
-            <button
-              className="cc-tile"
-              onClick={() =>
-                bluetooth && bluetooth.available
-                  ? os.toast(
-                      'Bluetooth',
-                      bluetooth.powered
-                        ? `Allumé${bluetooth.name ? ' · ' + bluetooth.name : ''}`
-                        : 'Éteint sur le serveur',
-                      'network'
-                    )
-                  : os.toast(
-                      'Bluetooth indisponible',
-                      'Aucun contrôleur Bluetooth détecté sur la machine du serveur.',
-                      'warning'
-                    )
-              }
-            >
+
+            <button className="cc-tile" onClick={showBluetooth} title="État réel du Bluetooth">
               <span className={'cc-ico' + (bluetooth && bluetooth.powered ? ' on' : '')}>
-                <Icon name="network" />
+                <Icon name="bluetooth" />
               </span>
               <span className="cc-txt">
                 <b>Bluetooth</b>
-                <small>{bluetooth ? (bluetooth.available ? (bluetooth.powered ? 'Allumé' : 'Éteint') : 'Indisponible') : '…'}</small>
+                <small>
+                  {bluetooth ? (bluetooth.available ? (bluetooth.powered ? 'Allumé' : 'Éteint') : 'Indisponible') : '…'}
+                </small>
               </span>
             </button>
+
             <button
               className={'cc-tile' + (os.prefs.dnd ? ' on' : '')}
               onClick={() => os.setPrefs({ dnd: !os.prefs.dnd })}
@@ -658,9 +549,10 @@ export default function TopPanel() {
               </span>
               <span className="cc-txt">
                 <b>Ne pas déranger</b>
-                <small>{os.prefs.dnd ? 'Activé · bulles coupées' : 'Désactivé'}</small>
+                <small>{os.prefs.dnd ? 'Activé' : 'Désactivé'}</small>
               </span>
             </button>
+
             <button
               className={'cc-tile' + (os.prefs.nightLight ? ' on' : '')}
               onClick={() => os.setPrefs({ nightLight: !os.prefs.nightLight })}
@@ -670,66 +562,115 @@ export default function TopPanel() {
               </span>
               <span className="cc-txt">
                 <b>Veilleuse</b>
-                <small>{os.prefs.nightLight ? 'Activée · écran chaud' : 'Désactivée'}</small>
+                <small>{os.prefs.nightLight ? 'Activée' : 'Désactivée'}</small>
               </span>
+            </button>
+          </div>
+
+          <div className="cc-quick">
+            <button className="cc-quick-btn" onClick={() => openApp('terminal')} title="Ouvrir le terminal">
+              <Icon name="terminal" />
+              <span>Terminal</span>
+            </button>
+            <button
+              className="cc-quick-btn"
+              onClick={() => openApp('files', { path: '/home/samuel' })}
+              title="Ouvrir les fichiers"
+            >
+              <Icon name="folder" />
+              <span>Fichiers</span>
+            </button>
+            <button className="cc-quick-btn" onClick={() => openApp('system')} title="Ouvrir le moniteur système">
+              <Icon name="chart" />
+              <span>Moniteur</span>
+            </button>
+            <button className="cc-quick-btn" onClick={() => openApp('settings')} title="Ouvrir les paramètres">
+              <Icon name="gear" />
+              <span>Réglages</span>
             </button>
           </div>
 
           <div className="cc-slider">
             <div className="cc-slider-head">
-              <span><Icon name="monitor" /> Luminosité</span>
+              <span>Affichage</span>
               <b>{os.prefs.brightness ?? 100} %</b>
             </div>
-            <input
-              type="range"
-              min="20"
-              max="100"
-              value={os.prefs.brightness ?? 100}
-              style={{ '--val': os.prefs.brightness ?? 100 }}
-              onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
-              aria-label="Luminosité"
-            />
+            <div className="cc-slider-in">
+              <span className="cc-in-ico"><Icon name="sun" /></span>
+              <input
+                type="range"
+                min="20"
+                max="100"
+                value={os.prefs.brightness ?? 100}
+                style={{ '--val': os.prefs.brightness ?? 100 }}
+                onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
+                aria-label="Luminosité"
+              />
+            </div>
           </div>
 
           <div className="cc-slider">
             <div className="cc-slider-head">
-              <span><Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> Son</span>
+              <span>Son</span>
               <b>{muted ? 'Muet' : volume + ' %'}</b>
             </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={muted ? 0 : volume}
-              style={{ '--val': muted ? 0 : volume }}
-              onChange={(e) => setVolume(e.target.value)}
-              aria-label="Volume"
-            />
-            <div className="cc-slider-foot">
-              <button className="link-btn" onClick={() => setMuted((m) => !m)}>
-                <Icon name={muted ? 'volume' : 'mute'} /> {muted ? 'Réactiver' : 'Couper'}
-              </button>
-              <button className="link-btn" onClick={testSound}>
+            <div className="cc-slider-in">
+              <span className="cc-in-ico"><Icon name={muted || volume === 0 ? 'mute' : 'volume'} /></span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={muted ? 0 : volume}
+                style={{ '--val': muted ? 0 : volume }}
+                onChange={(e) => setVolume(e.target.value)}
+                aria-label="Volume"
+              />
+            </div>
+            <div className="cc-dev">
+              <span className="cc-dev-name" title={audioName}>
+                {audioName}
+              </span>
+              <button className="cc-mini" onClick={testSound} title="Écouter le volume actuel">
                 <Icon name="play" /> Écouter
               </button>
             </div>
+            <button className="link-btn cc-mute" onClick={() => setMuted((m) => !m)}>
+              <Icon name={muted ? 'volume' : 'mute'} /> {muted ? 'Réactiver le son' : 'Couper le son'}
+            </button>
           </div>
 
-          <div className="cc-row">
+          <button className="cc-row cc-row-btn" onClick={() => openApp('system')} title="Ouvrir le moniteur système">
             <Icon name={battery ? 'battery' : 'power'} />
-            <span>{battery ? 'Batterie' : ac ? 'Alimentation secteur' : 'Énergie'}</span>
+            <span>Énergie</span>
             <b>
               {battery
                 ? `${battery.percent != null ? battery.percent + ' %' : '—'}${battery.state ? ' · ' + battery.state : ''}`
                 : ac && ac.online
-                  ? 'branché'
+                  ? 'secteur'
                   : 'aucune batterie'}
             </b>
-          </div>
-          <div className="cc-row">
-            <Icon name="cpu" />
-            <span>Profil d’alimentation</span>
-            <b>{governor ? governor + ' (serveur)' : 'non exposé'}</b>
+          </button>
+
+          <div className="cc-sec">
+            <div className="cc-slider-head">
+              <span>Profil d’alimentation</span>
+              <b>{governor ? governor + ' (serveur)' : 'non exposé'}</b>
+            </div>
+            <div className="cc-seg" role="group" aria-label="Rythme des relevés du moniteur">
+              {POWER_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  className={'cc-seg-btn' + (powerMode === m.id ? ' on' : '')}
+                  onClick={() => os.setPrefs({ powerMode: m.id })}
+                  aria-pressed={powerMode === m.id}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <p className="cc-sec-note">
+              Relevés du moniteur : toutes les {powerPollMs(powerMode) / 1000} s
+            </p>
           </div>
 
           <div className="drop-actions cc-foot">

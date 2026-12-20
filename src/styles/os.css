@@ -657,7 +657,8 @@ kbd {
 .tray-battery:hover { background: rgba(255, 255, 255, 0.12); }
 .tray-battery.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
 .tray-battery .ico { width: 18px; height: 14px; }
-.tray-clock {
+/* horloge de la barre du bas : date + heure, ouvre le calendrier */
+.bottom-clock-btn {
   display: flex;
   flex-direction: row;
   align-items: baseline;
@@ -665,17 +666,18 @@ kbd {
   background: none;
   border: 1px solid transparent;
   color: #e4eef2;
-  height: 24px;
+  height: 26px;
   padding: 0 9px;
   border-radius: 7px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+  font: inherit;
 }
-.tray-clock:hover { background: rgba(255, 255, 255, 0.12); }
-.tray-clock.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
-.tray-clock b { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tray-clock span { font-size: 10.5px; color: #9db2ba; }
+.bottom-clock-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.bottom-clock-btn.active { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.14); }
+.bottom-clock-btn b { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bottom-clock-btn .bc-date { font-size: 10.5px; color: #9db2ba; }
 
 /* menus du panneau */
 .panel-drop {
@@ -915,6 +917,20 @@ kbd {
 .vol-note { margin: 6px; font-size: 10.5px; color: #8399a1; }
 
 .cal-drop { width: 300px; }
+.cal-drop-bottom {
+  top: auto;
+  bottom: calc(var(--panel-bottom) + 6px);
+  left: auto;
+  right: 8px;
+  max-height: calc(100vh - var(--panel-top) - var(--panel-bottom) - 20px);
+}
+.cal-close {
+  position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+  display: grid; place-items: center; border-radius: 6px; border: none;
+  background: none; color: var(--text-dim); cursor: pointer;
+}
+.cal-close:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.cal-close .ico { width: 12px; height: 12px; }
 .cal-head { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 8px 10px; font-size: 12.5px; }
 .cal-time { font-family: var(--mono); color: var(--accent); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
@@ -1192,7 +1208,6 @@ kbd {
 .panel-right .tray-btn { height: 24px; width: 24px; }
 .user-tag { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #a9bcc3; font-family: var(--mono); }
 .user-tag .ico { width: 12px; height: 12px; }
-.bottom-clock { font-size: 11px; color: #a9bcc3; font-variant-numeric: tabular-nums; }
 
 /* notifications flottantes */
 .toasts {
@@ -2025,7 +2040,7 @@ kbd {
 }
 
 @media (max-width: 1200px) {
-  .tray-date { display: none; }
+  .bottom-clock-btn .bc-date { display: none; }
 }
 
 @media (max-width: 1024px) {
@@ -2066,7 +2081,7 @@ kbd {
   .dicon-tile .ico { width: 24px; height: 24px; }
   .dicon-label { font-size: 9.5px; }
   .panel-menus .panel-btn { padding: 5px 7px; font-size: 11px; }
-  .tray-battery, .user-tag, .bottom-clock { display: none; }
+  .tray-battery, .user-tag { display: none; }
   .tray-trash, .ws-pager { display: none; }
   .tray-pill { gap: 0; padding: 2px 3px; }
     .site-bar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
@@ -2564,7 +2579,39 @@ kbd {
 .cc-txt { min-width: 0; display: flex; flex-direction: column; }
 .cc-txt b { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-txt small { font-size: 9.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cc-quick-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  height: 48px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03); color: #cfe0e6; cursor: pointer;
+}
+.cc-quick-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
+.cc-quick-btn .ico { width: 18px; height: 18px; }
+.cc-quick-btn span { font-size: 9.5px; color: var(--text-dim); }
 .cc-slider { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.cc-slider-in { display: flex; align-items: center; gap: 9px; }
+.cc-slider-in input[type="range"] { flex: 1; min-width: 0; }
+.cc-in-ico { width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.07); color: var(--accent); }
+.cc-in-ico .ico { width: 14px; height: 14px; }
+.cc-dev { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.cc-dev-name { min-width: 0; font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-mini {
+  display: flex; align-items: center; gap: 5px; flex: none;
+  height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05); color: #d7e6ea; font-size: 10px; cursor: pointer;
+}
+.cc-mini:hover { background: rgba(255, 255, 255, 0.1); }
+.cc-mini .ico { width: 12px; height: 12px; }
+.cc-mute { align-self: flex-start; }
+.cc-sec { display: flex; flex-direction: column; gap: 8px; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.cc-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cc-seg-btn {
+  height: 28px; border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05); color: #cfe0e6; font-size: 10.5px; cursor: pointer;
+}
+.cc-seg-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.cc-seg-btn.on { background: var(--accent); border-color: var(--accent); color: #05121a; font-weight: 600; }
+.cc-sec-note { margin: 0; font-size: 9.5px; color: var(--text-dim); }
 .cc-slider-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-dim); }
 .cc-slider-head span { display: flex; align-items: center; gap: 6px; }
 .cc-slider-head b { color: var(--text); font-weight: 600; font-family: var(--mono); }
@@ -2573,6 +2620,8 @@ kbd {
 .cc-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); font-size: 11px; }
 .cc-row .ico { width: 15px; height: 15px; color: var(--accent); }
 .cc-row b { margin-left: auto; font-weight: 500; color: #cfe3e8; }
+.cc-row-btn { width: 100%; text-align: left; font: inherit; font-size: 11px; color: var(--text); cursor: pointer; }
+.cc-row-btn:hover { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); }
 .cc-foot { flex-wrap: wrap; }
 
 /* --- Réseau compact dans le panneau --- */

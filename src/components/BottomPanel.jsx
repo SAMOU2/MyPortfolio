@@ -1,20 +1,54 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile } from '../os/data.js';
+import { profile, listDir } from '../os/data.js';
 import ContextMenu from './ContextMenu.jsx';
+import CalendarDrop from './CalendarDrop.jsx';
 
 export default function BottomPanel() {
   const os = useOS();
   const [now, setNow] = useState(new Date());
   const [ctx, setCtx] = useState(null);
+  const [calOpen, setCalOpen] = useState(false);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
+    const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
 
+  /* le menu du panneau haut peut demander l'ouverture du calendrier */
+  useEffect(() => {
+    const open = () => setCalOpen(true);
+    document.addEventListener('samuel-os:calendar', open);
+    return () => document.removeEventListener('samuel-os:calendar', open);
+  }, []);
+
+  useEffect(() => {
+    if (!calOpen) return undefined;
+    const close = (e) => {
+      if (!e.target.closest('.cal-drop, .bottom-clock-btn')) setCalOpen(false);
+    };
+    const key = (e) => e.key === 'Escape' && setCalOpen(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [calOpen]);
+
   const wins = os.windows.filter((w) => w.ws === os.workspace);
+  const trashCount = listDir('/corbeille').length;
+  const timeStr = now.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: !os.prefs.clock24
+  });
+  const dateStr = now.toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
+  });
 
   return (
     <footer className="panel bottom">
@@ -71,20 +105,30 @@ export default function BottomPanel() {
 
       <div className="panel-right">
         <button
-          className="tray-btn"
+          className="tray-btn tray-trash"
           title="Corbeille"
           onClick={() => os.openApp('files', { path: '/corbeille' })}
         >
           <Icon name="trash" />
+          {trashCount > 0 && <span className="tray-count">{trashCount}</span>}
         </button>
         <span className="user-tag">
           <Icon name="user" />
           {profile.user}@{profile.host}
         </span>
-        <span className="bottom-clock">
-          {now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-        </span>
+        <button
+          className={'bottom-clock-btn' + (calOpen ? ' active' : '')}
+          onClick={() => setCalOpen((o) => !o)}
+          title={dateStr + ' · ' + timeStr}
+          aria-label="Date, heure et calendrier"
+          aria-expanded={calOpen}
+        >
+          <span className="bc-date">{dateStr}</span>
+          <b>{timeStr}</b>
+        </button>
       </div>
+
+      {calOpen && <CalendarDrop onClose={() => setCalOpen(false)} />}
 
       {ctx && (
         <ContextMenu

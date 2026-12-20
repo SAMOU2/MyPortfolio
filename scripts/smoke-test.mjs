@@ -696,8 +696,13 @@ try {
   log('\n12b. Panneaux et tiroirs');
   check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
   check(
-    !!$('.tray-pill .tray-battery') && !!$('.tray-pill .tray-clock') && !!$('.tray-pill .tray-more'),
-    'pastille : batterie, horloge et menu « toutes les commandes »'
+    !!$('.tray-pill .tray-battery') && !!$('.tray-pill .tray-more') && !$('.tray-pill .tray-clock'),
+    'pastille : batterie et menu « toutes les commandes » (horloge en bas)'
+  );
+  const bottomClock = $('.panel.bottom .bottom-clock-btn');
+  check(
+    !!bottomClock && /\d{2}:\d{2}/.test(bottomClock.textContent),
+    'date et heure réelles dans la barre du bas'
   );
   const moreBtn = $('.tray-more');
   click(moreBtn);
@@ -713,6 +718,16 @@ try {
   click(moreBtn);
   await wait(80);
   check(!$('.menu-more'), 'menu du panneau refermé');
+
+  /* le calendrier vit dans la barre du bas, le menu du panneau doit l'ouvrir */
+  click(moreBtn);
+  await wait(120);
+  click($$('.menu-more .drop-row').find((r) => /Calendrier/.test(r.textContent)));
+  await wait(160);
+  check(!!$('.panel.bottom .cal-drop'), 'calendrier ouvert depuis le menu du panneau');
+  if ($('.cal-close')) click($('.cal-close'));
+  await wait(140);
+  check(!$('.cal-drop'), 'calendrier refermé');
   const notifBtn = $$('.tray-btn').find((b) => b.title === 'Notifications');
   click(notifBtn);
   await wait(100);
@@ -722,7 +737,7 @@ try {
     'aucune fausse notification système (mise à jour, pare-feu)'
   );
   click(notifBtn);
-  const clockBtn = $('.tray-clock');
+  const clockBtn = $('.panel.bottom .bottom-clock-btn');
   click(clockBtn);
   await wait(100);
   check(!!$('.cal-drop'), 'calendrier');
@@ -973,9 +988,28 @@ try {
   check(!!cc, 'centre de contrôle ouvert');
   const ccText = cc ? cc.textContent : '';
   check(/Veilleuse/.test(ccText) && /Ne pas déranger/.test(ccText), 'tuiles veilleuse et ne pas déranger');
-  check(/Luminosité/.test(ccText) && /Son/.test(ccText), 'curseurs luminosité et son');
+  check(/Affichage/.test(ccText) && /Son/.test(ccText), 'curseurs affichage (luminosité) et son');
   check(/Batterie|secteur|Énergie/.test(ccText), 'état d’énergie réel affiché');
   check(/Profil d’alimentation/.test(ccText), 'profil d’alimentation lu sur le serveur');
+  check(cc.querySelectorAll('.cc-quick-btn').length === 4, 'quatre raccourcis réels dans le centre de contrôle');
+  check(!!cc.querySelector('.cc-slider-in .cc-in-ico'), 'curseurs avec icône intégrée (affichage, son)');
+  check(/Sortie audio/.test(ccText), 'périphérique de sortie audio réel affiché');
+  const segBtns = [...cc.querySelectorAll('.cc-seg-btn')];
+  check(
+    segBtns.length === 3 && segBtns.some((b) => /Équilibré/.test(b.textContent)),
+    'modes d’énergie proposés dans le centre de contrôle'
+  );
+  const perfSeg = segBtns.find((b) => /Performance/.test(b.textContent));
+  click(perfSeg);
+  await wait(140);
+  check(
+    JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').powerMode === 'boost',
+    'mode d’énergie réellement enregistré'
+  );
+  check(/toutes les 2 s/.test(cc.textContent), 'rythme réel des relevés affiché');
+  click(segBtns.find((b) => /Équilibré/.test(b.textContent)));
+  await wait(140);
+  check(/toutes les 6 s/.test(cc.textContent), 'retour au rythme équilibré');
 
   const nightTile = [...cc.querySelectorAll('.cc-tile')].find((t) => /Veilleuse/.test(t.textContent));
   click(nightTile);
@@ -1030,7 +1064,7 @@ try {
   click(ccBtn);
   await wait(120);
 
-  const clockBtn2 = $('.tray-clock');
+  const clockBtn2 = $('.panel.bottom .bottom-clock-btn');
   click(clockBtn2);
   await wait(140);
   const cal = $('.cal-drop');
