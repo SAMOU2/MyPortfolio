@@ -45,7 +45,8 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
   (Fichier, Édition, Affichage…) selon l'application, titre dynamique.
 - **Personnalisation** : Paramètres → thème (Echo, Breeze, Breeze Dark, Breeze Twilight,
-  Amber, Nord), 5 fonds d'écran, affichage des icônes du bureau, animations.
+  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, affichage des icônes du bureau,
+animations.
 - **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
 
 ## Applications
