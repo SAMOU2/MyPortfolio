@@ -131,7 +131,7 @@ const apps = {
     component: Files, menus: filesMenus
   },
   terminal: {
-    title: 'Terminal', icon: 'terminal', width: 900, height: 560, chip: 'MATE Terminal', group: 'Système',
+    title: 'Terminal', icon: 'terminal', width: 900, height: 560, chip: 'Kitty', group: 'Système',
     component: Terminal, menus: terminalMenus
   },
   projects: {
@@ -155,7 +155,7 @@ const apps = {
     component: Editor, keyOf: (args) => 'editor:' + ((args && args.path) || 'sans-titre'), menus: editorMenus
   },
   image: {
-    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, chip: 'Eye of MATE', group: 'Accessoires',
+    title: 'Visionneuse d’images', icon: 'image', width: 740, height: 600, chip: 'Gwenview', group: 'Accessoires',
     component: ImageViewer, keyOf: (args) => 'image:' + ((args && args.src) || 'default'), menus: imageMenus
   },
   assistant: {
@@ -163,7 +163,7 @@ const apps = {
     component: Assistant
   },
   system: {
-    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, chip: 'MATE System Monitor', group: 'Système',
+    title: 'Moniteur système', icon: 'chart', width: 980, height: 660, chip: 'Plasma System Monitor', group: 'Système',
     component: SystemApp
   },
   settings: {

@@ -14,7 +14,7 @@ export default function About({ win }) {
   return (
     <div className="about">
       <aside className="about-side">
-        <img src="/assets/parrot.png" alt="Logo Samuel OS" className="about-logo" />
+        <img src="/assets/parrot-75.png" alt="Logo Samuel OS" className="about-logo" />
         <h2>Samuel OS</h2>
         <p className="about-version">Version {system.version}</p>
         <p className="about-distro">{system.distro}</p>
@@ -38,7 +38,8 @@ export default function About({ win }) {
           <h1>Un portfolio, présenté comme un système d’exploitation.</h1>
           <p>
             Bienvenue sur <b>Samuel OS</b> : une mise en scène interactive du portfolio de{' '}
-            <b>{profile.fullName}</b>, inspirée de <b>Parrot GNU/Linux</b>. Le démarrage, le bureau,
+            <b>{profile.fullName}</b>, inspirée de <b>ParrotOS 7.5 « Echo »</b> (KDE Plasma 6.8,
+            noyau 7.2.11). Le démarrage, le bureau,
             le terminal et les applications sont entièrement navigables — tout en restant un site web
             réalisé avec <b>React</b> et une API <b>Express</b>.
           </p>
@@ -96,7 +97,7 @@ export default function About({ win }) {
         </section>
 
         <p className="about-legal">
-          Projet personnel de fan, non affilié à Parrot Security. Le logo Parrot est utilisé comme
+          Projet personnel de fan, non affilié à Parrot Security. Le logo ParrotOS 7.5 est utilisé comme
           icône du système dans un cadre de démonstration. Toutes les données affichées sont celles
           du portfolio de {profile.fullName}.
         </p>

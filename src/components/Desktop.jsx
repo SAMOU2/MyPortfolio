@@ -32,6 +32,22 @@ export default function Desktop() {
         seen = false;
       }
       if (!seen) os.openApp('welcome');
+      try {
+        if (sessionStorage.getItem('samuel-os:release75') !== '1') {
+          sessionStorage.setItem('samuel-os:release75', '1');
+          setTimeout(
+            () =>
+              os.toast(
+                'ParrotOS 7.5 est disponible',
+                'Noyau 7.2.11 · KDE Plasma 6.8 — votre système est à jour.',
+                'info'
+              ),
+            700
+          );
+        }
+      } catch {
+        /* stockage indisponible */
+      }
     }, 550);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,7 +82,7 @@ export default function Desktop() {
       {entering && (
         <div className="entry-bird" aria-hidden="true">
           <span className="entry-trail" />
-          <img src="/assets/parrot.png" alt="" />
+          <img src="/assets/parrot-75.png" alt="" />
         </div>
       )}
 
@@ -160,7 +176,7 @@ export default function Desktop() {
       )}
 
       <div className="desktop-watermark" aria-hidden="true">
-        <img src="/assets/parrot.png" alt="" />
+        <img src="/assets/parrot-75.png" alt="" />
         <span>Samuel OS 1.0 · Parrot GNU/Linux</span>
       </div>
     </div>

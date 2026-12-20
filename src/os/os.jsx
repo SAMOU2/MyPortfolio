@@ -16,17 +16,26 @@ export const useOS = () => useContext(OSContext);
 const PREFS_KEY = 'samuel-os:prefs';
 const DEFAULT_PREFS = {
   theme: 'echo',
-  wallpaper: 'neon',
+  wallpaper: 'parrot75',
   showIcons: true,
   animations: true,
   blur: true,
-  clock24: true
+  clock24: true,
+  v: 2
 };
+
+/* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
+const PREFS_VERSION = 2;
 
 function loadPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS };
+    if (!raw) return { ...DEFAULT_PREFS };
+    const saved = JSON.parse(raw);
+    if (saved.v !== PREFS_VERSION) {
+      return { ...DEFAULT_PREFS, ...saved, theme: 'echo', wallpaper: 'parrot75', v: PREFS_VERSION };
+    }
+    return { ...DEFAULT_PREFS, ...saved };
   } catch {
     return { ...DEFAULT_PREFS };
   }
@@ -174,7 +183,7 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
   }, [prefs]);
 
   const setPrefs = useCallback((patch) => {
-    setPrefsState((prev) => ({ ...prev, ...patch }));
+    setPrefsState((prev) => ({ ...prev, ...patch, v: PREFS_VERSION }));
   }, []);
 
   const resetPrefs = useCallback(() => setPrefsState({ ...DEFAULT_PREFS }), []);

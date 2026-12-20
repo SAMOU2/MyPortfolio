@@ -2,17 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { system, projects, profile } from '../os/data.js';
 
 const ENTRIES = [
-  { label: 'Parrot GNU/Linux', sub: 'with Linux 6.8.0-45parrot1-amd64' },
-  { label: 'Parrot GNU/Linux (recovery mode)', sub: 'with Linux 6.8.0-45parrot1-amd64' },
+  { label: 'ParrotOS 7.5 « Echo »', sub: 'with Linux 7.2.11-parrot1-amd64' },
+  { label: 'ParrotOS 7.5 (recovery mode)', sub: 'with Linux 7.2.11-parrot1-amd64' },
   { label: 'Memory test (memtest86+)', sub: 'test de la mémoire vive' },
   { label: 'Démarrer le portfolio (démarrage rapide)', sub: 'passer les animations', fast: true }
 ];
 
 const KERNEL = [
-  ['0.000000', 'Linux version 6.8.0-45parrot1-amd64 (build@parrot) (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC Parrot 6.2'],
-  ['0.000000', 'Command line: BOOT_IMAGE=/boot/vmlinuz-6.8.0-45parrot1-amd64 root=UUID=9f3c-4a21 ro quiet splash'],
+  ['0.000000', 'Linux version 7.2.11-parrot1-amd64 (build@parrot) (gcc 14.2.0) #1 SMP PREEMPT_DYNAMIC ParrotOS 7.5'],
+  ['0.000000', 'Command line: BOOT_IMAGE=/boot/vmlinuz-7.2.11-parrot1-amd64 root=UUID=9f3c-4a21 ro quiet splash'],
   ['0.024318', 'Memory: 16 GiB available · 8 CPUs activated'],
-  ['0.112840', 'ACPI: Core revision 20230628 · ACPI BIOS 6.2'],
+  ['0.112840', 'ACPI: Core revision 20230628 · ACPI BIOS 7.5'],
   ['0.301552', 'pci 0000:00:1f.3: audio device enabled'],
   ['0.582110', 'usb 1-1: new high-speed USB device number 2 using xhci_hcd'],
   ['0.910035', 'EXT4-fs (nvme0n1p2): mounted filesystem with ordered data mode'],
@@ -26,7 +26,7 @@ const KERNEL = [
   ['OK', 'Started Parrot Updater Service'],
   ['OK', 'Started Samuel Portfolio API (Express)'],
   ['OK', 'Started React Desktop Session'],
-  ['OK', 'Started MATE Display Manager'],
+  ['OK', 'Started SDDM Display Manager'],
   ['OK', 'Reached target Graphical Interface'],
   ['OK', 'Started Login Service']
 ];
@@ -34,7 +34,7 @@ const KERNEL = [
 const SPLASH_STEPS = [
   'Chargement du profil de Samuel…',
   'Montage de /home/samuel…',
-  'Initialisation du bureau MATE…',
+  'Initialisation de KDE Plasma 6.8…',
   'Connexion au serveur Express…',
   'Préparation des 7 projets…',
   'Prêt.'
@@ -157,10 +157,10 @@ export default function Boot({ onDone }) {
       {stage === 'grub' && (
         <div className="grub">
           <div className="grub-head">
-            <img src="/assets/parrot.png" alt="" className="grub-logo" />
+            <img src="/assets/parrot-75.png" alt="" className="grub-logo" />
             <div className="grub-titles">
               <strong>GNU GRUB version 2.12</strong>
-              <span>Parrot GNU/Linux 6.2 — {system.kernel}</span>
+              <span>ParrotOS 7.5 “Echo” — {system.kernel}</span>
             </div>
           </div>
           <ul className="grub-menu">
@@ -214,10 +214,10 @@ export default function Boot({ onDone }) {
           <div className="splash-glow" />
           <div className="splash-bird">
             <span className="splash-trail" aria-hidden="true" />
-            <img src="/assets/parrot.png" alt="Parrot OS" className="splash-logo" />
+            <img src="/assets/parrot-75.png" alt="Parrot OS" className="splash-logo" />
           </div>
-          <h1 className="splash-title">Samuel OS</h1>
-          <p className="splash-sub">Parrot GNU/Linux 6.2 “Lorikeet” · {profile.fullName}</p>
+          <h1 className="splash-title">ParrotOS 7.5</h1>
+          <p className="splash-sub">Echo · KDE Plasma 6.8 · {profile.fullName}</p>
           <div className="splash-bar">
             <span style={{ width: progress + '%' }} />
           </div>

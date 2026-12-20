@@ -16,20 +16,6 @@ export default function BottomPanel() {
 
   return (
     <footer className="panel bottom">
-      <div className="ws-list" aria-label="Espaces de travail">
-        {[1, 2, 3, 4].map((n) => (
-          <button
-            key={n}
-            className={'ws-btn' + (os.workspace === n ? ' active' : '')}
-            onClick={() => os.setWorkspace(n)}
-            title={'Espace de travail ' + n}
-          >
-            {n}
-            {os.windows.some((w) => w.ws === n) && <i className="ws-dot" />}
-          </button>
-        ))}
-      </div>
-
       <button
         className="panel-mini"
         onClick={() => os.minimizeAll(os.workspace)}

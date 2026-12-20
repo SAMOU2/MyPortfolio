@@ -48,7 +48,7 @@ export default function Settings({ win }) {
           </button>
         ))}
         <div className="set-side-foot">
-          <img src="/assets/parrot.png" alt="" />
+          <img src="/assets/parrot-75.png" alt="" />
           <div>
             <b>Samuel OS</b>
             <span>{system.distro}</span>
@@ -148,7 +148,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Bureau</h2>
-              <p>Comportement de la session MATE de Samuel OS.</p>
+              <p>Comportement de la session KDE Plasma de Samuel OS.</p>
             </header>
             <div className="set-block">
               <div className="set-row toggle">

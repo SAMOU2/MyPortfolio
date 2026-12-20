@@ -82,6 +82,7 @@ const vc = new VirtualConsole();
 vc.on('jsdomError', (e) => errors.push('jsdom: ' + (e.stack || e.message)));
 vc.on('error', (...args) => errors.push('console.error: ' + args.join(' ')));
 
+
 const dom = new JSDOM(
   `<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body>
    <div id="root"></div><script>${stubs}\n${code}</script></body></html>`,
@@ -128,6 +129,17 @@ try {
   await wait(1200);
   check(!!$('.desktop'), 'bureau affiché');
   check($$('.dicon').length >= 8, 'icônes du bureau');
+  check(($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'), 'fond ParrotOS 7.5 par défaut');
+  check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
+  check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
+  await wait(1500);
+  const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
+  check(releaseToast.includes('ParrotOS 7.5'), 'notification de sortie 7.5');
+  check(
+    (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
+    'accent cyan ParrotOS 7.5'
+  );
+  check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('parrot-75'), 'logo 7.5 dans le panneau');
 
   log('\n3. Fenêtre de bienvenue');
   await wait(900);
@@ -213,7 +225,7 @@ try {
   key(input, 'Enter');
   await wait(80);
   out = term.querySelector('.term-out').textContent;
-  check(out.includes('Parrot GNU/Linux') && out.includes('samuel@parrot'), 'commande neofetch');
+  check(out.includes('ParrotOS 7.5') && out.includes('samuel@parrot'), 'commande neofetch');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);
@@ -426,6 +438,8 @@ try {
   click(ws1);
   await wait(100);
   check($$('.win').length > 0, 'retour au bureau 1');
+  const ctls = $('.win .win-ctls');
+  check(!!ctls && ctls.lastElementChild?.classList.contains('close'), 'contrôles de fenêtre à droite (Breeze)');
 
   log('\n16. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
