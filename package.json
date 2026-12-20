@@ -1,0 +1,31 @@
+{
+  "name": "samuel-os",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Portfolio de MEGHARBA SAMOU présenté comme un système d'exploitation Parrot GNU/Linux — React + Express",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c green,cyan \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:web": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "preview": "npm run build && npm start",
+    "test": "node scripts/smoke-test.mjs",
+    "check": "npm run build && npm test"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "concurrently": "^9.0.1",
+    "jsdom": "^31.3.0",
+    "vite": "^5.4.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

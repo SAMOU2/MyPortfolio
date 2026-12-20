@@ -1,0 +1,292 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState
+} from 'react';
+import { initialNotifications, themes, wallpapers } from './data.js';
+
+const OSContext = createContext(null);
+export const useOS = () => useContext(OSContext);
+
+const PREFS_KEY = 'samuel-os:prefs';
+const DEFAULT_PREFS = {
+  theme: 'echo',
+  wallpaper: 'neon',
+  showIcons: true,
+  animations: true,
+  blur: true,
+  clock24: true
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+export const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 760;
+
+export function openExternal(url) {
+  if (!url) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+let toastSeq = 0;
+
+function windowsReducer(state, action) {
+  switch (action.type) {
+    case 'open': {
+      const { appId, meta, args = {}, opts = {}, vw, vh, ws } = action;
+      const key = meta.keyOf ? meta.keyOf(args) : appId;
+      const existingIndex = state.wins.findIndex((w) => w.key === key);
+      const z = state.z + 1;
+
+      if (existingIndex !== -1) {
+        const wins = state.wins.slice();
+        wins[existingIndex] = {
+          ...wins[existingIndex],
+          args,
+          minimized: false,
+          z
+        };
+        return { ...state, wins, z };
+      }
+
+      const mobile = vw < 760;
+      const topH = 32;
+      const botH = 44;
+      const w = Math.max(360, Math.min(opts.w || meta.width || 900, vw - 24));
+      const h = Math.max(280, Math.min(opts.h || meta.height || 580, vh - topH - botH - 16));
+      let x = Math.round((vw - w) / 2) + ((state.seq % 4) * 26) - 40;
+      let y = Math.round(topH + (vh - topH - botH - h) / 2) + ((state.seq % 4) * 20) - 30;
+      if (typeof opts.x === 'number') x = opts.x;
+      if (typeof opts.y === 'number') y = opts.y;
+      x = Math.max(6, Math.min(x, vw - w - 6));
+      y = Math.max(topH + 6, Math.min(y, vh - botH - h - 6));
+
+      const rect = mobile
+        ? { x: 4, y: topH + 4, w: vw - 8, h: vh - topH - botH - 8 }
+        : { x, y, w, h };
+
+      const win = {
+        id: 'w' + (state.seq + 1),
+        key,
+        appId,
+        args,
+        ...rect,
+        z,
+        minimized: false,
+        maximized: mobile,
+        ws,
+        title: meta.title
+      };
+
+      return { wins: [...state.wins, win], z, seq: state.seq + 1 };
+    }
+    case 'close':
+      return { ...state, wins: state.wins.filter((w) => w.id !== action.id) };
+    case 'close-all':
+      return { ...state, wins: state.wins.filter((w) => w.ws !== action.ws) };
+    case 'focus': {
+      const z = state.z + 1;
+      return {
+        ...state,
+        z,
+        wins: state.wins.map((w) =>
+          w.id === action.id ? { ...w, z, minimized: false } : w
+        )
+      };
+    }
+    case 'minimize':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.id === action.id ? { ...w, minimized: true } : w))
+      };
+    case 'restore':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.id === action.id ? { ...w, minimized: false } : w))
+      };
+    case 'toggle-max':
+      return {
+        ...state,
+        wins: state.wins.map((w) =>
+          w.id === action.id ? { ...w, maximized: !w.maximized } : w
+        )
+      };
+    case 'rect':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.id === action.id ? { ...w, ...action.rect } : w))
+      };
+    case 'title':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.id === action.id ? { ...w, title: action.title } : w))
+      };
+    case 'args':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.id === action.id ? { ...w, args: action.args } : w))
+      };
+    case 'minimize-all':
+      return {
+        ...state,
+        wins: state.wins.map((w) => (w.ws === action.ws ? { ...w, minimized: true } : w))
+      };
+    default:
+      return state;
+  }
+}
+
+export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, onSleep }) {
+  const [state, dispatch] = useReducer(windowsReducer, { wins: [], z: 100, seq: 0 });
+  const [workspace, setWorkspace] = useState(1);
+  const [prefs, setPrefsState] = useState(loadPrefs);
+  const [toasts, setToasts] = useState([]);
+  const [notifications, setNotifications] = useState(initialNotifications);
+  const timers = useRef({});
+  const workRef = useRef(workspace);
+  workRef.current = workspace;
+
+  /* thème & options d'affichage */
+  useEffect(() => {
+    const theme = themes.find((t) => t.id === prefs.theme) || themes[0];
+    const root = document.documentElement;
+    root.dataset.theme = theme.id;
+    root.style.setProperty('--accent', theme.accent);
+    root.style.setProperty('--accent-2', theme.accent2);
+    root.classList.toggle('no-anim', !prefs.animations);
+    root.classList.toggle('no-blur', !prefs.blur);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [prefs]);
+
+  const setPrefs = useCallback((patch) => {
+    setPrefsState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const resetPrefs = useCallback(() => setPrefsState({ ...DEFAULT_PREFS }), []);
+
+  const openApp = useCallback(
+    (appId, args = {}, opts = {}) => {
+      const meta = registry[appId];
+      if (!meta) {
+        console.warn('Application inconnue :', appId);
+        return;
+      }
+      dispatch({
+        type: 'open',
+        appId,
+        meta,
+        args,
+        opts,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        ws: workRef.current
+      });
+    },
+    [registry]
+  );
+
+  const closeWindow = useCallback((id) => dispatch({ type: 'close', id }), []);
+  const focusWindow = useCallback((id) => dispatch({ type: 'focus', id }), []);
+  const minimizeWindow = useCallback((id) => dispatch({ type: 'minimize', id }), []);
+  const restoreWindow = useCallback((id) => dispatch({ type: 'restore', id }), []);
+  const toggleMaximize = useCallback((id) => dispatch({ type: 'toggle-max', id }), []);
+  const moveWindow = useCallback(
+    (id, rect) => dispatch({ type: 'rect', id, rect }),
+    []
+  );
+  const setWindowTitle = useCallback((id, title) => dispatch({ type: 'title', id, title }), []);
+  const setWindowArgs = useCallback((id, args) => dispatch({ type: 'args', id, args }), []);
+  const closeAll = useCallback((ws) => dispatch({ type: 'close-all', ws }), []);
+  const minimizeAll = useCallback((ws) => dispatch({ type: 'minimize-all', ws }), []);
+
+  const toast = useCallback((title, body, icon = 'info') => {
+    const id = ++toastSeq;
+    setToasts((list) => [...list.slice(-4), { id, title, body, icon }]);
+    window.clearTimeout(timers.current[id]);
+    timers.current[id] = window.setTimeout(() => {
+      setToasts((list) => list.filter((t) => t.id !== id));
+      delete timers.current[id];
+    }, 4600);
+  }, []);
+
+  const notify = useCallback(
+    (n) => {
+      const entry = {
+        id: 'n' + Date.now() + Math.random().toString(16).slice(2, 6),
+        time: 'à l’instant',
+        icon: 'info',
+        ...n
+      };
+      setNotifications((list) => [entry, ...list]);
+      toast(entry.title, entry.body, entry.icon);
+    },
+    [toast]
+  );
+
+  const clearNotifications = useCallback(() => setNotifications([]), []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(timers.current).forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  const focusedId = useMemo(() => {
+    const list = state.wins.filter((w) => !w.minimized && w.ws === workspace);
+    if (!list.length) return null;
+    return list.reduce((a, b) => (a.z > b.z ? a : b)).id;
+  }, [state.wins, workspace]);
+
+  const value = {
+    registry,
+    windows: state.wins,
+    workspace,
+    setWorkspace,
+    focusedId,
+    openApp,
+    closeWindow,
+    focusWindow,
+    minimizeWindow,
+    restoreWindow,
+    toggleMaximize,
+    moveWindow,
+    setWindowTitle,
+    setWindowArgs,
+    closeAll,
+    minimizeAll,
+    prefs,
+    setPrefs,
+    resetPrefs,
+    toasts,
+    toast,
+    notifications,
+    notify,
+    clearNotifications,
+    themes,
+    wallpapers,
+    openExternal,
+    lock: onLock,
+    powerOff: onPowerOff,
+    restart: onRestart,
+    sleep: onSleep
+  };
+
+  return <OSContext.Provider value={value}>{children}</OSContext.Provider>;
+}
+
+export default OSProvider;

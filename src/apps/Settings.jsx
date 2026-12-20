@@ -1,0 +1,232 @@
+import React, { useEffect, useState } from 'react';
+import Icon from '../os/icons.jsx';
+import { useOS } from '../os/os.jsx';
+import { system, themes, wallpapers } from '../os/data.js';
+
+const SECTIONS = [
+  { id: 'appearance', label: 'Apparence', icon: 'palette' },
+  { id: 'wallpaper', label: 'Fond d’écran', icon: 'image' },
+  { id: 'desktop', label: 'Bureau', icon: 'monitor' },
+  { id: 'about', label: 'À propos', icon: 'info' }
+];
+
+function Toggle({ on, onClick }) {
+  return (
+    <button
+      className="switch-row"
+      onClick={onClick}
+      aria-pressed={on}
+      type="button"
+    >
+      <span className={'switch' + (on ? ' on' : '')}><i /></span>
+    </button>
+  );
+}
+
+export default function Settings({ win }) {
+  const os = useOS();
+  const { prefs, setPrefs, resetPrefs } = os;
+  const [section, setSection] = useState('appearance');
+
+  useEffect(() => {
+    os.setWindowTitle(win.id, 'Paramètres — Apparence');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
+
+  return (
+    <div className="set">
+      <aside className="set-side">
+        <div className="set-side-title">Paramètres</div>
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            className={'set-nav' + (section === s.id ? ' active' : '')}
+            onClick={() => setSection(s.id)}
+          >
+            <Icon name={s.icon} />
+            {s.label}
+          </button>
+        ))}
+        <div className="set-side-foot">
+          <img src="/assets/parrot.png" alt="" />
+          <div>
+            <b>Samuel OS</b>
+            <span>{system.distro}</span>
+          </div>
+        </div>
+      </aside>
+
+      <div className="set-main">
+        {section === 'appearance' && (
+          <>
+            <header className="set-head">
+              <h2>Thème global</h2>
+              <p>Choisissez l’apparence de Samuel OS. Le thème s’applique immédiatement.</p>
+            </header>
+            <div className="theme-grid">
+              {themes.map((t) => (
+                <button
+                  key={t.id}
+                  className={'theme-card' + (prefs.theme === t.id ? ' active' : '')}
+                  onClick={() => setPrefs({ theme: t.id })}
+                >
+                  <span className="theme-prev" style={{ background: t.bg }}>
+                    <span className="tp-bar" style={{ background: t.accent }} />
+                    <span className="tp-win" style={{ borderColor: t.accent + 'aa' }}>
+                      <span className="tp-side" style={{ background: t.accent + '2e' }} />
+                      <span className="tp-body">
+                        <i style={{ background: t.accent }} />
+                        <i style={{ background: t.accent2 }} />
+                        <i style={{ background: t.accent + '66' }} />
+                      </span>
+                    </span>
+                    <span className="tp-dock" style={{ background: t.accent + '44' }} />
+                  </span>
+                  <span className="theme-meta">
+                    <b>{t.name}</b>
+                    <small>{t.desc}</small>
+                  </span>
+                  {prefs.theme === t.id && (
+                    <span className="theme-check"><Icon name="check" /></span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="set-block">
+              <h3>Couleurs d’accent</h3>
+              <div className="set-row">
+                <span className="set-key">Accent principal</span>
+                <span className="swatch" style={{ background: 'var(--accent)' }} />
+                <span className="set-val">var(--accent)</span>
+              </div>
+              <div className="set-row">
+                <span className="set-key">Accent secondaire</span>
+                <span className="swatch" style={{ background: 'var(--accent-2)' }} />
+                <span className="set-val">var(--accent-2)</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        {section === 'wallpaper' && (
+          <>
+            <header className="set-head">
+              <h2>Fond d’écran</h2>
+              <p>Sélectionnez un fond pour le bureau. L’aperçu est instantané.</p>
+            </header>
+            <div className="wp-grid">
+              {wallpapers.map((w) => (
+                <button
+                  key={w.id}
+                  className={'wp-card' + (prefs.wallpaper === w.id ? ' active' : '')}
+                  onClick={() => setPrefs({ wallpaper: w.id })}
+                >
+                  <span
+                    className="wp-prev"
+                    style={{ background: w.css, backgroundSize: 'cover' }}
+                  />
+                  <span className="wp-name">{w.name}</span>
+                  {prefs.wallpaper === w.id && (
+                    <span className="theme-check"><Icon name="check" /></span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="set-block">
+              <h3>Réinitialiser l’apparence</h3>
+              <p className="muted">
+                Revient au thème Echo et au fond « Neon Parrot » d’origine.
+              </p>
+              <button className="btn btn-ghost" onClick={() => setPrefs({ theme: 'echo', wallpaper: 'neon' })}>
+                <Icon name="refresh" /> Restaurer l’apparence par défaut
+              </button>
+            </div>
+          </>
+        )}
+
+        {section === 'desktop' && (
+          <>
+            <header className="set-head">
+              <h2>Bureau</h2>
+              <p>Comportement de la session MATE de Samuel OS.</p>
+            </header>
+            <div className="set-block">
+              <div className="set-row toggle">
+                <span>
+                  <b>Icônes du bureau</b>
+                  <small>Afficher les raccourcis sur le fond d’écran</small>
+                </span>
+                <Toggle on={prefs.showIcons} onClick={() => setPrefs({ showIcons: !prefs.showIcons })} />
+              </div>
+              <div className="set-row toggle">
+                <span>
+                  <b>Animations</b>
+                  <small>Transitions des fenêtres et effets visuels</small>
+                </span>
+                <Toggle on={prefs.animations} onClick={() => setPrefs({ animations: !prefs.animations })} />
+              </div>
+              <div className="set-row toggle">
+                <span>
+                  <b>Effet de flou</b>
+                  <small>Transparence floutée des panneaux et fenêtres</small>
+                </span>
+                <Toggle on={prefs.blur} onClick={() => setPrefs({ blur: !prefs.blur })} />
+              </div>
+              <div className="set-row toggle">
+                <span>
+                  <b>Horloge 24 heures</b>
+                  <small>Format de l’heure dans la barre supérieure</small>
+                </span>
+                <Toggle on={prefs.clock24} onClick={() => setPrefs({ clock24: !prefs.clock24 })} />
+              </div>
+            </div>
+            <div className="set-block">
+              <h3>Réinitialisation</h3>
+              <p className="muted">Restaure tous les réglages par défaut de la session.</p>
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  resetPrefs();
+                  os.toast('Paramètres réinitialisés', 'Les réglages d’origine sont restaurés.', 'refresh');
+                }}
+              >
+                <Icon name="refresh" /> Tout réinitialiser
+              </button>
+            </div>
+          </>
+        )}
+
+        {section === 'about' && (
+          <>
+            <header className="set-head">
+              <h2>À propos</h2>
+              <p>Informations sur la session et sur ce portfolio.</p>
+            </header>
+            <div className="set-block">
+              <dl className="sys-info">
+                <div><dt>Nom du système</dt><dd>{system.name} {system.version}</dd></div>
+                <div><dt>Distribution</dt><dd>{system.distro}</dd></div>
+                <div><dt>Base</dt><dd>{system.base}</dd></div>
+                <div><dt>Noyau</dt><dd>{system.kernel}</dd></div>
+                <div><dt>Bureau</dt><dd>{system.desktop}</dd></div>
+                <div><dt>Session</dt><dd>{system.stack}</dd></div>
+              </dl>
+            </div>
+            <div className="set-block">
+              <button className="btn btn-primary" onClick={() => os.openApp('about')}>
+                <Icon name="info" /> Ouvrir « À propos de Samuel OS »
+              </button>
+            </div>
+          </>
+        )}
+
+        <footer className="set-foot">
+          <span>Les réglages sont enregistrés dans votre navigateur.</span>
+          <button className="link-btn" onClick={() => os.toast('Thème : ' + prefs.theme, 'Fond : ' + prefs.wallpaper, 'palette')}>
+            Détails actuels
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

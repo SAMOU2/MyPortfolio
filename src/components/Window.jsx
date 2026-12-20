@@ -1,0 +1,169 @@
+import React, { useEffect, useRef, useState } from 'react';
+import Icon from '../os/icons.jsx';
+import { useOS } from '../os/os.jsx';
+
+export default function Window({ win }) {
+  const os = useOS();
+  const meta = os.registry[win.appId];
+  const Component = meta && meta.component;
+  const [menuIndex, setMenuIndex] = useState(null);
+  const drag = useRef(null);
+  const resizing = useRef(null);
+  const raf = useRef(0);
+  const isActive = os.focusedId === win.id;
+
+  const menus = typeof meta?.menus === 'function' ? meta.menus(os, win) : meta?.menus;
+
+  useEffect(() => {
+    if (menuIndex === null) return;
+    const close = (e) => {
+      if (!e.target.closest('.win-menu-wrap')) setMenuIndex(null);
+    };
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
+  }, [menuIndex]);
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  const startDrag = (e) => {
+    if (e.button !== 0 || e.target.closest('button') || win.maximized) return;
+    if (window.innerWidth < 760) return;
+    e.preventDefault();
+    os.focusWindow(win.id);
+    drag.current = { sx: e.clientX, sy: e.clientY, x: win.x, y: win.y };
+    document.body.classList.add('dragging');
+    const move = (ev) => {
+      if (!drag.current) return;
+      const dx = ev.clientX - drag.current.sx;
+      const dy = ev.clientY - drag.current.sy;
+      const x = Math.max(-win.w + 90, Math.min(drag.current.x + dx, window.innerWidth - 90));
+      const y = Math.max(32, Math.min(drag.current.y + dy, window.innerHeight - 70));
+      cancelAnimationFrame(raf.current);
+      raf.current = requestAnimationFrame(() => os.moveWindow(win.id, { x, y }));
+    };
+    const up = () => {
+      drag.current = null;
+      document.body.classList.remove('dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const startResize = (e) => {
+    if (e.button !== 0 || win.maximized || window.innerWidth < 760) return;
+    e.preventDefault();
+    e.stopPropagation();
+    os.focusWindow(win.id);
+    resizing.current = { sx: e.clientX, sy: e.clientY, w: win.w, h: win.h };
+    const move = (ev) => {
+      if (!resizing.current) return;
+      const w = Math.max(380, Math.min(resizing.current.w + ev.clientX - resizing.current.sx, window.innerWidth - win.x - 6));
+      const h = Math.max(260, Math.min(resizing.current.h + ev.clientY - resizing.current.sy, window.innerHeight - win.y - 56));
+      cancelAnimationFrame(raf.current);
+      raf.current = requestAnimationFrame(() => os.moveWindow(win.id, { w, h }));
+    };
+    const up = () => {
+      resizing.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const runItem = (item) => {
+    setMenuIndex(null);
+    if (item.action === 'close') os.closeWindow(win.id);
+    else if (item.action === 'min') os.minimizeWindow(win.id);
+    else if (item.action === 'max') os.toggleMaximize(win.id);
+    else if (typeof item.run === 'function') item.run({ os, win });
+    else if (item.app) os.openApp(item.app, item.args || {});
+  };
+
+  if (!meta) return null;
+
+  return (
+    <section
+      className={
+        'win app-' + win.appId +
+        (isActive ? ' focused' : '') +
+        (win.maximized ? ' max' : '') +
+        (win.minimized ? ' minimized' : '')
+      }
+      style={{
+        left: win.x,
+        top: win.y,
+        width: win.w,
+        height: win.h,
+        zIndex: win.z
+      }}
+      onPointerDown={() => os.focusWindow(win.id)}
+      role="dialog"
+      aria-label={win.title || meta.title}
+    >
+      <header
+        className="win-bar"
+        onPointerDown={startDrag}
+        onDoubleClick={(e) => {
+          if (!e.target.closest('button')) os.toggleMaximize(win.id);
+        }}
+      >
+        <div className="win-ctls">
+          <button className="ctl close" title="Fermer" onClick={() => os.closeWindow(win.id)} />
+          <button className="ctl min" title="Réduire" onClick={() => os.minimizeWindow(win.id)} />
+          <button className="ctl max" title="Agrandir" onClick={() => os.toggleMaximize(win.id)} />
+        </div>
+        <div className="win-heading">
+          <span className="win-heading-ico">
+            <Icon name={meta.icon || 'window'} />
+          </span>
+          <span className="win-title">{win.title || meta.title}</span>
+        </div>
+        <div className="win-extra">
+          <span className="win-chip">{meta.chip || 'MATE'}</span>
+        </div>
+      </header>
+
+      {menus && menus.length > 0 && (
+        <div className="win-menu">
+          {menus.map((m, i) => (
+            <div className="win-menu-wrap" key={m.label}>
+              <button
+                className={'win-menu-item' + (menuIndex === i ? ' open' : '')}
+                onClick={() => setMenuIndex(menuIndex === i ? null : i)}
+              >
+                {m.label}
+              </button>
+              {menuIndex === i && (
+                <div className="app-menu">
+                  {m.items.map((item, k) =>
+                    item.sep ? (
+                      <div className="app-menu-sep" key={'sep' + k} />
+                    ) : (
+                      <button
+                        key={item.label}
+                        className={'app-menu-row' + (item.disabled ? ' disabled' : '')}
+                        disabled={item.disabled}
+                        onClick={() => runItem(item)}
+                      >
+                        <span>{item.label}</span>
+                        {item.shortcut && <kbd>{item.shortcut}</kbd>}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="win-body">
+        <Component win={win} />
+      </div>
+      <div className="win-resize" onPointerDown={startResize} aria-hidden="true" />
+    </section>
+  );
+}

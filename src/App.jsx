@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { OSProvider } from './os/os.jsx';
+import registry from './apps/index.jsx';
+import Boot from './components/Boot.jsx';
+import Login from './components/Login.jsx';
+import Desktop from './components/Desktop.jsx';
+import { OffScreen, SleepScreen } from './components/PowerScreen.jsx';
+
+export default function App() {
+  const params = new URLSearchParams(window.location.search);
+  const [stage, setStage] = useState(() => (params.get('boot') === '0' ? 'login' : 'boot'));
+  const [locked, setLocked] = useState(false);
+  const [power, setPower] = useState(null);
+
+  const restart = () => {
+    try {
+      sessionStorage.removeItem('samuel-os:booted');
+      sessionStorage.removeItem('samuel-os:welcome');
+    } catch {
+      /* stockage indisponible */
+    }
+    window.location.reload();
+  };
+
+  return (
+    <OSProvider
+      registry={registry}
+      onLock={() => setLocked(true)}
+      onPowerOff={() => setPower('off')}
+      onRestart={restart}
+      onSleep={() => setPower('sleep')}
+    >
+      {stage === 'boot' && <Boot onDone={() => setStage('login')} />}
+      {stage === 'login' && <Login onLogin={() => setStage('desktop')} />}
+      {stage === 'desktop' && <Desktop />}
+
+      {locked && stage === 'desktop' && (
+        <div className="overlay-layer">
+          <Login locked onLogin={() => setLocked(false)} />
+        </div>
+      )}
+
+      {power === 'off' && (
+        <div className="overlay-layer">
+          <OffScreen />
+        </div>
+      )}
+
+      {power === 'sleep' && (
+        <div className="overlay-layer">
+          <SleepScreen onWake={() => setPower(null)} />
+        </div>
+      )}
+    </OSProvider>
+  );
+}

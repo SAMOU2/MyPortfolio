@@ -1,0 +1,395 @@
+/* Test de fumée : démarre l'app dans jsdom et clique dans le bureau.
+   Usage : node scripts/smoke-test.mjs
+   Ce script n'est pas inclus dans le build de production. */
+import * as esbuild from 'esbuild';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const bundle = await esbuild.build({
+  entryPoints: ['src/main.jsx'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  jsx: 'automatic',
+  target: 'es2020',
+  loader: { '.css': 'empty' },
+  define: { 'process.env.NODE_ENV': '"development"' },
+  logLevel: 'silent'
+});
+const code = bundle.outputFiles[0].text;
+
+const stubs = `
+  window.__errors = [];
+  window.addEventListener('error', (e) => window.__errors.push(String(e.message)));
+  window.addEventListener('unhandledrejection', (e) => window.__errors.push('promise: ' + e.reason));
+  const ctxStub = new Proxy({}, {
+    get: (t, key) => {
+      if (key === 'createLinearGradient') return () => ({ addColorStop() {} });
+      if (key === 'measureText') return () => ({ width: 10 });
+      if (key === 'canvas') return null;
+      return typeof key === 'string' ? function () {} : undefined;
+    },
+    set: () => true
+  });
+  HTMLCanvasElement.prototype.getContext = function () { return ctxStub; };
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  window.scrollTo = () => {};
+  window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, closed: false });
+  document.execCommand = () => true;
+  window.fetch = (url) => Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve({
+      ok: true, status: 'online', service: 'Express', version: '1.0.0', node: 'v22.22.3',
+      uptimeSeconds: 9370, messages: 3, projects: 7, time: new Date().toISOString(),
+      message: 'Message reçu. Samuel vous répondra dès que possible.'
+    })
+  });
+  Element.prototype.scrollIntoView = () => {};
+`;
+
+const errors = [];
+const vc = new VirtualConsole();
+vc.on('jsdomError', (e) => errors.push('jsdom: ' + (e.stack || e.message)));
+vc.on('error', (...args) => errors.push('console.error: ' + args.join(' ')));
+
+const dom = new JSDOM(
+  `<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body>
+   <div id="root"></div><script>${stubs}\n${code}</script></body></html>`,
+  { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost:4000/', virtualConsole: vc }
+);
+
+const { window } = dom;
+const doc = window.document;
+const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const $ = (sel) => doc.querySelector(sel);
+const $$ = (sel) => [...doc.querySelectorAll(sel)];
+const log = (...a) => console.log(...a);
+const failures = [];
+const check = (cond, label) => {
+  if (cond) log('  ✓', label);
+  else {
+    log('  ✗', label);
+    failures.push(label);
+  }
+};
+const click = (el) => el && el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+const dbl = (el) => el && el.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+const setValue = (input, value) => {
+  const proto = input instanceof window.HTMLTextAreaElement ? window.HTMLTextAreaElement : window.HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(proto.prototype, 'value').set;
+  setter.call(input, value);
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+};
+const key = (el, k) =>
+  el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+try {
+  log('\n1. Démarrage (GRUB)');
+  await wait(150);
+  check(!!$('.grub'), 'écran GRUB affiché');
+  check($$('.grub-entry').length === 4, '4 entrées de démarrage');
+  click($('.boot-skip'));
+  await wait(250);
+
+  log('\n2. Connexion');
+  check(!!$('.login'), 'écran de connexion affiché');
+  check($('.login-user')?.textContent.includes('Samuel'), 'utilisateur Samuel');
+  click($('.login-submit'));
+  await wait(1200);
+  check(!!$('.desktop'), 'bureau affiché');
+  check($$('.dicon').length >= 8, 'icônes du bureau');
+
+  log('\n3. Fenêtre de bienvenue');
+  await wait(900);
+  check(!!$('.win.app-welcome'), 'fenêtre de bienvenue ouverte');
+  const welcomeText = $('.win.app-welcome')?.textContent || '';
+  check(welcomeText.includes('Samuel'), 'contenu de bienvenue');
+
+  log('\n4. Menu Applications');
+  const appBtn = $$('.panel-btn').find((b) => b.textContent.trim() === 'Applications');
+  click(appBtn);
+  await wait(120);
+  check(!!$('.menu-apps'), 'menu applications ouvert');
+  check($$('.app-tile').length >= 10, 'applications listées');
+  click(appBtn);
+  await wait(120);
+  check(!$('.menu-apps'), 'menu refermé');
+
+  const openFromMenu = async (title) => {
+    const btn = [...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications');
+    click(btn);
+    await wait(120);
+    const tile = [...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === title);
+    if (!tile) {
+      failures.push('application absente du menu : ' + title);
+      log('  ✗ application absente du menu :', title);
+      log('    menu ouvert :', !!doc.querySelector('.menu-apps'), '| tuiles :',
+        [...doc.querySelectorAll('.app-tile')].map((t) => t.textContent).join(' / '));
+      click(btn);
+      return;
+    }
+    click(tile);
+    await wait(160);
+  };
+  await openFromMenu('Paramètres');
+  await openFromMenu('Moniteur système');
+  await openFromMenu('À propos');
+  await openFromMenu('Assistant Samuel');
+  await openFromMenu('Visionneuse d’images');
+  check(!!$('.win.app-settings'), 'Paramètres ouvert via le menu');
+  check(!!$('.win.app-system'), 'Moniteur système ouvert');
+  check(!!$('.win.app-about'), 'À propos ouvert');
+  check(!!$('.win.app-assistant'), 'Assistant ouvert');
+  check(!!$('.win.app-image'), 'Visionneuse ouverte');
+
+  log('\n5. Applications via les icônes du bureau');
+  const icons = $$('.dicon');
+  for (const icon of icons) {
+    dbl(icon);
+    await wait(160);
+  }
+  const openApps = $$('.win').map((w) => w.className.replace(/.*app-/, '').split(' ')[0]);
+  log('   fenêtres ouvertes :', openApps.join(', '));
+  check(!!$('.win.app-files'), 'Fichiers ouvert');
+  check(!!$('.win.app-terminal'), 'Terminal ouvert');
+  check(!!$('.win.app-projects'), 'Projets ouvert');
+  check(!!$('.win.app-browser'), 'Navigateur ouvert');
+  check(!!$('.win.app-cv'), 'CV ouvert');
+  check(!!$('.win.app-contact'), 'Contact ouvert');
+  check(!!$('.win.app-editor'), 'Éditeur ouvert');
+  check(!!$('.win.app-network'), 'Réseau ouvert');
+
+  log('\n6. Terminal');
+  const term = $('.win.app-terminal');
+  const input = term?.querySelector('.term-input');
+  check(!!input, 'invite du terminal');
+  setValue(input, 'help');
+  key(input, 'Enter');
+  await wait(120);
+  let out = term.querySelector('.term-out').textContent;
+  check(out.includes('Commandes disponibles'), 'commande help');
+  setValue(input, 'ls');
+  key(input, 'Enter');
+  await wait(80);
+  out = term.querySelector('.term-out').textContent;
+  check(out.includes('Documents') && out.includes('README.md'), 'commande ls');
+  setValue(input, 'cd Documents');
+  key(input, 'Enter');
+  setValue(input, 'pwd');
+  key(input, 'Enter');
+  await wait(80);
+  out = term.querySelector('.term-out').textContent;
+  check(out.includes('/home/samuel/Documents'), 'commande cd + pwd');
+  setValue(input, 'neofetch');
+  key(input, 'Enter');
+  await wait(80);
+  out = term.querySelector('.term-out').textContent;
+  check(out.includes('Parrot GNU/Linux') && out.includes('samuel@parrot'), 'commande neofetch');
+  setValue(input, 'open gtb');
+  key(input, 'Enter');
+  await wait(160);
+  check($$('.win').some((w) => w.textContent.includes('GTB')), 'open gtb');
+
+  log('\n7. Fichiers');
+  const filesWin = $('.win.app-files');
+  const homeBtn = [...filesWin.querySelectorAll('.fm-place')].find((n) =>
+    n.textContent.includes('Dossier personnel')
+  );
+  click(homeBtn);
+  await wait(120);
+  check(filesWin.textContent.includes('README.md'), 'dossier personnel listé');
+  const projectFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
+    n.textContent.includes('Documents')
+  );
+  dbl(projectFolder);
+  await wait(120);
+  const projFolder = [...filesWin.querySelectorAll('.file-item')].find((n) =>
+    n.textContent.includes('Projets')
+  );
+  dbl(projFolder);
+  await wait(120);
+  check(filesWin.textContent.includes('GTB'), 'navigation Documents → Projets');
+  const gtbFolder = [...filesWin.querySelectorAll('.file-item')].find((n) => n.textContent.includes('GTB'));
+  dbl(gtbFolder);
+  await wait(120);
+  const readme = [...filesWin.querySelectorAll('.file-item')].find((n) =>
+    n.textContent.includes('README')
+  );
+  check(!!readme, 'README présent');
+  dbl(readme);
+  await wait(160);
+  check($$('.win.app-editor').length >= 1, 'README ouvert dans l’éditeur');
+
+  log('\n8. Navigateur & pages du site');
+  const browser = $('.win.app-browser');
+  check(browser.textContent.includes('MEGHARBA SAMOU'), 'page d’accueil du site');
+  const liveTab = [...browser.querySelectorAll('.br-tab')].find((t) => t.textContent.includes('Live Research'));
+  click(liveTab);
+  await wait(140);
+  check(browser.textContent.includes('Live Research'), 'onglet Live Research');
+  const projectsTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Projets');
+  click(projectsTab);
+  await wait(160);
+  const projectCard = browser.querySelector('.site-card');
+  check(!!projectCard, 'cartes de projets du site');
+  click(projectCard);
+  await wait(160);
+  check(!!browser.querySelector('.proj-hero'), 'fiche projet');
+  const contactTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Contact');
+  click(contactTab);
+  await wait(140);
+  check(browser.textContent.includes('Contactez-moi'), 'page contact du site');
+
+  log('\n9. Contact (API Express simulée)');
+  const contact = $('.win.app-contact');
+  const fields = contact.querySelectorAll('.ct-form input');
+  setValue(fields[0], 'Testeur');
+  setValue(fields[1], 'test@example.com');
+  setValue(contact.querySelector('textarea'), 'Bonjour Samuel, ceci est un test automatisé du formulaire.');
+  contact.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(250);
+  check(!!contact.querySelector('.ct-success'), 'confirmation d’envoi');
+
+  log('\n10. Paramètres / thème');
+  const settings = $('.win.app-settings');
+  check(!!settings, 'fenêtre Paramètres');
+  const themeCard = settings.querySelectorAll('.theme-card')[3];
+  click(themeCard);
+  await wait(120);
+  check(doc.documentElement.dataset.theme === 'twilight', 'thème appliqué');
+  const wpCard = settings.querySelectorAll('.wp-card')[2];
+  click(wpCard);
+  await wait(80);
+  check(!!settings.querySelector('.theme-card.active'), 'fond d’écran sélectionné');
+
+  log('\n11. Projets / filtres');
+  const projectsWin = $('.win.app-projects');
+  const cyberChip = [...projectsWin.querySelectorAll('.chip')].find((c) => c.textContent === 'Cybersécurité');
+  click(cyberChip);
+  await wait(100);
+  check(projectsWin.textContent.includes('DorkLS') && !projectsWin.textContent.includes('StockVison'), 'filtre cybersécurité');
+  const allChip = [...projectsWin.querySelectorAll('.chip')].find((c) => c.textContent === 'Tous');
+  click(allChip);
+  await wait(100);
+  const search = projectsWin.querySelector('.pj-search input');
+  setValue(search, 'compilateur');
+  await wait(80);
+  check(projectsWin.textContent.includes('PHP Compiler'), 'recherche de projet');
+
+  log('\n12. Assistant');
+  const assistant = $('.win.app-assistant');
+  if (assistant) {
+    const aiInput = assistant.querySelector('.ai-input input');
+    setValue(aiInput, 'Quels sont tes projets ?');
+    assistant.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(1100);
+    check(assistant.querySelectorAll('.ai-msg').length >= 3, 'réponse de l’assistant');
+    check(assistant.textContent.includes('projets'), 'contenu de la réponse');
+  } else {
+    failures.push('assistant non ouvert');
+    log('  ✗ assistant non ouvert');
+  }
+
+  log('\n12b. Panneaux et tiroirs');
+  const notifBtn = $$('.tray-btn').find((b) => b.title === 'Notifications');
+  click(notifBtn);
+  await wait(100);
+  check(!!$('.notif-drop'), 'centre de notifications');
+  click(notifBtn);
+  const clockBtn = $('.tray-clock');
+  click(clockBtn);
+  await wait(100);
+  check(!!$('.cal-drop'), 'calendrier');
+  click(clockBtn);
+  const appsBtn2 = [...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Places');
+  click(appsBtn2);
+  await wait(100);
+  check(!!$('.menu-places'), 'menu Places');
+  click(appsBtn2);
+
+  log('\n12c. Terminal : ping et matrix');
+  const t2 = $('.win.app-terminal');
+  const input2 = t2.querySelector('.term-input');
+  setValue(input2, 'ping github.com');
+  key(input2, 'Enter');
+  await wait(2900);
+  check(t2.querySelector('.term-out').textContent.includes('ping statistics'), 'commande ping');
+  setValue(input2, 'matrix');
+  key(input2, 'Enter');
+  await wait(1500);
+  check(t2.querySelector('.term-out').textContent.includes('Wake up'), 'easter egg matrix');
+  setValue(input2, 'clear');
+  key(input2, 'Enter');
+  await wait(80);
+  check(!t2.querySelector('.term-out').textContent.includes('Wake up'), 'commande clear');
+
+  log('\n13. Verrouillage / déverrouillage');
+  click($$('.tray-btn').find((b) => b.title === 'Éteindre'));
+  await wait(120);
+  const lockRow = [...doc.querySelectorAll('.power-drop .drop-row')].find((r) =>
+    r.textContent.includes('Verrouiller')
+  );
+  click(lockRow);
+  await wait(200);
+  check(!!$('.overlay-layer .login.locked'), 'écran de verrouillage');
+  click($('.overlay-layer .login-submit'));
+  await wait(1000);
+  check(!$('.overlay-layer .login.locked'), 'session déverrouillée');
+
+  log('\n14. Fenêtres : réduction, agrandissement, fermeture');
+  const target = $('.win.app-projects');
+  click(target.querySelector('.ctl.min'));
+  await wait(80);
+  check(target.className.includes('minimized'), 'fenêtre réduite');
+  const task = [...doc.querySelectorAll('.task')].find((t) => t.textContent.trim().startsWith('Projets'));
+  click(task);
+  await wait(120);
+  check(!target.className.includes('minimized'), 'fenêtre restaurée');
+  click(target.querySelector('.ctl.max'));
+  await wait(80);
+  check(target.className.includes('max'), 'fenêtre agrandie');
+  click(target.querySelector('.ctl.close'));
+  await wait(200);
+  check(!$('.win.app-projects'), 'fenêtre fermée');
+
+  log('\n15. Espaces de travail');
+  const ws2 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '2');
+  click(ws2);
+  await wait(100);
+  check($$('.win').length === 0, 'bureau 2 vide');
+  const ws1 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '1');
+  click(ws1);
+  await wait(100);
+  check($$('.win').length > 0, 'retour au bureau 1');
+
+  log('\n16. Affichage mobile (390 px)');
+  check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
+  check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
+  window.dispatchEvent(new window.Event('resize'));
+  await wait(120);
+  const closeAll = [...doc.querySelectorAll('.ctl.close')];
+  for (const c of closeAll) click(c);
+  await wait(200);
+  click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+  await wait(120);
+  click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Terminal'));
+  await wait(200);
+  check($('.win.app-terminal')?.className.includes('max'), 'fenêtre plein écran sur mobile');
+} catch (e) {
+  failures.push('exception: ' + e.message);
+  errors.push('exception: ' + (e.stack || e.message));
+}
+
+const consoleErrors = errors.filter((e) => !e.includes('Not implemented'));
+console.log('\nErreurs runtime :', consoleErrors.length);
+consoleErrors.slice(0, 12).forEach((e) => console.log(' -', e.slice(0, 600)));
+
+console.log('\nRésultat :', failures.length === 0 ? 'TOUT EST OK' : failures.length + ' échec(s)');
+if (failures.length) {
+  console.log(failures.map((f) => ' - ' + f).join('\n'));
+  process.exitCode = 1;
+}
+dom.window.close();
