@@ -229,10 +229,15 @@ try {
   await wait(1300);
   const bootLog = $('.bash-body')?.textContent || '';
   check(!$('.bash-head') && !$('.bash-dots'), 'démarrage sans cadre de fenêtre (console plein écran)');
-  check(/Linux version/.test(bootLog), 'ligne noyau réelle en tête de console');
-  check(/uname -srm/.test(bootLog), 'commandes bash exécutées au démarrage');
-  check(/smoke-host/.test(bootLog) && /PRETTY_NAME="Debian/.test(bootLog), 'sorties bash réelles (hôte + distribution)');
-  await wait(2700);
+  check(/session visiteur/.test(bootLog), 'console de démarrage : session du visiteur');
+  check(!/smoke-host|Debian GNU\/Linux 12|6\.1\.158-smoke/.test(bootLog), 'console : plus de données du serveur');
+  check(/uname -srm/.test(bootLog) && /xdpyinfo/.test(bootLog), 'commandes bash exécutées au démarrage');
+  check(/LANG=/.test(bootLog), 'console : langue réelle du navigateur');
+  check(/Time zone: /.test(bootLog), 'console : fuseau horaire réel');
+  await wait(900);
+  const bootFull = $('.bash-body')?.textContent || '';
+  check(/cœurs logiques/.test(bootFull) && /networkctl status/.test(bootFull), 'console : cœurs et réseau réels du visiteur');
+  await wait(2400);
 
   log('\n2. Connexion');
   check(!!$('.login'), 'écran de connexion affiché');
@@ -391,6 +396,7 @@ try {
   await wait(220);
   out = term.querySelector('.term-out').textContent;
   check(out.includes('smoke-host') && out.includes('6.1.158-smoke'), 'commande neofetch (mesures réelles)');
+  check(/Poste\s*:/.test(out) && /Fuseau\s*:/.test(out) && /Écran\s*:/.test(out), 'neofetch : poste réel du visiteur');
   setValue(input, 'open gtb');
   key(input, 'Enter');
   await wait(160);

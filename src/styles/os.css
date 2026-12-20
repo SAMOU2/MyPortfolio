@@ -2076,17 +2076,15 @@ kbd {
   color: #a9c0c9;
 }
 .media-cover .ico { width: 54px; height: 54px; opacity: 0.7; }
-.media-bars { position: absolute; bottom: 18px; display: flex; align-items: flex-end; gap: 4px; height: 26px; }
-.media-bars i {
-  width: 4px; border-radius: 2px; background: rgba(61, 220, 132, 0.7);
-  animation: mediaBar 1.1s ease-in-out infinite alternate;
+.media-bars {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: flex; align-items: flex-end; gap: 3px; height: 42px; width: 130px;
 }
-.media-bars i:nth-child(1) { height: 40%; animation-delay: 0s; }
-.media-bars i:nth-child(2) { height: 80%; animation-delay: 0.18s; }
-.media-bars i:nth-child(3) { height: 55%; animation-delay: 0.34s; }
-.media-bars i:nth-child(4) { height: 95%; animation-delay: 0.1s; }
-.media-bars i:nth-child(5) { height: 35%; animation-delay: 0.26s; }
-@keyframes mediaBar { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+.media-bars i {
+  flex: 1; height: 6%; min-width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), rgba(61, 220, 132, 0.55));
+  transition: height 0.07s linear;
+}
 .media-audio-meta { text-align: center; }
 .media-audio-meta b { display: block; font-size: 13px; font-weight: 500; }
 .media-audio-meta small { display: block; font-size: 10.5px; color: #8ea3ab; margin-top: 3px; }

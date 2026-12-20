@@ -1,59 +1,75 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { projects, profile } from '../os/data.js';
-import { bytes, duration, useSystemInfo } from '../os/sysinfo.js';
+import { projects } from '../os/data.js';
+import { getClient } from '../os/client.js';
 
-/* Démarrage façon console : les commandes et leurs sorties viennent du serveur
-   (bash + Express). Aucune ligne n'est décorative. */
-function buildBoot(host) {
-  if (!host || !host.host) {
-    return [
-      { cmd: 'uname -srm', out: 'lecture du noyau…' },
-      { cmd: 'hostname', out: 'lecture de l’hôte…' }
-    ];
+/* Démarrage façon console : chaque ligne décrit réellement la machine du
+   visiteur (système, navigateur, écran, langue, fuseau, cœurs, réseau),
+   lue via les API du navigateur. Aucune valeur n'est décorative. */
+function buildBoot(client) {
+  if (!client) {
+    return [{ cmd: 'uname -srm', out: 'lecture de la session…' }];
   }
-  const h = host.host;
-  const net = host.network || {};
-  const iface = (net.interfaces || []).find((i) => i.name === net.interface);
-  const shortDistro = h.distro.replace(/\s*\(.*\)$/, '');
 
+  const osLabel = [client.os, client.osVersion].filter(Boolean).join(' ') || 'système inconnu';
+  const cores = client.cores ? `${client.cores} cœurs logiques` : 'cœurs non exposés';
   const lines = [
-    { cmd: 'uname -srm', out: `${h.platform === 'win32' ? 'MINGW64_NT' : 'Linux'} ${h.kernel} ${h.arch}` },
-    { cmd: 'hostname', out: h.hostname },
-    { cmd: 'cat /etc/os-release | grep ^PRETTY_NAME', out: `PRETTY_NAME="${shortDistro}"` }
+    { cmd: 'uname -srm', out: `${osLabel}${client.arch ? ' ' + client.arch : ''} · ${client.type}` },
+    {
+      cmd: 'echo "$BROWSER"',
+      out: [client.browser, client.browserVersion].filter(Boolean).join(' ') || 'navigateur inconnu'
+    }
   ];
 
-  if (net.interface && net.ip) {
+  if (client.screen) {
     lines.push({
-      cmd: 'ip -4 -o addr show scope global',
-      out: `${net.interface}    inet ${net.ip}${net.prefix != null ? '/' + net.prefix : ''}${iface && iface.mac ? '    link/ether ' + iface.mac : ''}`
+      cmd: 'xdpyinfo | grep dimensions',
+      out: `${client.screen.width}x${client.screen.height} px · densité ${client.screen.dpr}`
     });
   }
-  if (net.gateway) lines.push({ cmd: 'ip route | grep default', out: `default via ${net.gateway} dev ${net.interface}` });
-  if (net.dns && net.dns.length) lines.push({ cmd: 'cat /etc/resolv.conf | grep nameserver', out: net.dns.map((d) => 'nameserver ' + d).join('\n') });
+  if (client.languages.length) {
+    lines.push({
+      cmd: 'locale | grep LANG',
+      out: `LANG=${client.languages[0]} · langues : ${client.languages.join(', ')}`
+    });
+  }
+  if (client.timezone) {
+    lines.push({
+      cmd: 'timedatectl | grep "Time zone"',
+      out: `Time zone: ${client.timezone} · ${client.time} (heure locale)`
+    });
+  }
+  lines.push({
+    cmd: 'nproc && free -h',
+    out: `${cores}${client.memoryGB ? ` · ${client.memoryGB} Gio annoncés par le navigateur` : ''}`
+  });
 
-  const disk = host.disk || {};
-  if (disk.total) {
-    lines.push({
-      cmd: 'df -h /',
-      out: `${(disk.filesystem || '/dev/root').padEnd(12, ' ')} ${bytes(disk.total)}   ${bytes(disk.used)}   ${bytes(disk.avail)}   ${disk.percent}%   /`
-    });
-  }
-  if (host.memory) {
-    lines.push({
-      cmd: 'free -h | head -2',
-      out: `Mem: ${bytes(host.memory.used)} utilisés / ${bytes(host.memory.total)}`
-    });
-  }
-  lines.push({ cmd: 'uptime -p', out: `up ${duration(h.uptime)}, ${host.cpu.cores} cœurs` });
-  lines.push({ cmd: 'echo "$USER@$(hostname)"', out: `${h.user}@${h.hostname}` });
+  const net = client.connection || {};
+  lines.push({
+    cmd: 'networkctl status | grep State',
+    out: client.online === false
+      ? 'hors ligne'
+      : ['connecté', net.type ? net.type : '', typeof net.downlink === 'number' ? net.downlink + ' Mb/s' : '']
+          .filter(Boolean)
+          .join(' · ')
+  });
 
   return lines;
 }
 
 export default function Boot({ onDone }) {
   const [progress, setProgress] = useState(0);
-  const { data: host } = useSystemInfo();
-  const lines = useMemo(() => buildBoot(host), [host]);
+  const [client, setClient] = useState(null);
+  const lines = useMemo(() => buildBoot(client), [client]);
+
+  useEffect(() => {
+    let alive = true;
+    getClient().then((info) => {
+      if (alive) setClient(info);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const durationMs = 2400;
@@ -74,8 +90,7 @@ export default function Boot({ onDone }) {
   }, [onDone]);
 
   const revealed = Math.min(lines.length, Math.floor((progress / 100) * (lines.length + 1)));
-  const done = progress >= 100 && host;
-  const shortHost = host && host.host ? host.host.hostname : 'connexion…';
+  const done = progress >= 100 && !!client;
 
   return (
     <div className="boot boot-bash">
@@ -84,24 +99,27 @@ export default function Boot({ onDone }) {
           <p className="bash-line bash-kernel">
             <span className="bash-tag">[ 0.000000 ]</span>{' '}
             <span className="bash-cmd">
-              {host && host.host
-                ? `Linux version ${host.host.kernel} (${host.host.arch}) — ${host.host.distro.replace(/\s*\(.*\)$/, '')}`
-                : 'Linux version — lecture du noyau…'}
+              {client
+                ? `samuel-os · session visiteur — ${client.os}${client.arch ? ' (' + client.arch + ')' : ''}`
+                : 'samuel-os · lecture de la session…'}
             </span>
           </p>
           <p className="bash-line bash-kernel">
             <span className="bash-tag">[ 0.000000 ]</span>{' '}
-            <span className="bash-cmd">Command line: BOOT_IMAGE=/vmlinuz root=/dev/root rw quiet samuel-os=1</span>
+            <span className="bash-cmd">
+              Command line: session=visiteur{client && client.languages[0] ? ` lang=${client.languages[0]}` : ''}
+              {client && client.timezone ? ` tz=${client.timezone}` : ''} samuel-os=1
+            </span>
           </p>
           <p className="bash-line">
-            <span className="bash-prompt">root@{shortHost}</span>
+            <span className="bash-prompt">root@samuel-os</span>
             <span className="bash-path">~#</span>
             <span className="bash-cmd">bash /usr/local/bin/samuel-os-boot</span>
           </p>
           {lines.slice(0, revealed).map((l, i) => (
             <div className="bash-block" key={i}>
               <p className="bash-line">
-                <span className="bash-prompt">root@{shortHost}</span>
+                <span className="bash-prompt">root@samuel-os</span>
                 <span className="bash-path">~#</span>
                 <span className="bash-cmd">{l.cmd}</span>
               </p>
@@ -116,7 +134,7 @@ export default function Boot({ onDone }) {
           {done && (
             <p className="bash-status">
               <span className="bash-ok">[ OK ]</span> session prête — {projects.length} projets ·{' '}
-              {host.host.distro.replace(/\s*\(.*\)$/, '')} · noyau {host.host.kernel}
+              {client ? client.os : ''} · {client ? client.browser : ''}
             </p>
           )}
         </div>

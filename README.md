@@ -197,6 +197,11 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
+- La console de démarrage décrit **la machine du visiteur** (système, navigateur, écran, langues,
+  fuseau horaire, cœurs, réseau) lue via les API du navigateur — chaque visiteur voit sa propre
+  configuration, pas celle du serveur.
+- Le lecteur multimédia affiche un **spectre audio réel** : le son est branché sur un
+  `AnalyserNode` et les barres suivent les fréquences effectivement jouées.
 - Le terminal affiche une invite `utilisateur@hôte` réelle (mesurée par la sonde), et ses commandes
   `uname`, `uptime`, `free`, `df`, `lsblk`, `ip`, `ps`, `neofetch`, `ping`, `nmap` renvoient
   des valeurs réelles ; les menus Édition savent copier la sélection ou l'adresse réseau.
