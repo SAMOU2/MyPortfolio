@@ -174,11 +174,14 @@ const key = (el, k) =>
 try {
   log('\n1. Démarrage');
   await wait(150);
-  check(!!$('.splash'), 'écran de démarrage');
+  check(!!$('.bash-term') && !!$('.boot'), 'démarrage en console (bash)');
   check(!$('.grub') && $$('.grub-entry').length === 0, 'aucun menu GRUB');
   check(fs.existsSync('public/assets/sharingan.png'), 'logo Sharingan disponible');
   check(fs.existsSync('public/assets/wallpaper-sharingan.jpg'), 'fond Sharingan disponible');
-  check((doc.querySelector('.splash-logo')?.getAttribute('src') || '').includes('sharingan'), 'logo au démarrage');
+  await wait(1300);
+  const bootLog = $('.bash-body')?.textContent || '';
+  check(/uname -srm/.test(bootLog), 'commandes bash exécutées au démarrage');
+  check(/smoke-host/.test(bootLog) && /PRETTY_NAME="Debian/.test(bootLog), 'sorties bash réelles (hôte + distribution)');
   await wait(2700);
 
   log('\n2. Connexion');
@@ -196,10 +199,11 @@ try {
   check(!!$('.desktop'), 'bureau affiché');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
-  check(!!$('.eyes-wall'), 'fond animé des deux yeux par défaut');
-  check($$('.eyes-wall .iris-spin').length === 2, 'iris animés (Sharingan + Rinnegan)');
-  check($$('.eyes-wall .blink').length === 2, 'clignement des paupières');
-  check($$('.eyes-wall .iris-spin path').length >= 3, 'tomoe du Sharingan');
+  check(
+    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
+    'fond ParrotOS 7.5 par défaut (anciens Sharingan retirés)'
+  );
+  check(!$('.eyes-wall'), 'plus de fond « yeux animés »');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
   check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
@@ -425,13 +429,16 @@ try {
   );
   click(wallTab);
   await wait(120);
-  check(!!settings.querySelector('.wp-grid'), 'section fonds d’écran');
   check(!!settings.querySelector('.wp-grid'), 'galerie de fonds d’écran');
+  check(!/Sharingan · Rinnegan/.test(settings.querySelector('.wp-grid').textContent), 'fonds Sharingan retirés de la galerie');
   check(
-    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('animé'),
-    'fond animé sélectionné par défaut'
+    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
+    'fond ParrotOS 7.5 sélectionné par défaut'
   );
-  check(!!settings.querySelector('.wp-prev.animated .eyes-wall'), 'aperçu animé dans les paramètres');
+  check(
+    [...settings.querySelectorAll('.wp-card')].every((c) => !!c.querySelector('.wp-del')),
+    'bouton de suppression sur chaque fond'
+  );
   const parrotCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('ParrotOS 7.5'));
   click(parrotCard);
   await wait(120);
@@ -439,9 +446,31 @@ try {
     ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
     'changement de fond appliqué au bureau'
   );
-  click([...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Sharingan')));
+  const neonCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Neon Parrot'));
+  click(neonCard);
   await wait(120);
-  check((doc.querySelector('.wp-card.active') || {}).textContent?.includes('Sharingan'), 'retour au fond Sharingan');
+  check(
+    (doc.querySelector('.wp-card.active') || {}).textContent?.includes('Neon Parrot'),
+    'autre fond activé'
+  );
+  const auroraCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Aurore'));
+  click(auroraCard.querySelector('.wp-del'));
+  await wait(160);
+  check(
+    ![...settings.querySelectorAll('.wp-card')].some((c) => c.textContent.includes('Aurore')),
+    'fond intégré supprimé de la galerie'
+  );
+  check(
+    (JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').hiddenWalls || []).includes('aurora'),
+    'suppression du fond enregistrée'
+  );
+  check(!!settings.querySelector('.wp-restore'), 'bouton de restauration proposé');
+  click(settings.querySelector('.wp-restore button'));
+  await wait(160);
+  check(
+    [...settings.querySelectorAll('.wp-card')].some((c) => c.textContent.includes('Aurore')),
+    'fond restauré'
+  );
 
   log('\n11. Projets / filtres');
   const projectsWin = $('.win.app-projects');

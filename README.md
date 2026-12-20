@@ -11,7 +11,8 @@ navigateur qui affiche le site.
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
 - Repères visuels repris de ParrotOS 7.5 : panneau KDE translucide avec pager 1–4, contrôles de
   fenêtre à droite, fonds sombres ; identité visuelle remplacée par un **Sharingan** rouge (logo,
-  favicon, démarrage) et un fond d'écran **Sharingan / Rinnegan** fourni par le propriétaire.
+  favicon) et fonds d'écran ParrotOS / Neon / Aurore (les anciens fonds Sharingan·Rinnegan ont
+  été retirés de la galerie).
 
 ---
 
@@ -32,9 +33,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 
 | Étape | Ce qui se passe |
 | --- | --- |
-| **Démarrage** | Direct : écran de veille Sharingan puis connexion, sans menu ni choix technique. |
-| **Kernel** | Journal de démarrage ligne à ligne (`systemd`, `parrot`, `NetworkManager`…). |
-| **Splash** | Logo Sharingan qui tourne, barre de progression et étapes, puis écran de connexion. |
+| **Démarrage** | Console **bash** réelle : `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
 | **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, horloge, power), barre des tâches en bas. |
 
@@ -53,8 +52,9 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
   titre, la barre des tâches, la liste des fichiers et le fond d'un dossier
   (ouvrir, réduire, fermer, importer, supprimer, propriétés…).
 - **Personnalisation** : Paramètres → thème (Echo, Breeze, Breeze Dark, Breeze Twilight,
-  Amber, Nord), 8 fonds d'écran dont trois variantes Sharingan, **import de fonds
-  personnels (image ou vidéo) avec suppression**, affichage des icônes du bureau, animations.
+  Amber, Nord), fonds d'écran intégrés **tous supprimables** (bouton corbeille sur chaque
+  carte + « Restaurer les fonds supprimés »), **import de fonds personnels (image ou vidéo)**,
+  affichage des icônes du bureau, animations.
 - **Verrouillage, veille, redémarrage, extinction** réels (avec réinitialisation de session).
 - **Réglages qui agissent vraiment** : luminosité et veilleuse filtrent le bureau, le volume
   du panneau s'applique à la lecture du Lecteur multimédia, « ne pas déranger » coupe les
@@ -74,7 +74,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Relevés réels du serveur (`/api/system`) : charge CPU, mémoire, disque, uptime, noyau, interfaces — rafraîchis toutes les 6 s. |
-| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés **ou importés depuis l'appareil (image, vidéo MP4/WebM) et supprimables**, options du bureau, réinitialisation. |
+| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. |
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
@@ -210,7 +210,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
   le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
-  média, les menus contextuels, l'import/suppression d'un fond d'écran, le recalage des
+  média, les menus contextuels, l'import/suppression/restauration d'un fond d'écran, le recalage des
   fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
   Fichiers → Dossier personnel.

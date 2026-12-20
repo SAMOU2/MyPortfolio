@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import EyesWallpaper from '../components/EyesWallpaper.jsx';
 import { system, themes, wallpapers } from '../os/data.js';
+
+const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
+const DEFAULT_WALLPAPER = 'parrot75';
 import { deleteMedia, uploadMedia } from '../os/media.js';
 
 const SECTIONS = [
@@ -38,7 +40,11 @@ export default function Settings({ win }) {
   }, [section]);
 
   const customWalls = prefs.customWalls || [];
-  const allWalls = [...wallpapers, ...customWalls];
+  const hiddenWalls = Array.isArray(prefs.hiddenWalls) ? prefs.hiddenWalls : [];
+  const allWalls = [...wallpapers, ...customWalls].filter(
+    (w) => !hiddenWalls.includes(w.id) && !REMOVED_WALLPAPERS.includes(w.id)
+  );
+  const activeWall = allWalls.find((w) => w.id === prefs.wallpaper) || allWalls[0] || null;
 
   const importWallpaper = async (files) => {
     const file = files && files[0];
@@ -75,12 +81,26 @@ export default function Settings({ win }) {
 
   const removeWallpaper = async (w) => {
     if (w.media) await deleteMedia(w.media);
-    const next = customWalls.filter((x) => x.id !== w.id);
+    const nextCustom = w.custom ? customWalls.filter((x) => x.id !== w.id) : customWalls;
+    const nextHidden = w.custom ? hiddenWalls : [...hiddenWalls, w.id];
+    const remaining = [...wallpapers, ...nextCustom].filter(
+      (x) => !nextHidden.includes(x.id) && !REMOVED_WALLPAPERS.includes(x.id)
+    );
     setPrefs({
-      customWalls: next,
-      ...(prefs.wallpaper === w.id ? { wallpaper: 'sharingan-live' } : {})
+      customWalls: nextCustom,
+      hiddenWalls: nextHidden,
+      ...(prefs.wallpaper === w.id ? { wallpaper: (remaining[0] || { id: DEFAULT_WALLPAPER }).id } : {})
     });
-    os.toast('Fond d’écran supprimé', w.name, 'info');
+    os.toast(
+      'Fond d’écran supprimé',
+      w.custom ? `${w.name} · fichier retiré des médias` : `${w.name} · retiré de la galerie`,
+      'trash'
+    );
+  };
+
+  const restoreWallpapers = () => {
+    setPrefs({ hiddenWalls: [] });
+    os.toast('Fonds restaurés', 'Tous les fonds intégrés sont de nouveau proposés.', 'refresh');
   };
 
   return (
@@ -189,67 +209,79 @@ export default function Settings({ win }) {
             </div>
 
             <div className="wp-grid">
-              {allWalls.map((w) =>
-                w.custom ? (
-                  <div
-                    key={w.id}
-                    className={'wp-card wp-custom' + (prefs.wallpaper === w.id ? ' active' : '')}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setPrefs({ wallpaper: w.id })}
-                    onKeyDown={(e) => e.key === 'Enter' && setPrefs({ wallpaper: w.id })}
-                  >
-                    {w.video ? (
-                      <span className="wp-prev">
-                        <video src={w.video} muted loop autoPlay playsInline preload="metadata" />
-                      </span>
-                    ) : (
-                      <span className="wp-prev" style={{ background: w.css, backgroundSize: 'cover' }} />
-                    )}
-                    <span className="wp-name">{w.name}</span>
-                    <button
-                      className="wp-del"
-                      title="Supprimer ce fond"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeWallpaper(w);
-                      }}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                    {prefs.wallpaper === w.id && (
-                      <span className="theme-check"><Icon name="check" /></span>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    key={w.id}
-                    className={'wp-card' + (prefs.wallpaper === w.id ? ' active' : '')}
-                    onClick={() => setPrefs({ wallpaper: w.id })}
-                  >
-                    <span
-                      className={'wp-prev' + (w.animated ? ' animated' : '')}
-                      style={w.animated ? undefined : { background: w.css, backgroundSize: 'cover' }}
-                    >
-                      {w.animated && <EyesWallpaper preview />}
+              {allWalls.map((w) => (
+                <div
+                  key={w.id}
+                  className={
+                    'wp-card wp-item' +
+                    (w.custom ? ' wp-custom' : '') +
+                    (activeWall && activeWall.id === w.id ? ' active' : '')
+                  }
+                  role="button"
+                  tabIndex={0}
+                  title={w.name}
+                  onClick={() => setPrefs({ wallpaper: w.id })}
+                  onKeyDown={(e) => e.key === 'Enter' && setPrefs({ wallpaper: w.id })}
+                >
+                  {w.video ? (
+                    <span className="wp-prev">
+                      <video src={w.video} muted loop autoPlay playsInline preload="metadata" />
                     </span>
-                    <span className="wp-name">{w.name}</span>
-                    {prefs.wallpaper === w.id && (
-                      <span className="theme-check"><Icon name="check" /></span>
-                    )}
+                  ) : (
+                    <span className="wp-prev" style={{ background: w.css, backgroundSize: 'cover' }} />
+                  )}
+                  <span className="wp-name">{w.name}</span>
+                  <button
+                    className="wp-del"
+                    title={'Supprimer « ' + w.name + ' »'}
+                    aria-label={'Supprimer ' + w.name}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeWallpaper(w);
+                    }}
+                  >
+                    <Icon name="trash" />
                   </button>
-                )
+                  {activeWall && activeWall.id === w.id && (
+                    <span className="theme-check"><Icon name="check" /></span>
+                  )}
+                </div>
+              ))}
+              {!allWalls.length && (
+                <p className="muted wp-empty">
+                  Plus aucun fond d’écran. Importez une image ou restaurez les fonds intégrés.
+                </p>
               )}
             </div>
+
+            {hiddenWalls.length > 0 && (
+              <div className="wp-restore">
+                <span className="muted">
+                  {hiddenWalls.length} fond{hiddenWalls.length > 1 ? 's' : ''} intégré
+                  {hiddenWalls.length > 1 ? 's' : ''} masqué{hiddenWalls.length > 1 ? 's' : ''}.
+                </span>
+                <button className="btn btn-sm btn-ghost" onClick={restoreWallpapers}>
+                  <Icon name="refresh" /> Restaurer les fonds supprimés
+                </button>
+              </div>
+            )}
+
             <div className="set-block">
-              <h3>Réinitialiser l’apparence</h3>
-              <p className="muted">Revient au thème Echo et au fond animé partagé par défaut.</p>
-              <button className="btn btn-ghost" onClick={() => setPrefs({ theme: 'echo', wallpaper: 'sharingan-live' })}>
-                <Icon name="refresh" /> Restaurer l’apparence par défaut
-              </button>
+              <h3>Couleurs d’accent</h3>
+              <div className="set-row">
+                <span className="set-key">Accent principal</span>
+                <span className="swatch" style={{ background: 'var(--accent)' }} />
+                <span className="set-val">var(--accent)</span>
+              </div>
+              <div className="set-row">
+                <span className="set-key">Accent secondaire</span>
+                <span className="swatch" style={{ background: 'var(--accent-2)' }} />
+                <span className="set-val">var(--accent-2)</span>
+              </div>
             </div>
           </>
         )}
+
 
         {section === 'desktop' && (
           <>

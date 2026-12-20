@@ -59,19 +59,6 @@ export const themes = [
 
 export const wallpapers = [
   {
-    id: 'sharingan-live',
-    name: 'Sharingan · Rinnegan animé',
-    animated: true,
-    thumb: '/assets/wallpaper-sharingan.jpg',
-    css: "url('/assets/wallpaper-sharingan.jpg') center / cover no-repeat, #05030a"
-  },
-  {
-    id: 'sharingan',
-    name: 'Sharingan · Rinnegan (image)',
-    thumb: '/assets/wallpaper-sharingan.jpg',
-    css: "url('/assets/wallpaper-sharingan.jpg') center / cover no-repeat, #05030a"
-  },
-  {
     id: 'parrot75',
     name: 'ParrotOS 7.5',
     thumb: '/assets/wallpaper-75.jpg',

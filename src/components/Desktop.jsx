@@ -16,8 +16,13 @@ export default function Desktop() {
   const [entering, setEntering] = useState(true);
   const { data: host } = useSystemInfo();
   const opened = useRef(false);
-  const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])];
-  const wall = allWalls.find((w) => w.id === os.prefs.wallpaper) || os.wallpapers[0];
+  const hidden = (os.prefs && os.prefs.hiddenWalls) || [];
+  const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])].filter(
+    (w) => !hidden.includes(w.id)
+  );
+  /* si l'utilisateur a tout supprimé, on garde un fond de secours à l'écran */
+  const wall =
+    allWalls.find((w) => w.id === os.prefs.wallpaper) || allWalls[0] || os.wallpapers[0];
 
   /* le bureau apparaît en fondu après la connexion */
   useEffect(() => {

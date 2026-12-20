@@ -1,49 +1,70 @@
-import React, { useEffect, useState } from 'react';
-import { projects } from '../os/data.js';
-import { useSystemInfo } from '../os/sysinfo.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { projects, profile } from '../os/data.js';
+import { bytes, duration, useSystemInfo } from '../os/sysinfo.js';
 
-/* étapes réelles : noyau, hôte et interface lus sur le serveur (bash) */
-function buildSteps(host) {
+/* Démarrage façon console : les commandes et leurs sorties viennent du serveur
+   (bash + Express). Aucune ligne n'est décorative. */
+function buildBoot(host) {
   if (!host || !host.host) {
     return [
-      'Lecture du système…',
-      'Montage du dossier personnel…',
-      'Connexion au service du portfolio…',
-      'Préparation des projets…',
-      'Prêt.'
+      { cmd: 'uname -srm', out: 'lecture du noyau…' },
+      { cmd: 'hostname', out: 'lecture de l’hôte…' }
     ];
   }
+  const h = host.host;
   const net = host.network || {};
+  const iface = (net.interfaces || []).find((i) => i.name === net.interface);
+  const shortDistro = h.distro.replace(/\s*\(.*\)$/, '');
+
   const lines = [
-    `Démarrage du noyau ${host.host.kernel}…`,
-    `Montage de ${host.host.distro}…`
+    { cmd: 'uname -srm', out: `${h.platform === 'win32' ? 'MINGW64_NT' : 'Linux'} ${h.kernel} ${h.arch}` },
+    { cmd: 'hostname', out: h.hostname },
+    { cmd: 'cat /etc/os-release | grep ^PRETTY_NAME', out: `PRETTY_NAME="${shortDistro}"` }
   ];
-  if (net.interface && net.ip) lines.push(`Interface ${net.interface} · ${net.ip}${net.prefix ? '/' + net.prefix : ''}`);
-  else lines.push(`Hôte ${host.host.hostname}…`);
-  lines.push('Connexion au service du portfolio…', 'Préparation des projets…', 'Prêt.');
+
+  if (net.interface && net.ip) {
+    lines.push({
+      cmd: 'ip -4 -o addr show scope global',
+      out: `${net.interface}    inet ${net.ip}${net.prefix != null ? '/' + net.prefix : ''}${iface && iface.mac ? '    link/ether ' + iface.mac : ''}`
+    });
+  }
+  if (net.gateway) lines.push({ cmd: 'ip route | grep default', out: `default via ${net.gateway} dev ${net.interface}` });
+  if (net.dns && net.dns.length) lines.push({ cmd: 'cat /etc/resolv.conf | grep nameserver', out: net.dns.map((d) => 'nameserver ' + d).join('\n') });
+
+  const disk = host.disk || {};
+  if (disk.total) {
+    lines.push({
+      cmd: 'df -h /',
+      out: `${(disk.filesystem || '/dev/root').padEnd(12, ' ')} ${bytes(disk.total)}   ${bytes(disk.used)}   ${bytes(disk.avail)}   ${disk.percent}%   /`
+    });
+  }
+  if (host.memory) {
+    lines.push({
+      cmd: 'free -h | head -2',
+      out: `Mem: ${bytes(host.memory.used)} utilisés / ${bytes(host.memory.total)}`
+    });
+  }
+  lines.push({ cmd: 'uptime -p', out: `up ${duration(h.uptime)}, ${host.cpu.cores} cœurs` });
+  lines.push({ cmd: 'echo "$USER@$(hostname)"', out: `${h.user}@${h.hostname}` });
+
   return lines;
 }
 
-/* Démarrage direct : plus de menu GRUB ni de choix techniques, juste
-   l'écran de démarrage puis la connexion. */
 export default function Boot({ onDone }) {
   const [progress, setProgress] = useState(0);
-  const [step, setStep] = useState(0);
   const { data: host } = useSystemInfo();
-  const steps = buildSteps(host);
-  const distroName = host && host.host ? host.host.distro.replace(/\s*\(.*\)$/, '') : null;
+  const lines = useMemo(() => buildBoot(host), [host]);
 
   useEffect(() => {
-    const duration = 2200;
+    const durationMs = 2400;
     const start = Date.now();
     let end;
     const timer = setInterval(() => {
-      const ratio = Math.min(1, (Date.now() - start) / duration);
+      const ratio = Math.min(1, (Date.now() - start) / durationMs);
       setProgress(Math.round(ratio * 100));
-      setStep(Math.min(steps.length - 1, Math.floor(ratio * steps.length)));
       if (ratio >= 1) {
         clearInterval(timer);
-        end = setTimeout(onDone, 240);
+        end = setTimeout(onDone, 260);
       }
     }, 50);
     return () => {
@@ -52,30 +73,53 @@ export default function Boot({ onDone }) {
     };
   }, [onDone]);
 
+  const revealed = Math.min(lines.length, Math.floor((progress / 100) * (lines.length + 1)));
+  const done = progress >= 100 && host;
+  const shortHost = host && host.host ? host.host.hostname : 'connexion…';
+
   return (
-    <div className="boot">
+    <div className="boot boot-bash">
       <button className="boot-skip" onClick={onDone} title="Passer le démarrage">
         Passer ⏭
       </button>
 
-      <div className="splash">
-        <div className="splash-glow" />
-        <div className="splash-bird">
-          <span className="splash-ring" aria-hidden="true" />
-          <img src="/assets/sharingan.png" alt="" className="splash-logo" />
+      <div className="bash-term" role="log" aria-label="Démarrage du système">
+        <div className="bash-head">
+          <span className="bash-dots" aria-hidden="true"><i /><i /><i /></span>
+          <span className="bash-title">bash — {profile.user}@{shortHost}</span>
         </div>
-        <h1 className="splash-title">{distroName || 'Samuel OS'}</h1>
-        <p className="splash-sub">
-          {host && host.host
-            ? `noyau ${host.host.kernel} · ${host.host.arch} · hôte ${host.host.hostname}`
-            : 'lecture des informations du système…'}
-        </p>
-        <div className="splash-bar">
+
+        <div className="bash-body">
+          <p className="bash-line">
+            <span className="bash-prompt">samuel@samuel-os</span>
+            <span className="bash-path">~</span>
+            <span className="bash-cmd">$ bash /usr/local/bin/samuel-os-boot</span>
+          </p>
+          {lines.slice(0, revealed).map((l, i) => (
+            <div className="bash-block" key={i}>
+              <p className="bash-line">
+                <span className="bash-prompt">samuel@samuel-os</span>
+                <span className="bash-path">~</span>
+                <span className="bash-cmd">$ {l.cmd}</span>
+              </p>
+              {String(l.out)
+                .split('\n')
+                .map((o, k) => (
+                  <p className="bash-out" key={k}>{o}</p>
+                ))}
+            </div>
+          ))}
+          {progress < 100 && <span className="bash-cursor">▍</span>}
+          {done && (
+            <p className="bash-status">
+              <span className="bash-ok">[ OK ]</span> session prête — {projects.length} projets ·{' '}
+              {host.host.distro.replace(/\s*\(.*\)$/, '')} · noyau {host.host.kernel}
+            </p>
+          )}
+        </div>
+
+        <div className="bash-bar">
           <span style={{ width: progress + '%' }} />
-        </div>
-        <div className="splash-step">
-          {steps[Math.min(step, steps.length - 1)]}{' '}
-          <span className="splash-count">{projects.length} projets</span>
         </div>
       </div>
     </div>

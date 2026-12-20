@@ -2500,3 +2500,49 @@ kbd {
 .cal-event-form { display: flex; gap: 6px; align-items: center; }
 .cal-event-form input[type="text"], .cal-event-form input:not([type]) { flex: 1; min-width: 0; background: rgba(0,0,0,0.35); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 11px; padding: 6px 8px; }
 .cal-event-form input[type="time"] { width: 78px; background: rgba(0,0,0,0.35); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 11px; padding: 5px 6px; }
+
+/* --- Galerie de fonds : suppression et restauration --- */
+.wp-item { position: relative; cursor: pointer; }
+.wp-restore {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+  border: 1px dashed var(--line); font-size: 11px;
+}
+.wp-empty { grid-column: 1 / -1; font-size: 11.5px; }
+
+/* --- Démarrage « bash » : console réelle --- */
+.boot-bash { display: grid; place-items: center; padding: 24px; }
+.bash-term {
+  width: min(760px, 92vw);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #050b10;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  font-family: var(--mono);
+}
+.bash-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.bash-dots { display: flex; gap: 6px; }
+.bash-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+.bash-dots i:first-child { background: #ff6058; }
+.bash-dots i:nth-child(2) { background: #ffbd2e; }
+.bash-dots i:nth-child(3) { background: #28c840; }
+.bash-title { font-size: 11px; color: var(--text-dim); }
+.bash-body { padding: 14px 16px 18px; font-size: 11.5px; line-height: 1.65; max-height: 62vh; overflow: hidden; }
+.bash-line { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.bash-prompt { color: #3ddc84; }
+.bash-path { color: #61afef; margin-right: 6px; }
+.bash-cmd { color: #e7eef1; }
+.bash-out { margin: 0 0 2px; padding-left: 12px; color: #9fb6bf; white-space: pre-wrap; word-break: break-word; }
+.bash-block { margin-bottom: 8px; }
+.bash-cursor { color: #3ddc84; animation: bash-blink 1s steps(1) infinite; }
+.bash-status { margin: 10px 0 0; color: #cfe6ee; font-size: 11.5px; }
+.bash-ok { color: #3ddc84; font-weight: 600; }
+.bash-bar { height: 3px; background: rgba(255, 255, 255, 0.07); }
+.bash-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent, #3ddc84), #61afef); transition: width 0.12s linear; }
+@keyframes bash-blink { 50% { opacity: 0; } }
