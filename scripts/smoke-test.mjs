@@ -581,7 +581,10 @@ try {
   click(browser.querySelector('.br-newtab'));
   await wait(180);
   check(!!browser.querySelector('.newtab-search'), 'page nouvel onglet');
-  check(browser.querySelectorAll('.newtab-tile').length === 0, 'grille de raccourcis retirée');
+  check(
+    browser.querySelectorAll('.newtab-tile, .newtab-recent, .newtab-ext').length === 0,
+    'nouvel onglet réduit à la recherche'
+  );
   check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
   check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
   const ntSearch = browser.querySelector('.newtab-search input');
@@ -1213,6 +1216,11 @@ try {
   check(/\.desktop-icons\s*\{[^}]*overflow-y: auto/.test(css), 'icônes du bureau défilantes');
   check(/\.panel-menus\s*\{[^}]*overflow-x: auto/.test(css), 'menus du panneau défilants');
   check($$('.panel-menus .panel-btn').length >= 3 && !!$('.tray-pill'), 'menus + pastille présents sur mobile');
+  check(
+    /\.cc-grid \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(118px, 1fr\)\)/.test(css),
+    'centre de contrôle fluide (aucun débordement horizontal)'
+  );
+  check(/\.panel-drop \{[^}]*overflow-x: hidden/.test(css), 'menus du panneau sans défilement latéral');
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');

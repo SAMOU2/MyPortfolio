@@ -142,11 +142,6 @@ function NewTabPage({ os, tabs, setActive, siteTab, openProject, webSearch, prof
     else webSearch(value);
   };
 
-  const recent = tabs
-    .filter((t) => t.kind !== 'newtab')
-    .slice(-4)
-    .reverse();
-
   return (
     <div className="site newtab">
       <div className="newtab-inner">
@@ -204,49 +199,6 @@ function NewTabPage({ os, tabs, setActive, siteTab, openProject, webSearch, prof
               </span>
             </button>
           </div>
-        )}
-
-        {!value && (
-          <>
-            <div className="newtab-block">
-              <div className="newtab-block-head">
-                <span>Le Web</span>
-                <small>s’ouvre dans un vrai onglet</small>
-              </div>
-              <div className="newtab-ext">
-                {[
-                  ['Google', 'https://www.google.com/'],
-                  ['Wikipédia', 'https://fr.wikipedia.org/'],
-                  ['YouTube', 'https://www.youtube.com/'],
-                  ['GitHub', 'https://github.com/']
-                ].map(([label, url]) => (
-                  <button key={label} className="newtab-extlink" onClick={() => os.openExternal(url)}>
-                    <Icon name="external" /> {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {recent.length > 0 && (
-              <div className="newtab-block">
-                <div className="newtab-block-head"><span>Pages récentes</span></div>
-                <div className="newtab-recent">
-                  {recent.map((t) => (
-                    <button
-                      key={t.id}
-                      className="newtab-recent-row"
-                      onClick={() => setActive(t.id)}
-                      title={t.url}
-                    >
-                      <Icon name={t.icon || 'globe'} />
-                      <span>{t.title}</span>
-                      <small>{t.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</small>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
         )}
 
         <div className="newtab-foot">
