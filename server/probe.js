@@ -30,9 +30,30 @@ function readText(file) {
   }
 }
 
+/* machines sans /etc/os-release (Windows, macOS) : on décrit le vrai système */
+function fallbackSystemName() {
+  const platform = os.platform();
+  if (platform === 'win32') {
+    try {
+      return os.version ? os.version() : 'Windows ' + os.release();
+    } catch {
+      return 'Windows ' + os.release();
+    }
+  }
+  if (platform === 'darwin') {
+    return 'macOS ' + (os.version ? os.version() : os.release());
+  }
+  return os.type() + ' ' + os.release();
+}
+
 export function distro() {
+  const raw = readText('/etc/os-release');
+  if (!raw) {
+    const name = fallbackSystemName();
+    return { name, id: os.platform(), version: os.release() };
+  }
   const map = {};
-  readText('/etc/os-release')
+  raw
     .split('\n')
     .forEach((line) => {
       const m = line.match(/^([A-Z_]+)=(.*)$/);
@@ -105,6 +126,16 @@ export async function disk() {
   return { total, used, avail, percent, mount: parts[5] || '/', filesystem: parts[0] };
 }
 
+function netmaskToPrefix(mask) {
+  if (mask == null) return null;
+  if (typeof mask === 'number') return mask;
+  const value = String(mask);
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return null;
+  return value
+    .split('.')
+    .reduce((acc, part) => acc + ((Number(part) >>> 0).toString(2).match(/1/g) || []).length, 0);
+}
+
 /* IPv4 lisible depuis /proc/net/route (hex little-endian) */
 function hexToIp(hex) {
   if (!/^[0-9A-Fa-f]{8}$/.test(hex)) return null;
@@ -167,7 +198,7 @@ export async function interfaces() {
         loopback: name === 'lo' || Boolean(a4 && a4.internal),
         mac: (addrs || [])[0] ? (addrs || [])[0].mac : null,
         ip: a4 ? a4.address : null,
-        prefix: a4 ? a4.netmask : null,
+        prefix: a4 ? netmaskToPrefix(a4.netmask) : null,
         mtu: null
       });
     });
@@ -177,10 +208,12 @@ export async function interfaces() {
     i.gateway = gw && gw.iface === i.name ? gw.ip : null;
   });
 
+  const virtual = (name) => /warp|vpn|tun\d|tap\d|tailscale|zerotier|utun|docker|veth|br-|virbr|vmnet|hyper-v|loopback/i.test(name);
   const primary =
     list.find((i) => i.gateway && !i.loopback) ||
-    list.find((i) => i.ip && !i.loopback && i.up) ||
-    list.find((i) => !i.loopback && i.ip) ||
+    list.find((i) => i.ip && !i.loopback && i.up && !virtual(i.name)) ||
+    list.find((i) => i.ip && !i.loopback && !virtual(i.name)) ||
+    list.find((i) => i.ip && !i.loopback) ||
     null;
 
   return { list, primary };

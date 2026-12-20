@@ -16,12 +16,13 @@ export const useOS = () => useContext(OSContext);
 const PREFS_KEY = 'samuel-os:prefs';
 const DEFAULT_PREFS = {
   theme: 'echo',
-  wallpaper: 'sharingan-live',
+  wallpaper: 'parrot75',
   showIcons: true,
   animations: true,
   blur: true,
   clock24: true,
   customWalls: [],
+  hiddenWalls: [],
   volume: 80,
   muted: false,
   brightness: 100,
@@ -34,6 +35,12 @@ const DEFAULT_PREFS = {
 /* v2 : arrivée de ParrotOS 7.5 — thème cyan et nouveau fond par défaut */
 const PREFS_VERSION = 7;
 
+/* fonds retirés de la galerie : on bascule proprement les anciennes préférences */
+const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
+const DEFAULT_WALLPAPER = 'parrot75';
+const normalizeWallpaper = (id) =>
+  !id || REMOVED_WALLPAPERS.includes(id) ? DEFAULT_WALLPAPER : id;
+
 function loadPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
@@ -44,7 +51,7 @@ function loadPrefs() {
         ...DEFAULT_PREFS,
         ...saved,
         theme: 'echo',
-        wallpaper: saved.wallpaper || 'sharingan-live',
+        wallpaper: normalizeWallpaper(saved.wallpaper),
         customWalls: Array.isArray(saved.customWalls) ? saved.customWalls : [],
         v: PREFS_VERSION
       };
