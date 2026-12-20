@@ -1270,6 +1270,46 @@ try {
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
   check(/clamp\(21px, 7\.6vw, 30px\)/.test(css), 'titres fluides avec clamp()');
   check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
+
+  log('\n22c. Photo de profil');
+  /* l'image elle-même doit rester en portrait : une photo carrée = rognée */
+  const jpegSize = (buf) => {
+    let i = 2;
+    while (i < buf.length - 9) {
+      if (buf[i] !== 0xff) {
+        i += 1;
+        continue;
+      }
+      const marker = buf[i + 1];
+      if (marker >= 0xc0 && marker <= 0xc3) {
+        return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+      }
+      i += 2 + buf.readUInt16BE(i + 2);
+    }
+    return null;
+  };
+  const photo = jpegSize(fs.readFileSync('public/assets/samuel.jpg'));
+  check(!!photo && photo.h > photo.w, `photo de profil en portrait complet (${photo?.w}×${photo?.h})`);
+  check(
+    /\.wel-avatar img \{[^}]*object-fit: contain/.test(css),
+    'Bienvenue affiche la photo entière (aucun rognage)'
+  );
+  check(
+    /\.login-avatar img \{[^}]*object-fit: contain/.test(css),
+    'connexion : photo entière'
+  );
+  check(
+    /\.iv-img \{[^}]*object-fit: contain/.test(css),
+    'visionneuse : image entière'
+  );
+  check(
+    !/\.wel-avatar img \{[^}]*border-radius: 50%/.test(css),
+    'plus de vignette circulaire qui coupe la photo'
+  );
+  check(
+    /photo: '\/assets\/samuel\.jpg'/.test(fs.readFileSync('src/os/data.js', 'utf8')),
+    'le profil pointe sur la photo restaurée'
+  );
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
