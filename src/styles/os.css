@@ -799,7 +799,7 @@ kbd {
   filter: drop-shadow(0 6px 18px rgba(124, 92, 255, 0.45));
   transition: filter 0.25s ease;
 }
-.ai-orb img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; }
+.ai-orb img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(120, 90, 230, 0.55)); }
 .ai-orb:hover,
 .ai-orb:focus-visible { filter: drop-shadow(0 8px 26px rgba(160, 128, 255, 0.8)); }
 .ai-orb:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -1875,6 +1875,29 @@ kbd {
 .set { display: grid; grid-template-columns: 210px 1fr; height: 100%; overflow: hidden; }
 .set-side { background: rgba(0, 0, 0, 0.16); border-right: 1px solid rgba(255, 255, 255, 0.06); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
 .set-side-title { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #7f939b; padding: 6px 9px 8px; }
+/* section « Langue » : deux cartes, français / anglais */
+.lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 6px; }
+.lang-card {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px; padding: 14px; color: inherit; text-align: left;
+}
+.lang-card:hover { background: rgba(255, 255, 255, 0.06); }
+.lang-card.active {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.lang-flag {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em;
+  padding: 2px 7px; border-radius: 5px; margin-bottom: 4px;
+  background: rgba(255, 255, 255, 0.07); color: #cfe1e9;
+}
+.lang-card b { font-size: 13.5px; font-weight: 500; }
+.lang-card small { font-size: 10.5px; color: #8ea3ab; }
+.set-note { font-size: 11px; color: #8ea3ab; margin: 14px 0 0; line-height: 1.6; }
+
 .set-nav { display: flex; align-items: center; gap: 9px; background: none; border: none; color: #c9d9df; padding: 8px 10px; border-radius: 6px; font-size: 12px; text-align: left; white-space: nowrap; }
 .set-nav:hover { background: rgba(255, 255, 255, 0.07); }
 .set-nav.active { background: color-mix(in srgb, var(--accent) 20%, transparent); color: #fff; }
@@ -1997,7 +2020,7 @@ kbd {
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); flex: none; }
 .ai-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #c9dcd4; overflow: hidden; }
 .ai-avatar .ico { width: 16px; height: 16px; }
-.ai-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-avatar img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .ai-head b { font-size: 12px; font-weight: 500; }
 .ai-online { display: flex; align-items: center; gap: 5px; font-size: 9px; color: #8ea3ab; }
 .ai-online i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
@@ -2006,7 +2029,7 @@ kbd {
 .ai-msg.user { justify-content: flex-end; }
 .ai-mini { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #b6cbc3; margin-top: 2px; overflow: hidden; }
 .ai-mini .ico { width: 13px; height: 13px; }
-.ai-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .ai-bubble { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 9px; padding: 10px 13px; max-width: 84%; min-width: 0; overflow-wrap: anywhere; }
 .ai-msg.user .ai-bubble { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); border-radius: 9px; color: #eef6f1; }
 .ai-bubble p { margin: 0; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; }

@@ -1508,6 +1508,12 @@ try {
   check(!netSrc.includes('Valeurs lues sur la machine du serveur'), 'note « valeurs lues sur la machine » retirée');
   const orbPng = fs.readFileSync('public/assets/assistant-orb.png');
   check(orbPng.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'sphère : PNG valide');
+  check(
+    orbPng.readUInt32BE(16) === 297 && orbPng.readUInt32BE(20) === 307,
+    `sphère importée telle quelle : ${orbPng.readUInt32BE(16)}×${orbPng.readUInt32BE(20)}`
+  );
+  check(orbPng[25] === 6, 'sphère : transparence conservée (RGBA)');
+  check(!!$('.ai-orb') && $('.ai-orb').tagName === 'BUTTON', 'sphère : un vrai bouton, pas une image posée');
 
   /* l'orbe ouvre vraiment l'assistant, et il répond en calculant */
   const orbBtn = $('.ai-orb');
@@ -1600,6 +1606,46 @@ try {
       }
     }
   }
+
+  log('\n22j. Langue : français / anglais');
+  const openSettings = () => {
+    const btn = [...doc.querySelectorAll('.panel-btn')].find((b) => /Applications/.test(b.textContent));
+    click(btn);
+  };
+  openSettings();
+  await wait(200);
+  const tileSettings = [...doc.querySelectorAll('.app-tile')].find((b) => /Paramètres/.test(b.textContent));
+  check(!!tileSettings, 'menu Applications : Paramètres présent');
+  if (tileSettings) {
+    click(tileSettings);
+    await wait(300);
+    const setWin = $('.win.app-settings');
+    check(!!setWin, 'fenêtre Paramètres ouverte');
+    if (setWin) {
+      const langNav = [...setWin.querySelectorAll('.set-nav')].find((b) => /Langue/.test(b.textContent));
+      check(!!langNav, 'section « Langue » dans les paramètres');
+      if (langNav) {
+        click(langNav);
+        await wait(200);
+        check(setWin.querySelectorAll('.lang-card').length === 2, 'deux langues proposées');
+        const enCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /English/.test(c.textContent));
+        click(enCard);
+        await wait(300);
+        check(window.localStorage.getItem('samuel-os:lang') === 'en', 'choix de langue mémorisé');
+        const menus = [...doc.querySelectorAll('.panel-btn')].map((b) => b.textContent.trim());
+        check(menus.includes('System') && menus.includes('Places'), 'panneau haut traduit en anglais');
+        const navLabels = [...setWin.querySelectorAll('.set-nav')].map((b) => b.textContent.trim()).join(' ');
+        check(/Appearance/.test(navLabels) && /Settings/.test(setWin.textContent), 'paramètres traduits en anglais');
+        const frCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /Français/.test(c.textContent));
+        click(frCard);
+        await wait(300);
+        const backMenus = [...doc.querySelectorAll('.panel-btn')].map((b) => b.textContent.trim());
+        check(backMenus.includes('Système'), 'retour au français');
+        check(window.localStorage.getItem('samuel-os:lang') === 'fr', 'français mémorisé');
+      }
+    }
+  }
+
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));

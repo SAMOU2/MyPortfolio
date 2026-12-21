@@ -11,6 +11,7 @@ import {
 } from '../os/sysinfo.js';
 import { getUserName } from '../os/session.js';
 import { useTrash } from '../os/media.js';
+import { useLang } from '../os/i18n.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -33,6 +34,7 @@ export default function TopPanel() {
   /* la fréquence réelle des relevés suit le mode d'énergie choisi */
   const { data: host } = useSystemInfo(powerPollMs(powerMode));
   const { data: connTest, run: runConnTest } = useConnectionTest();
+  const { t } = useLang();
 
   /* volume, luminosité, veilleuse et « ne pas déranger » sont réels et persistés */
   const volume = os.prefs.volume == null ? 80 : os.prefs.volume;
@@ -170,22 +172,22 @@ export default function TopPanel() {
         setCtx({ x: e.clientX, y: e.clientY });
       }}
     >
-      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu principal" aria-label="Menu principal">
+      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title={t('Menu principal')} aria-label="Menu principal">
         <img src="/assets/sharingan.png" alt="" />
       </button>
 
       <nav className="panel-menus">
         <button className={'panel-btn' + (panel === 'apps' ? ' active' : '')} onClick={(e) => toggle('apps', e)}>
-          Applications
+          {t('Applications')}
         </button>
         <button className={'panel-btn' + (panel === 'places' ? ' active' : '')} onClick={(e) => toggle('places', e)}>
-          Places
+          {t('Places')}
         </button>
         <button
           className={'panel-btn system-btn' + (panel === 'system' ? ' active' : '')}
           onClick={(e) => toggle('system', e)}
         >
-          Système
+          {t('Système')}
         </button>
       </nav>
 
@@ -212,7 +214,7 @@ export default function TopPanel() {
               className="ws-btn ws-add"
               onClick={() => os.setWorkspace(wsList[wsList.length - 1] + 1)}
               title={'Nouvel espace de travail ' + (wsList[wsList.length - 1] + 1)}
-              aria-label="Nouvel espace de travail"
+              aria-label={t('Nouvel espace de travail')}
             >
               +
             </button>
@@ -222,14 +224,14 @@ export default function TopPanel() {
         <div className="tray-pill">
           <button
             className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
-            title="Centre de contrôle"
+            title={t('Centre de contrôle')}
             onClick={(e) => toggle('cc', e)}
           >
             <Icon name="config" />
           </button>
           <button
             className={'tray-btn' + (panel === 'net' ? ' active' : '')}
-            title="Réseau"
+            title={t('Réseau')}
             onClick={(e) => toggle('net', e)}
           >
             <Icon name="wifi" />
@@ -259,7 +261,7 @@ export default function TopPanel() {
 
           <button
             className={'tray-btn' + (panel === 'notif' ? ' active' : '')}
-            title="Notifications"
+            title={t('Notifications')}
             onClick={(e) => toggle('notif', e)}
           >
             <Icon name="bell" />
@@ -268,7 +270,7 @@ export default function TopPanel() {
 
           <button
             className={'tray-btn' + (panel === 'power' ? ' active' : '')}
-            title="Éteindre"
+            title={t('Éteindre')}
             onClick={(e) => toggle('power', e)}
           >
             <Icon name="power" />
@@ -276,7 +278,7 @@ export default function TopPanel() {
 
           <button
             className="tray-btn tray-trash"
-            title="Corbeille"
+            title={t('Corbeille')}
             onClick={() => openApp('files', { path: '/corbeille' })}
           >
             <Icon name="trash" />
@@ -299,18 +301,18 @@ export default function TopPanel() {
           className="panel-drop menu-more"
           style={{ left: Math.max(6, Math.min(anchor - 200, window.innerWidth - 300)) }}
         >
-          <div className="drop-label">Panneau</div>
+          <div className="drop-label">{t('Panneau')}</div>
           <button className="drop-row" onClick={() => openApp('assistant')}>
-            <Icon name="bot" /> <span>Assistant Samuel</span>
+            <Icon name="bot" /> <span>{t('Assistant Samuel')}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('notif', e)}>
-            <Icon name="bell" /> <span>Notifications{os.notifications.length ? ` (${os.notifications.length})` : ''}</span>
+            <Icon name="bell" /> <span>{t('Notifications')}{os.notifications.length ? ` (${os.notifications.length})` : ''}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('net', e)}>
-            <Icon name="wifi" /> <span>Réseau</span>
+            <Icon name="wifi" /> <span>{t('Réseau')}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('vol', e)}>
-            <Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> <span>Volume</span>
+            <Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> <span>{t('Volume')}</span>
           </button>
           <button
             className="drop-row"
@@ -319,20 +321,20 @@ export default function TopPanel() {
               document.dispatchEvent(new CustomEvent('samuel-os:calendar'));
             }}
           >
-            <Icon name="calendar" /> <span>Calendrier</span>
+            <Icon name="calendar" /> <span>{t('Calendrier')}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('cc', e)}>
-            <Icon name="config" /> <span>Centre de contrôle</span>
+            <Icon name="config" /> <span>{t('Centre de contrôle')}</span>
           </button>
           <button className="drop-row" onClick={() => openApp('files', { path: '/corbeille' })}>
-            <Icon name="trash" /> <span>Corbeille{trashCount ? ` (${trashCount})` : ''}</span>
+            <Icon name="trash" /> <span>{t('Corbeille')}{trashCount ? ` (${trashCount})` : ''}</span>
           </button>
           <div className="app-menu-sep" />
           <button className="drop-row" onClick={() => openApp('settings')}>
-            <Icon name="gear" /> <span>Paramètres</span>
+            <Icon name="gear" /> <span>{t('Paramètres')}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('power', e)}>
-            <Icon name="power" /> <span>Éteindre</span>
+            <Icon name="power" /> <span>{t('Éteindre')}</span>
           </button>
         </div>
       )}
@@ -343,7 +345,7 @@ export default function TopPanel() {
             <Icon name="search" />
             <input
               autoFocus
-              placeholder="Rechercher une application…"
+              placeholder={t('Rechercher une application…')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -354,14 +356,14 @@ export default function TopPanel() {
               if (!filtered.length) return null;
               return (
                 <div className="drop-group" key={group}>
-                  <div className="drop-label">{group}</div>
+                  <div className="drop-label">{t(group)}</div>
                   <div className="app-grid">
                     {filtered.map((app) => (
                       <button key={app.id} className="app-tile" onClick={() => openApp(app.id)}>
                         <span className={'app-tile-ico tint-' + (app.tint || 'app')}>
                           <Icon name={app.icon} />
                         </span>
-                        <span>{app.title}</span>
+                        <span>{t(app.title)}</span>
                       </button>
                     ))}
                   </div>
@@ -371,10 +373,10 @@ export default function TopPanel() {
           </div>
           <div className="drop-foot">
             <button className="drop-foot-btn" onClick={() => openApp('settings')}>
-              <Icon name="gear" /> Paramètres
+              <Icon name="gear" /> {t('Paramètres')}
             </button>
             <button className="drop-foot-btn" onClick={() => openApp('about')}>
-              <Icon name="info" /> À propos
+              <Icon name="info" /> {t('À propos')}
             </button>
           </div>
         </div>
@@ -382,21 +384,21 @@ export default function TopPanel() {
 
       {panel === 'places' && (
         <div className="panel-drop menu-places" style={{ left: Math.max(6, Math.min(anchor, window.innerWidth - 290)) }}>
-          <div className="drop-label">Accès rapide</div>
+          <div className="drop-label">{t('Accès rapide')}</div>
           {PLACES.map((p) => (
             <button key={p.path} className="drop-row" onClick={() => openApp('files', { path: p.path })}>
               <Icon name={p.icon} />
-              <span>{p.label}</span>
+              <span>{t(p.label)}</span>
             </button>
           ))}
           <div className="app-menu-sep" />
           <button className="drop-row" onClick={() => openApp('files', { path: '/corbeille' })}>
             <Icon name="trash" />
-            <span>Corbeille</span>
+            <span>{t('Corbeille')}</span>
           </button>
           <button className="drop-row" onClick={() => openApp('network')}>
             <Icon name="network" />
-            <span>Réseau</span>
+            <span>{t('Réseau')}</span>
           </button>
         </div>
       )}
@@ -404,20 +406,20 @@ export default function TopPanel() {
       {panel === 'system' && (
         <div className="panel-drop menu-system" style={{ left: Math.max(6, Math.min(anchor, window.innerWidth - 300)) }}>
           <button className="drop-row" onClick={() => openApp('system')}>
-            <Icon name="chart" /> <span>Moniteur système</span>
+            <Icon name="chart" /> <span>{t('Moniteur système')}</span>
           </button>
           <button className="drop-row" onClick={() => openApp('settings')}>
-            <Icon name="palette" /> <span>Paramètres</span>
+            <Icon name="palette" /> <span>{t('Paramètres')}</span>
           </button>
           <button className="drop-row" onClick={() => openApp('terminal')}>
-            <Icon name="terminal" /> <span>Terminal</span>
+            <Icon name="terminal" /> <span>{t('Terminal')}</span>
           </button>
           <button className="drop-row" onClick={() => openApp('about')}>
-            <Icon name="info" /> <span>À propos de Samou Megharba</span>
+            <Icon name="info" /> <span>{t('À propos de Samou Megharba')}</span>
           </button>
           <div className="app-menu-sep" />
           <button className="drop-row" onClick={() => { setPanel(null); os.lock(); }}>
-            <Icon name="lock" /> <span>Verrouiller la session</span>
+            <Icon name="lock" /> <span>{t('Verrouiller la session')}</span>
           </button>
           <button className="drop-row" onClick={() => { setPanel(null); os.sleep(); }}>
             <Icon name="clock" /> <span>Suspendre</span>

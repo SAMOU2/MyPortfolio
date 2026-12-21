@@ -90,7 +90,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Deux machines, deux sources : les relevés réels du **serveur** (`/api/system` : charge CPU, mémoire, disque, uptime, noyau, interfaces, rafraîchis toutes les 6 s) et une section **« Votre machine (visiteur) »** lue dans le navigateur (système, navigateur, écran, cœurs, mémoire, fuseau, langues) — avec le **nom saisi à la connexion** dans « Utilisateur ». |
-| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. Un fond importé s'affiche **entier** (jamais coupé ni étiré) sur un **flou de lui-même**, et sa suppression passe par la corbeille. |
+| **Paramètres** | **Langue de l'interface** (français / anglais, mémorisée), thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. Un fond importé s'affiche **entier** (jamais coupé ni étiré) sur un **flou de lui-même**, et sa suppression passe par la corbeille. |
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
@@ -265,7 +265,8 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - **Bureaux** : le sélecteur ne numérote que les bureaux **occupés** (plus celui affiché), et un
   bouton **+** crée le suivant (jusqu'à 9).
 - **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
-  flottante** (`public/assets/assistant-orb.png`) est ancrée au **bord droit**, à **25 % de la hauteur**,
+  flottante** (`public/assets/assistant-orb.png`, image fournie **importée telle quelle** : 297×307,
+  coins rendus transparents, aucun redimensionnement) est un **vrai bouton** ancré au **bord droit**, à **25 % de la hauteur**,
   avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
@@ -293,6 +294,17 @@ scripts/smoke-test.mjs   test de fumée jsdom
   les menus Système/Assistant s'effacent sous 520 px ; les **menus du panneau**
   (Applications, Places, Système, centre de contrôle, notifications, calendrier) sont bornés à la
   largeur de l'écran et passent en **pleine largeur avec une seule colonne** sous 560 px.
+
+### Langues (français / anglais)
+
+`src/os/i18n.js` porte la langue de l'interface. Chaque texte français sert de **clé**
+(`t('Paramètres')` renvoie « Settings ») : une chaîne sans traduction reste telle quelle, ce qui
+permet d'enrichir le lexique sans rien casser. Le choix se fait dans **Paramètres → Langue**, il est
+mémorisé (`localStorage`, clé `samuel-os:lang`) et s'applique immédiatement à tout le bureau :
+panneaux, menus, applications, connexion, assistant, navigateur, fichiers…
+
+Le **contenu éditorial** (descriptions de projets, parcours, biographie) reste dans sa langue
+d'origine : c'est du contenu, pas de l'interface.
 
 ### Nom de domaine
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile } from '../os/data.js';
+import { useLang } from '../os/i18n.js';
 
 /* ==========================================================================
    Navigateur — un navigateur, rien d'autre.
@@ -30,6 +31,7 @@ const toUrl = (v) => {
 
 export default function Browser({ win }) {
   const os = useOS();
+  const { t } = useLang();
   const [value, setValue] = useState('');
   const inputRef = useRef(null);
 
@@ -91,7 +93,7 @@ export default function Browser({ win }) {
     <div className="bw">
       <div className="bw-inner">
         <h1 className="bw-title">
-          <Icon name="globe" /> Navigateur
+          <Icon name="globe" /> {t('Navigateur')}
         </h1>
 
         <form
@@ -107,14 +109,14 @@ export default function Browser({ win }) {
             type="text"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Rechercher sur le Web ou saisir une adresse…"
-            aria-label="Adresse ou recherche web"
+            placeholder={t('Rechercher sur le Web ou saisir une adresse…')}
+            aria-label={t('Adresse ou recherche web')}
             autoComplete="off"
             spellCheck="false"
             enterKeyHint="go"
           />
           <button type="submit" className="bw-go" disabled={!value.trim()}>
-            Ouvrir
+            {t('Ouvrir')}
           </button>
         </form>
 
@@ -129,8 +131,9 @@ export default function Browser({ win }) {
         </div>
 
         <p className="bw-note">
-          Les pages s’ouvrent dans un véritable onglet du navigateur : les sites réels refusent
-          l’affichage dans un cadre. Rien n’est simulé ici — adresses et recherches sont réelles.
+          {t(
+            'Les pages s’ouvrent dans un véritable onglet du navigateur : les sites réels refusent l’affichage dans un cadre. Rien n’est simulé ici — adresses et recherches sont réelles.'
+          )}
         </p>
       </div>
     </div>

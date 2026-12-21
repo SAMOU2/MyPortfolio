@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { isMobile, useOS } from '../os/os.jsx';
 import ContextMenu from './ContextMenu.jsx';
+import { useLang } from '../os/i18n.js';
 
 const ITEMS = [
   { id: 'home', label: 'Dossier personnel', icon: 'folder', app: 'files', args: { path: '/home/samuel' }, tint: 'dir' },
@@ -17,6 +18,7 @@ const ITEMS = [
 
 export default function DesktopIcons() {
   const os = useOS();
+  const { t } = useLang();
   const [selected, setSelected] = useState(null);
   const [menu, setMenu] = useState(null);
 
@@ -44,12 +46,12 @@ export default function DesktopIcons() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') open(item);
           }}
-          title={item.label + ' — double-clic pour ouvrir'}
+          title={t(item.label) + ' — ' + t('double-clic pour ouvrir')}
         >
           <span className={'dicon-tile tint-' + item.tint}>
             <Icon name={item.icon} />
           </span>
-          <span className="dicon-label">{item.label}</span>
+          <span className="dicon-label">{t(item.label)}</span>
         </button>
       ))}
 

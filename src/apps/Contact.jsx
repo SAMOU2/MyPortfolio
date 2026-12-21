@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { useLang } from '../os/i18n.js';
 import { profile } from '../os/data.js';
 
 export default function Contact({ win }) {
   const os = useOS();
+  const { t } = useLang();
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [state, setState] = useState('idle');
   const [error, setError] = useState('');
@@ -129,7 +131,7 @@ export default function Contact({ win }) {
         ) : (
           <form className="ct-form" onSubmit={submit}>
             <div className="ct-form-head">
-              <h3>Envoyer un message</h3>
+              <h3>{t('Envoyer un message')}</h3>
               <span className="ct-api"><i /> Service du portfolio</span>
             </div>
 
@@ -138,7 +140,7 @@ export default function Contact({ win }) {
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Votre nom"
+                placeholder={t('Votre nom')}
                 autoComplete="name"
                 required
               />
@@ -160,7 +162,7 @@ export default function Contact({ win }) {
                 rows={6}
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
-                placeholder="Bonjour Samuel, je souhaiterais…"
+                placeholder={t('Votre message')}
                 required
               />
             </label>

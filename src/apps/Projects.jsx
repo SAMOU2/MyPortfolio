@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { useLang } from '../os/i18n.js';
 import { categories } from '../os/data.js';
 
 /* icône attribuée à un projet ajouté, selon sa catégorie */
@@ -26,6 +27,7 @@ const EMPTY_FORM = {
 
 export default function Projects({ win }) {
   const os = useOS();
+  const { t } = useLang();
   /* collection complète : projets du dépôt + projets ajoutés (persistés) */
   const projects = os.projects;
   const [filter, setFilter] = useState('all');
@@ -104,8 +106,8 @@ export default function Projects({ win }) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher un projet…"
-              aria-label="Rechercher un projet"
+              placeholder={t('Rechercher un projet…')}
+              aria-label={t('Rechercher un projet')}
             />
           </label>
           <button
