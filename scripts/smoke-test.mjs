@@ -561,7 +561,18 @@ try {
   );
   /* mise en page revue : carte d'identité à gauche, raccourcis et premiers pas à droite */
   const welCss = fs.readFileSync('src/styles/os.css', 'utf8');
-  check(!!$('.win.app-welcome .wel-main'), 'bienvenue : grille à deux colonnes');
+  check(!!$('.win.app-welcome .wel-hero'), 'bienvenue : carte d’identité en tête');
+  check(
+    $$('.win.app-welcome .wel-section h2').map((h) => h.textContent.trim()).join(' | ') ===
+      'Accès rapide | Trois façons de commencer',
+    'bienvenue : Accès rapide puis les trois premiers pas'
+  );
+  check(
+    !/Vous ne visitez pas une page/.test(welcomeText) &&
+      !/Astuce : double-cliquez/.test(welcomeText) &&
+      !$('.win.app-welcome .wel-note'),
+    'bienvenue : ni note de présentation, ni astuce de pied'
+  );
   check(
     $$('.win.app-welcome .wel-shortcut').length === 6,
     `bienvenue : ${$$('.win.app-welcome .wel-shortcut').length} tuiles d’accès rapide`
@@ -583,7 +594,7 @@ try {
     'bienvenue : la mise en page suit la largeur réelle de la fenêtre'
   );
   check(
-    !/\.wel-intro|\.wel-top|\.wel-links/.test(welCss),
+    !/\.wel-intro|\.wel-top|\.wel-links|\.wel-main|\.wel-side|\.wel-right|\.wel-note/.test(welCss),
     'bienvenue : plus aucun style orphelin des anciennes classes'
   );
 

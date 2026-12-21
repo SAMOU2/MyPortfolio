@@ -332,15 +332,12 @@ EN['Bonjour'] = 'Hello';
 EN['je suis Samuel.'] = 'I’m Samuel.';
 EN['Ouvrir le terminal'] = 'Open the terminal';
 EN['Voir les projets'] = 'See the projects';
-EN['Astuce : double-cliquez sur une icône du bureau.'] = 'Tip: double-click a desktop icon.';
 EN['Étudiant en génie logiciel'] = 'Software engineering student';
 EN['Cybersécurité'] = 'Cybersecurity';
 EN['Blockchain'] = 'Blockchain';
 EN['OSINT'] = 'OSINT';
 EN['Je construis mes propres outils pour relier la théorie à la pratique de la sécurité — Red et Blue Teaming.'] =
   'I build my own tools to connect the theory with the practice of security — Red and Blue Teaming.';
-EN['Vous ne visitez pas une page : vous démarrez un système. Ce bureau, son terminal et ses applications sont une façon différente de présenter mon parcours d’ingénieur en génie logiciel et ma passion pour la cybersécurité. Tout est cliquable, explorable et — je l’espère — agréable à parcourir.'] =
-  'You are not visiting a page: you are booting a system. This desktop, its terminal and its applications are a different way to present my background as a software engineer and my passion for cybersecurity. Everything can be clicked, explored and — I hope — pleasant to browse.';
 EN['7 réalisations'] = '7 projects';
 EN['Shell interactif'] = 'Interactive shell';
 EN['Recherche & liens réels'] = 'Real search & links';
