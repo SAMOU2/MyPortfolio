@@ -204,9 +204,6 @@ export default function TopPanel() {
         </div>
 
         <div className="tray-pill">
-          <button className="tray-btn assistant-btn" title="Assistant Samuel" onClick={() => openApp('assistant')}>
-            <Icon name="bot" />
-          </button>
           <button
             className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
             title="Centre de contrôle"

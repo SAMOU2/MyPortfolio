@@ -8,6 +8,7 @@ import Window from './Window.jsx';
 import EyesWallpaper from './EyesWallpaper.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
+import AssistantOrb from './AssistantOrb.jsx';
 import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
@@ -126,6 +127,8 @@ export default function Desktop() {
           <Window key={w.id} win={w} />
         ))}
       </div>
+
+      <AssistantOrb />
 
       <BottomPanel />
       <Toasts />

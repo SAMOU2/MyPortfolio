@@ -88,11 +88,11 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
-| **Moniteur système** | Relevés réels du serveur (`/api/system`) : charge CPU, mémoire, disque, uptime, noyau, interfaces — rafraîchis toutes les 6 s. |
+| **Moniteur système** | Deux machines, deux sources : les relevés réels du **serveur** (`/api/system` : charge CPU, mémoire, disque, uptime, noyau, interfaces, rafraîchis toutes les 6 s) et une section **« Votre machine (visiteur) »** lue dans le navigateur (système, navigateur, écran, cœurs, mémoire, fuseau, langues) — avec le **nom saisi à la connexion** dans « Utilisateur ». |
 | **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. |
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
-| **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
+| **Assistant Samuel** | Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
 | **Bienvenue** | Visite guidée du bureau à la première connexion. |
 
 ## Le terminal
@@ -258,6 +258,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
   « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur, l'heure et la
   corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste visible) ;
   seul le chiffre s'efface sous 330 px.
+- **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
+  flottante** (`public/assets/assistant-orb.png`) est ancrée au **bord droit**, à **25 % de la hauteur**,
+  avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.

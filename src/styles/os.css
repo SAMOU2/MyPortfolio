@@ -775,6 +775,39 @@ kbd {
 .bottom-clock-btn b { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bottom-clock-btn .bc-date { font-size: 10.5px; color: #9db2ba; }
 
+/* assistant : sphère flottante, uniquement sur le bord droit de l'écran */
+.ai-orb {
+  position: fixed;
+  right: 14px;
+  top: 25%;
+  transform: translateY(-50%);
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  z-index: 870;
+  animation: aiOrbFloat 6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 18px rgba(124, 92, 255, 0.45));
+  transition: filter 0.25s ease;
+}
+.ai-orb img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; }
+.ai-orb:hover,
+.ai-orb:focus-visible { filter: drop-shadow(0 8px 26px rgba(160, 128, 255, 0.8)); }
+.ai-orb:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@keyframes aiOrbFloat {
+  0%, 100% { transform: translateY(-50%); }
+  50% { transform: translateY(calc(-50% - 14px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb { animation: none; }
+}
+@media (max-width: 760px) {
+  .ai-orb { width: 44px; height: 44px; right: 8px; }
+}
+
 /* état du système dans la barre du bas : mémoire vive + uptime réels */
 .bottom-state {
   display: flex;
@@ -1348,8 +1381,6 @@ kbd {
 .task-close:hover { color: #fff; background: rgba(255, 255, 255, 0.15); }
 .panel-right { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
 .panel-right .tray-btn { height: 24px; width: 24px; }
-.user-tag { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #a9bcc3; font-family: var(--mono); }
-.user-tag .ico { width: 12px; height: 12px; }
 
 /* notifications flottantes */
 .toasts {
@@ -2139,16 +2170,18 @@ kbd {
 /* --------------------------------------------------------------- ASSISTANT */
 .ai { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--win-bg); }
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); flex: none; }
-.ai-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #c9dcd4; }
+.ai-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #c9dcd4; overflow: hidden; }
 .ai-avatar .ico { width: 16px; height: 16px; }
+.ai-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ai-head b { font-size: 12px; font-weight: 500; }
 .ai-online { display: flex; align-items: center; gap: 5px; font-size: 9px; color: #8ea3ab; }
 .ai-online i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .ai-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
 .ai-msg { display: flex; gap: 8px; max-width: 100%; }
 .ai-msg.user { justify-content: flex-end; }
-.ai-mini { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #b6cbc3; margin-top: 2px; }
+.ai-mini { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #b6cbc3; margin-top: 2px; overflow: hidden; }
 .ai-mini .ico { width: 13px; height: 13px; }
+.ai-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ai-bubble { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 9px; padding: 10px 13px; max-width: 84%; min-width: 0; overflow-wrap: anywhere; }
 .ai-msg.user .ai-bubble { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); border-radius: 9px; color: #eef6f1; }
 .ai-bubble p { margin: 0; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; }
@@ -2290,7 +2323,7 @@ kbd {
   .tray-pill { overflow: hidden; }
   .win { max-width: 100vw; }
   .win.max { max-height: calc(100vh - var(--panel-top) - var(--panel-bottom)); }
-  .tray-battery, .user-tag { display: none; }
+  .tray-battery { display: none; }
   .tray-trash, .ws-pager { display: none; }
   .tray-pill { gap: 0; padding: 2px 3px; }
     .site-bar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }

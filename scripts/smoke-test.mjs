@@ -1231,7 +1231,7 @@ try {
 
   log('\n22. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
-  check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
+  check(!!$('.ai-orb'), 'assistant accessible sur mobile (sphère flottante)');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
   window.dispatchEvent(new window.Event('resize'));
@@ -1420,6 +1420,52 @@ try {
   const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');
   check(!filesSrc.includes('Le portfolio est en sécurité'), 'phrase « le portfolio est en sécurité » retirée');
   check(filesSrc.includes('La corbeille est vide'), 'titre « La corbeille est vide » conservé');
+
+  log('\n22h. Assistant réel, orbe et moniteur visiteur');
+  const orbSrc = fs.readFileSync('src/components/AssistantOrb.jsx', 'utf8');
+  check(orbSrc.includes('/assets/assistant-orb.png'), 'sphère fournie utilisée comme lanceur');
+  check(
+    /\.ai-orb \{[\s\S]{0,400}?top: 25%/.test(css) && /\.ai-orb \{[\s\S]{0,200}?right: 14px/.test(css),
+    'orbe ancrée à droite, à 25 % de la hauteur'
+  );
+  check(/@keyframes aiOrbFloat/.test(css), 'dérive verticale de l’orbe');
+  check(!!$('.ai-orb'), 'orbe rendue dans le bureau');
+  const aiSrc = fs.readFileSync('src/apps/Assistant.jsx', 'utf8');
+  check(aiSrc.includes('liveSystem()') && aiSrc.includes("fetch('/api/system'"), 'assistant : mesures réelles du serveur');
+  check(aiSrc.includes('getClient()'), 'assistant : informations du visiteur');
+  check(aiSrc.includes('getUserName()'), 'assistant : nom saisi à la connexion');
+  check(aiSrc.includes('function findProject('), 'assistant : recherche générique de projet');
+  check(aiSrc.includes('/assets/assistant-orb.png'), 'avatar de l’assistant remplacé par la sphère');
+  check(!aiSrc.includes('GTB est une application'), 'plus de réponses figées par projet');
+  const sysSrc = fs.readFileSync('src/apps/System.jsx', 'utf8');
+  check(sysSrc.includes('Votre machine (visiteur)'), 'moniteur : section de la machine du visiteur');
+  check(sysSrc.includes('getClient()'), 'moniteur : lecture réelle du navigateur');
+  check(sysSrc.includes('getUserName()') && sysSrc.includes('<dt>Utilisateur</dt>'), 'moniteur : nom saisi à la connexion');
+  const panelSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
+  check(!panelSrc.includes('user-tag'), 'étiquette samuel@parrot retirée');
+  const topSrc = fs.readFileSync('src/components/TopPanel.jsx', 'utf8');
+  check(!topSrc.includes('assistant-btn'), 'plus de bouton assistant dans le panneau haut');
+  const netSrc = fs.readFileSync('src/apps/Network.jsx', 'utf8');
+  check(!netSrc.includes('Valeurs lues sur la machine du serveur'), 'note « valeurs lues sur la machine » retirée');
+  const orbPng = fs.readFileSync('public/assets/assistant-orb.png');
+  check(orbPng.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'sphère : PNG valide');
+
+  /* l'orbe ouvre vraiment l'assistant, et il répond en calculant */
+  const orbBtn = $('.ai-orb');
+  click(orbBtn);
+  await wait(200);
+  const aiWin = $('.win.app-assistant');
+  check(!!aiWin, 'l’orbe ouvre la fenêtre de l’assistant');
+  if (aiWin) {
+    const field = aiWin.querySelector('.ai-input input');
+    setValue(field, 'quelle heure est-il ?');
+    const form = aiWin.querySelector('.ai-input');
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(1400);
+    const bubbles = [...aiWin.querySelectorAll('.ai-msg.bot .ai-bubble p')];
+    const lastReply = (bubbles[bubbles.length - 1] || {}).textContent || '';
+    check(/Il est \d{1,2}:\d{2}/.test(lastReply), 'réponse calculée à la volée (heure réelle)');
+  }
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');

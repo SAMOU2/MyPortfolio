@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { profile, listDir } from '../os/data.js';
+import { listDir } from '../os/data.js';
 import { useSystemInfo, bytes } from '../os/sysinfo.js';
 import ContextMenu from './ContextMenu.jsx';
 import CalendarDrop from './CalendarDrop.jsx';
@@ -218,10 +218,6 @@ export default function BottomPanel() {
           <Icon name="trash" />
           {trashCount > 0 && <span className="tray-count">{trashCount}</span>}
         </button>
-        <span className="user-tag">
-          <Icon name="user" />
-          {profile.user}@{profile.host}
-        </span>
         <button
           className={'bottom-state' + (mem ? '' : ' off')}
           onClick={() => os.openApp('system')}

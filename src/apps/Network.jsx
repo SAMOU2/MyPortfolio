@@ -154,10 +154,6 @@ export default function Network({ win }) {
             <span>Latence moyenne</span>
             <b>{test && test.averageMs != null ? test.averageMs + ' ms' : '—'}</b>
           </div>
-          <p className="net-note">
-            Valeurs lues sur la machine du serveur (bash : <code>ip</code>, <code>cat</code>,
-            <code>uname</code>) puis transmises par Express — aucune donnée n’est simulée.
-          </p>
         </section>
 
         <section className="net-card">
