@@ -249,13 +249,15 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
-- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : un **mini-graphe
-  de charge** façon moniteur de système de Kali/XFCE (22 barres, vert < 60 %, orange < 85 %,
-  rouge au-delà), la mémoire vive utilisée et la durée de marche. Relevé toutes les **6 s**
-  sur `/api/system`. Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur
-  passe en rouge « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur,
-  l'heure et la corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste
-  visible, 14 barres de 2 px toujours nettes) ; seul le chiffre s'efface sous 330 px.
+- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : un **vrai graphe
+  SVG** façon moniteur de charge de Kali/XFCE — courbe des 28 dernières mesures sur `/api/system`
+  (relevé toutes les 6 s), aire dégradée sous la courbe, point courant, couleur par palier
+  (vert < 60 %, orange < 85 %, rouge au-delà). L'échelle verticale se cale sur la variation
+  réelle avec une marge adaptative : même une mémoire très stable reste une courbe lisible.
+  Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur passe en rouge
+  « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur, l'heure et la
+  corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste visible) ;
+  seul le chiffre s'efface sous 330 px.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.

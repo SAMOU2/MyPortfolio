@@ -799,23 +799,15 @@ kbd {
 .bottom-state.off .ico,
 .bottom-state.off .bs-up { color: #d9584a; }
 
-/* mini-graphe d'état (façon moniteur de charge Kali / XFCE) */
-.bottom-state .bs-spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  width: auto;
-  height: 14px;
+/* vrai graphe d'état : courbe + aire sous la courbe (façon moniteur Kali / XFCE) */
+.bottom-state .bs-graph {
+  display: block;
   flex: none;
+  width: 64px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
 }
-.bottom-state .bs-spark .bs-bar {
-  width: 2px;
-  flex: none;
-  border-radius: 1px;
-  background: #3ddc84;
-  transition: height 0.35s ease, background 0.35s ease;
-}
-.bottom-state .bs-spark .bs-bar.off { height: 2px; background: rgba(255, 255, 255, 0.14); }
 
 /* menus du panneau */
 .panel-drop {
@@ -3093,11 +3085,9 @@ html {
     padding: 0 7px;
     font-size: 10px;
   }
-  .bottom-state .bs-spark {
-    height: 12px;
-  }
-  .bottom-state .bs-spark .bs-bar {
-    width: 2px;
+  .bottom-state .bs-graph {
+    width: 46px;
+    height: 14px;
   }
   .bottom-clock-btn {
     height: 24px;

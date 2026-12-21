@@ -1392,11 +1392,15 @@ try {
   const bpSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
   check(bpSrc.includes("className={'bottom-state'"), 'compteur mémoire + uptime dans la barre du bas');
   check(bpSrc.includes('useSystemInfo(6000)'), 'compteur rafraîchi toutes les 6 s');
-  check(bpSrc.includes('className="bs-spark"'), 'mini-graphe de charge dans le compteur');
+  check(bpSrc.includes('function Sparkline('), 'graphe SVG dédié dans le compteur');
+  check(bpSrc.includes('className="bs-graph"'), 'courbe de charge dans le compteur');
   check(bpSrc.includes('levelColor(') && bpSrc.includes("'#d9584a'"), 'graphe : paliers vert / orange / rouge');
-  check(bpSrc.includes('SPARK_BARS'), 'fenêtre glissante de relevés');
-  check(/\.bottom-state \.bs-spark \{[\s\S]{0,200}?align-items: flex-end/.test(css), 'barres alignées sur la base du graphe');
-  check(/\.bs-bar\.off \{[^}]*background/.test(css), 'relevés manquants affichés en creux');
+  check(bpSrc.includes('SPARK_POINTS'), 'fenêtre glissante de relevés');
+  check(bpSrc.includes('let lo =') && bpSrc.includes('let hi ='), 'échelle calée sur la variation réelle');
+  check(bpSrc.includes('const pad = Math.max(0.6'), 'marge adaptative (courbe vivante même mémoire stable)');
+  check(bpSrc.includes('(mem.used / mem.total) * 100'), 'pourcentage non arrondi pour la courbe');
+  check(bpSrc.includes('linearGradient') && bpSrc.includes('bs-graph-fill'), 'aire remplie sous la courbe');
+  check(/\.bottom-state \.bs-graph \{[^}]*width: 64px/.test(css), 'graphe 64 px sur grand écran');
   check(bpSrc.includes("os.openApp('system')"), 'un clic ouvre le moniteur système');
   check(bpSrc.includes('shortUptime('), 'durée lisible (j / h / min)');
   check(/\.bottom-state \{[\s\S]{0,500}?font-variant-numeric: tabular-nums/.test(css), 'chiffres à largeur fixe');
@@ -1407,9 +1411,10 @@ try {
   const stateBtn = $('.bottom-state');
   check(!!stateBtn, 'compteur présent dans le bureau rendu');
   check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
-  const spark = stateBtn && stateBtn.querySelector('.bs-spark');
-  check(Boolean(spark), 'graphe rendu dans le compteur');
-  check(Boolean(spark && spark.querySelectorAll('i').length === 14), '14 barres franches dans le graphe');
+  const graph = stateBtn && stateBtn.querySelector('svg.bs-graph');
+  check(Boolean(graph), 'graphe SVG rendu dans le compteur');
+  check(Boolean(graph && graph.querySelectorAll('path').length === 2), 'courbe + aire tracées');
+  check(Boolean(graph && graph.querySelectorAll('circle').length === 1), 'point courant marqué sur la courbe');
 
   log('\n22g. Corbeille vide');
   const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');
