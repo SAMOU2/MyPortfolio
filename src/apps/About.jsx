@@ -16,7 +16,7 @@ export default function About({ win }) {
   return (
     <div className="about">
       <aside className="about-side">
-        <img src="/assets/sharingan.png" alt="Logo Samou Megharba" className="about-logo" />
+        <img src="/assets/samuel-circle-192.png" alt="Photo de Samou Megharba" className="about-logo" />
         <h2>Samou Megharba</h2>
         <div className="about-side-actions">
           <button className="btn btn-sm" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>

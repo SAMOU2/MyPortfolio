@@ -296,6 +296,13 @@ EN['Réessayer'] = 'Try again';
 EN['Résultats affichés ici, sans ouvrir d’onglet — un clic ouvre la page réelle.'] =
   'Results shown here, no tab opened — a click opens the real page.';
 
+/* --- barre du haut : luminosité --- */
+EN['Luminosité'] = 'Brightness';
+EN['Veilleuse'] = 'Night light';
+EN['Activée'] = 'On';
+EN['Désactivée'] = 'Off';
+EN['secteur'] = 'AC';
+
 /* --- animations des fenêtres (« génie ») --- */
 EN['Animations'] = 'Animations';
 EN['Effet « génie » des fenêtres, repris du module MacOS Minimize Animation : la fenêtre s’étire vers la barre inférieure puis s’y effondre.'] =

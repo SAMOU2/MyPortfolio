@@ -1457,7 +1457,7 @@ kbd {
   text-align: center;
   padding: 30px;
 }
-.power-logo { width: 76px; height: 76px; border-radius: 50%; opacity: 0.9; margin-bottom: 8px; }
+.power-logo { width: 76px; height: 76px; border-radius: 50%; opacity: 0.95; margin-bottom: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); }
 .power-screen h1 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.06em; }
 .power-screen p { margin: 0; color: #8ea3ab; font-size: 12.5px; max-width: 420px; line-height: 1.7; }
 .power-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
@@ -2075,7 +2075,7 @@ kbd {
 /* --------------------------------------------------------------- À PROPOS */
 .about { display: grid; grid-template-columns: 260px 1fr; height: 100%; overflow: auto; }
 .about-side { padding: 26px 20px; background: rgba(0, 0, 0, 0.16); border-right: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; align-items: center; text-align: center; }
-.about-logo { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 0 40px rgba(214, 38, 25, 0.35); }
+.about-logo { width: 96px; height: 96px; border-radius: 50%; object-fit: contain; background: transparent; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
 .about-side h2 { margin: 14px 0 2px; font-size: 19px; font-weight: 500; }
 .about-side-actions { margin-top: auto; display: flex; flex-direction: column; gap: 6px; width: 100%; padding-top: 18px; }
 .about-main { padding: 26px 28px; overflow: auto; }
@@ -2833,6 +2833,13 @@ kbd {
 .cc-quick-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
 .cc-quick-btn .ico { width: 18px; height: 18px; }
 .cc-quick-btn span { font-size: 9.5px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* --- panneau « Luminosité » (icône soleil de la barre) --- */
+.bright-drop .drop-head { padding-bottom: 6px; }
+.bright-val { font-family: var(--mono); font-size: 10.5px; color: var(--accent); }
+.bright-drop .cc-row { margin-top: 6px; width: 100%; }
+.bright-drop .cc-row.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.bright-drop .drop-row { margin-top: 4px; }
+
 .cc-slider { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
 .cc-slider-in { display: flex; align-items: center; gap: 9px; }
 .cc-slider-in input[type="range"] { flex: 1; min-width: 0; }

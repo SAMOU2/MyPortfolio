@@ -173,7 +173,7 @@ export default function TopPanel() {
       }}
     >
       <button className="brand-btn" onClick={(e) => toggle('apps', e)} title={t('Menu principal')} aria-label="Menu principal">
-        <img src="/assets/sharingan.png" alt="" />
+        <img src="/assets/samuel-circle-64.png" alt="" />
       </button>
 
       <nav className="panel-menus">
@@ -223,11 +223,12 @@ export default function TopPanel() {
 
         <div className="tray-pill">
           <button
-            className={'tray-btn cc-btn' + (panel === 'cc' ? ' active' : '')}
-            title={t('Centre de contrôle')}
-            onClick={(e) => toggle('cc', e)}
+            className={'tray-btn bright-btn' + (panel === 'bright' ? ' active' : '')}
+            title={t('Luminosité')}
+            aria-label={t('Luminosité')}
+            onClick={(e) => toggle('bright', e)}
           >
-            <Icon name="config" />
+            <Icon name="sun" />
           </button>
           <button
             className={'tray-btn' + (panel === 'net' ? ' active' : '')}
@@ -244,19 +245,30 @@ export default function TopPanel() {
             <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
           </button>
 
+          {/* Aucune batterie exposée : un simple tiret, jamais l'icône
+              d'extinction (elle vit dans son propre bouton, juste à côté). */}
           <button
-            className={'tray-battery' + (panel === 'cc' ? ' active' : '')}
+            className={'tray-battery cc-btn' + (panel === 'cc' ? ' active' : '')}
             title={
               battery
                 ? `Batterie ${battery.percent ?? '—'} % · ${battery.state || 'état inconnu'}`
                 : ac && ac.online
                   ? 'Sur secteur'
-                  : 'Aucune batterie détectée'
+                  : t('Centre de contrôle')
             }
+            aria-label={t('Centre de contrôle')}
             onClick={(e) => toggle('cc', e)}
           >
-            <Icon name={battery ? 'battery' : 'power'} />
-            <span>{battery ? (battery.percent != null ? battery.percent + ' %' : '—') : ac && ac.online ? 'secteur' : '—'}</span>
+            {battery && <Icon name="battery" />}
+            <span>
+              {battery
+                ? battery.percent != null
+                  ? battery.percent + ' %'
+                  : '—'
+                : ac && ac.online
+                  ? t('secteur')
+                  : '—'}
+            </span>
           </button>
 
           <button
@@ -316,6 +328,9 @@ export default function TopPanel() {
           </button>
           <button className="drop-row" onClick={(e) => toggle('vol', e)}>
             <Icon name={muted || volume === 0 ? 'mute' : 'volume'} /> <span>{t('Volume')}</span>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('bright', e)}>
+            <Icon name="sun" /> <span>{t('Luminosité')}</span>
           </button>
           <button
             className="drop-row"
@@ -522,6 +537,42 @@ export default function TopPanel() {
           <p className="vol-note">
             S’applique réellement aux médias lus dans le bureau (Lecteur multimédia).
           </p>
+        </div>
+      )}
+
+      {panel === 'bright' && (
+        <div className="panel-drop tray-drop bright-drop">
+          <div className="drop-head">
+            <strong>{t('Luminosité')}</strong>
+            <span className="bright-val">{os.prefs.brightness ?? 100} %</span>
+          </div>
+          <div className="cc-slider">
+            <div className="cc-slider-in">
+              <span className="cc-in-ico"><Icon name="sun" /></span>
+              <input
+                type="range"
+                min="20"
+                max="100"
+                value={os.prefs.brightness ?? 100}
+                style={{ '--val': os.prefs.brightness ?? 100 }}
+                onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
+                aria-label={t('Luminosité')}
+              />
+            </div>
+          </div>
+          <button
+            className={'cc-row cc-row-btn' + (os.prefs.nightLight ? ' on' : '')}
+            aria-pressed={Boolean(os.prefs.nightLight)}
+            onClick={() => os.setPrefs({ nightLight: !os.prefs.nightLight })}
+            title={t('Veilleuse')}
+          >
+            <Icon name="eye" />
+            <span>{t('Veilleuse')}</span>
+            <b>{os.prefs.nightLight ? t('Activée') : t('Désactivée')}</b>
+          </button>
+          <button className="drop-row" onClick={(e) => toggle('cc', e)}>
+            <Icon name="config" /> <span>{t('Centre de contrôle')}</span>
+          </button>
         </div>
       )}
 
