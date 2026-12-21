@@ -66,14 +66,6 @@ const externalTab = (url) => ({
   icon: 'globe'
 });
 
-const newTabDef = () => ({
-  id: 'newtab:' + Date.now(),
-  kind: 'newtab',
-  title: 'Nouvel onglet',
-  url: 'samou2://nouvel-onglet',
-  icon: 'plus'
-});
-
 function initialTabs(args, list) {
   const base = [HOME, LIVE];
   if (args?.project) {
@@ -91,230 +83,20 @@ function initialTabs(args, list) {
   return base;
 }
 
-function NewTabPage({ os, tabs, setActive, siteTab, openProject, webSearch, profile }) {
-  const [query, setQuery] = useState('');
-  const projects = os.projects;
-  const inputRef = useRef(null);
-
-  /* le champ est utilisable au clavier dès l'ouverture (comme un vrai navigateur) */
-  useEffect(() => {
-    const t = setTimeout(() => inputRef.current && inputRef.current.focus(), 60);
-    return () => clearTimeout(t);
-  }, []);
-
-  /* « / » ou Ctrl+K met le focus dans la recherche, sauf si on écrit déjà ailleurs */
-  useEffect(() => {
-    const onKey = (e) => {
-      const el = e.target;
-      const typing =
-        el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-      if (typing || e.altKey) return;
-      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k')) {
-        e.preventDefault();
-        if (inputRef.current) {
-          inputRef.current.focus();
-          inputRef.current.select();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-  const norm = (v) =>
-    String(v)
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-
-  const pages = [
-    { id: 'home', label: 'Accueil', sub: 'Présentation & recherche', icon: 'home', keys: 'accueil home portfolio index samuel', run: () => siteTab('home') },
-    { id: 'live', label: 'Live Research', sub: 'Recherche en cours', icon: 'chart', keys: 'live recherche research veille', run: () => siteTab('live') },
-    { id: 'projects', label: 'Projets', sub: `${projects.length} réalisations`, icon: 'projects', keys: 'projets projets-page realisations travaux', run: () => siteTab('projects-page') },
-    { id: 'contact', label: 'Contact', sub: 'Formulaire & coordonnées', icon: 'mail', keys: 'contact mail email ecrire joindre', run: () => siteTab('contact-page') },
-    { id: 'cv', label: 'CV', sub: 'Parcours complet', icon: 'pdf', keys: 'cv curriculum parcours resume', run: () => os.openApp('cv') },
-    { id: 'github', label: 'GitHub', sub: '@' + profile.githubUser, icon: 'github', keys: 'github code depot repo', run: () => os.openExternal(profile.github) }
-  ];
-
-  const value = query.trim();
-  const matches = value
-    ? projects
-        .filter((p) =>
-          norm([p.name, p.short, p.catLabel, p.desc, p.stack.join(' ')].join(' ')).includes(norm(value))
-        )
-        .slice(0, 4)
-    : [];
-  const pageMatch = value ? pages.find((p) => norm(p.keys).includes(norm(value))) : null;
-
-  const search = (e) => {
-    e.preventDefault();
-    if (!value) return;
-    if (pageMatch) pageMatch.run();
-    else if (matches[0]) openProject(matches[0].id);
-    else webSearch(value);
-  };
-
-  return (
-    <div className="site newtab">
-      <div className="newtab-inner">
-        <div className="newtab-brand">
-          <img src="/assets/sharingan.png" alt="" className="newtab-logo" />
-          <div>
-            <b>{SITE_HOST}</b>
-            <span>Portfolio de Megharba Samou</span>
-          </div>
-        </div>
-
-        <form className="newtab-search" onSubmit={search}>
-          <Icon name="search" />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher sur le site ou sur le Web…"
-            aria-label="Rechercher sur le site ou sur le Web"
-            enterKeyHint="search"
-            autoComplete="off"
-            spellCheck="false"
-          />
-          {query && (
-            <button type="button" className="newtab-clear" onClick={() => setQuery('')} title="Effacer">
-              ×
-            </button>
-          )}
-          <button type="submit" className="newtab-go">Aller</button>
-        </form>
-
-        {value && (
-          <div className="newtab-results">
-            {pageMatch && (
-              <button className="newtab-result" onClick={pageMatch.run}>
-                <Icon name={pageMatch.icon} />
-                <span><b>{pageMatch.label}</b><small>Page du site</small></span>
-              </button>
-            )}
-            {matches.map((p) => (
-              <button key={p.id} className="newtab-result" onClick={() => openProject(p.id)}>
-                <Icon name="projects" />
-                <span><b>{p.short}</b><small>{p.catLabel} · {p.stack.slice(0, 2).join(', ')}</small></span>
-              </button>
-            ))}
-            {!pageMatch && matches.length === 0 && (
-              <p className="newtab-none">Rien sur le site pour « {value} » — lancez la recherche web.</p>
-            )}
-            <button className="newtab-result newtab-web" onClick={() => webSearch(value)}>
-              <Icon name="search" />
-              <span>
-                <b>Rechercher « {value} » sur le Web</b>
-                <small>DuckDuckGo · s’ouvre dans un vrai onglet</small>
-              </span>
-            </button>
-          </div>
-        )}
-
-        <div className="newtab-foot">
-          <span>{SITE_HOST}</span>
-        </div>
-      </div>
-    </div>
-  );
-
-}
-
 export default function Browser({ win }) {
   const os = useOS();
   /* projets fournis par le contexte : les projets ajoutés apparaissent ici aussi */
   const projects = os.projects;
-  const [tabs, setTabs] = useState(() => initialTabs(win.args, projects));
-  const [active, setActive] = useState(() => {
+  /* une seule page à la fois : ni onglets, ni barre d'adresse, ni historique */
+  const [current, setCurrent] = useState(() => {
     const initial = initialTabs(win.args, projects);
-    return initial[initial.length - 1].id;
+    return win.args ? initial[initial.length - 1] : HOME;
   });
-  const [back, setBack] = useState([]);
-  const [fwd, setFwd] = useState([]);
-  const [refresh, setRefresh] = useState(0);
   const lastArgs = useRef(win.args);
-
-  const openTab = (tab) => {
-    setTabs((prev) => (prev.some((t) => t.id === tab.id) ? prev : [...prev, tab]));
-    setBack((b) => [...b, active]);
-    setFwd([]);
-    setActive(tab.id);
-  };
 
   const openProject = (id) => {
     const p = projects.find((x) => x.id === id);
-    if (p) openTab(projectTab(p));
-  };
-
-  const closeTab = (id) => {
-    setTabs((prev) => {
-      if (prev.length === 1) return prev;
-      const next = prev.filter((t) => t.id !== id);
-      if (active === id) {
-        const idx = prev.findIndex((t) => t.id === id);
-        setActive(next[Math.max(0, idx - 1)].id);
-      }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    if (lastArgs.current === win.args) return;
-    lastArgs.current = win.args;
-    if (win.args?.project) openProject(win.args.project);
-    else if (win.args?.remote) {
-      const p = findProjectByUrl(win.args.remote);
-      openTab(p ? projectTab(p) : externalTab(win.args.remote));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [win.args]);
-
-  const current = tabs.find((t) => t.id === active) || tabs[0];
-  const [addr, setAddr] = useState((current && current.url) || '');
-
-  useEffect(() => {
-    setAddr((current && current.url) || '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, refresh]);
-
-  const webSearch = (q) => {
-    const term = String(q || '').trim();
-    if (!term) return;
-    const url = 'https://duckduckgo.com/?q=' + encodeURIComponent(term);
-    openTab(externalTab(url));
-    os.openExternal(url);
-  };
-
-  const goAddress = (e) => {
-    e && e.preventDefault();
-    const v = addr.trim();
-    if (!v) return;
-    if (/^samou2:\/\//i.test(v) || /^nouvel-onglet$/i.test(v)) {
-      openTab(newTabDef());
-      return;
-    }
-    const host = v.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
-    if (
-      host === SITE_HOST ||
-      host === SITE_HOST + '.' ||
-      host === REAL_HOST ||
-      host === REAL_HOST + '.' ||
-      host === 'samou2.github.io' ||
-      host === 'samou2.github.io.'
-    ) {
-      openTab(HOME);
-      return;
-    }
-    const looksLikeUrl =
-      /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(v);
-    if (looksLikeUrl) {
-      const url = /^https?:\/\//i.test(v) ? v : 'https://' + v;
-      openTab(externalTab(url));
-      os.openExternal(url);
-      return;
-    }
-    webSearch(v);
+    if (p) setCurrent(projectTab(p));
   };
 
   useEffect(() => {
@@ -322,41 +104,21 @@ export default function Browser({ win }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
-  /* adresse réelle derrière une page interne (le domaine affiché peut ne pas
-     encore être déployé : on ouvre toujours l'adresse réellement en ligne) */
-  const realUrlOf = (tab) => {
-    if (!tab) return REAL_URL + '/';
-    if (tab.kind === 'home') return REAL_URL + '/';
-    if (tab.kind === 'live') return REAL_URL + '/#recherche';
-    if (tab.kind === 'projects') return REAL_URL + '/#projets';
-    if (tab.kind === 'contact') return REAL_URL + '/#contact';
-    return tab.url;
-  };
-
-  const goBack = () => {
-    if (!back.length) return;
-    const prev = back[back.length - 1];
-    setBack((b) => b.slice(0, -1));
-    setFwd((f) => [...f, active]);
-    setActive(prev);
-  };
-  const goForward = () => {
-    if (!fwd.length) return;
-    const next = fwd[fwd.length - 1];
-    setFwd((f) => f.slice(0, -1));
-    setBack((b) => [...b, active]);
-    setActive(next);
-  };
+  /* navigation demandée depuis le bureau (fiche d'un projet, lien externe) */
+  useEffect(() => {
+    if (lastArgs.current === win.args) return;
+    lastArgs.current = win.args;
+    if (win.args?.project) openProject(win.args.project);
+    else if (win.args?.remote) {
+      const p = findProjectByUrl(win.args.remote);
+      setCurrent(p ? projectTab(p) : externalTab(win.args.remote));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [win.args]);
 
   const siteTab = (id) => {
     const map = { home: HOME, live: LIVE, 'projects-page': PROJECTS_PAGE, 'contact-page': CONTACT_PAGE };
-    const tab = map[id];
-    if (!tab) return;
-    if (tabs.some((t) => t.id === id)) {
-      setActive(id);
-    } else {
-      openTab(tab);
-    }
+    if (map[id]) setCurrent(map[id]);
   };
 
   const SiteBar = ({ activeId }) => (
@@ -648,84 +410,12 @@ export default function Browser({ win }) {
     page = p ? <ProjectPage p={p} /> : <ProjectsPage />;
   } else if (current.kind === 'contact') page = <ContactPage />;
   else if (current.kind === 'external') page = <ExternalPage url={current.url} />;
-  else
-    page = (
-      <NewTabPage
-        os={os}
-        tabs={tabs}
-        setActive={setActive}
-        siteTab={siteTab}
-        openProject={openProject}
-        webSearch={webSearch}
-        profile={profile}
-      />
-    );
+  else page = <HomePage />;
 
   return (
-    <div className="br">
-      <div className="br-tabbar">
-        <div className="br-tabs">
-          {tabs.map((t) => (
-            <div
-              key={t.id}
-              className={'br-tab' + (active === t.id ? ' active' : '')}
-              onClick={() => setActive(t.id)}
-              role="tab"
-              aria-selected={active === t.id}
-            >
-              <span className="br-fav"><Icon name={t.icon} /></span>
-              <span className="br-tabtitle">{t.title}</span>
-              <button
-                className="br-tabclose"
-                title="Fermer l’onglet"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeTab(t.id);
-                }}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <button className="br-newtab" onClick={() => openTab(newTabDef())} title="Nouvel onglet">+</button>
-        </div>
-      </div>
-
-      <div className="br-toolbar">
-        <button className="tb-btn" onClick={goBack} disabled={!back.length} title="Précédent">
-          <Icon name="back" />
-        </button>
-        <button className="tb-btn" onClick={goForward} disabled={!fwd.length} title="Suivant">
-          <Icon name="forward" />
-        </button>
-        <button className="tb-btn" onClick={() => setRefresh((r) => r + 1)} title="Actualiser">
-          <Icon name="refresh" />
-        </button>
-        <form className="br-url" onSubmit={goAddress}>
-          <Icon name={current.url.startsWith('https') ? 'lock' : 'globe'} />
-          <input
-            value={addr}
-            onChange={(e) => setAddr(e.target.value)}
-            onFocus={(e) => e.currentTarget.select()}
-            placeholder="Adresse ou recherche web…"
-            aria-label="Adresse ou recherche web"
-            spellCheck="false"
-            autoComplete="off"
-          />
-        </form>
-        <button className="btn btn-sm" onClick={() => os.openExternal(realUrlOf(current))} title="Ouvrir dans un vrai navigateur">
-          <Icon name="external" /> Ouvrir
-        </button>
-      </div>
-
-      <div className="br-page" key={refresh + ':' + current.id}>
+    <div className="br br-bare">
+      <div className="br-page" key={current.id}>
         {page}
-      </div>
-
-      <div className="br-status">
-        <span>{current.url.startsWith('https') ? 'Page interne' : 'Page locale'}</span>
-        <span className="ed-spacer" />
-        <span>{current.url}</span>
       </div>
     </div>
   );

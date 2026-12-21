@@ -8,6 +8,7 @@ import Window from './Window.jsx';
 import EyesWallpaper from './EyesWallpaper.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
+import AssistantOrb from './AssistantOrb.jsx';
 import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
@@ -108,9 +109,10 @@ export default function Desktop() {
           preload="metadata"
         />
       ) : wall.custom && wall.thumb ? (
-        /* fond importé : affiché à sa taille réelle, jamais agrandi */
+        /* fond importé : l'image entière (contain) sur un flou d'elle-même */
         <div className="wallpaper-fit">
-          <img src={wall.thumb} alt="" />
+          <img className="wp-bg" src={wall.thumb} alt="" aria-hidden="true" />
+          <img className="wp-fg" src={wall.thumb} alt="" />
         </div>
       ) : (
         <div className="wallpaper" style={{ background: wall.css }} />
@@ -126,6 +128,8 @@ export default function Desktop() {
           <Window key={w.id} win={w} />
         ))}
       </div>
+
+      <AssistantOrb />
 
       <BottomPanel />
       <Toasts />

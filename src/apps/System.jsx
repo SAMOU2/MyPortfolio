@@ -3,6 +3,8 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile, techChart, stats, daysSince } from '../os/data.js';
 import { Donut } from '../components/Charts.jsx';
+import { getClient } from '../os/client.js';
+import { getUserName } from '../os/session.js';
 import {
   bytes,
   duration,
@@ -23,6 +25,20 @@ export default function SystemApp({ win }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [api, setApi] = useState(null);
+  /* informations réelles de l'appareil du visiteur (API du navigateur) */
+  const [client, setClient] = useState(null);
+  const [visitor, setVisitor] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    getClient()
+      .then((c) => alive && setClient(c))
+      .catch(() => {});
+    setVisitor(getUserName() || profile.display);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'Moniteur système');
@@ -136,8 +152,8 @@ export default function SystemApp({ win }) {
           <h3><Icon name="monitor" /> Informations système</h3>
           <dl className="sys-info">
             <div>
-              <dt>Utilisateur</dt>
-              <dd>{host ? `${host.host.user}@${host.host.hostname}` : `${profile.user}@${profile.host}`}</dd>
+              <dt>Serveur (hôte)</dt>
+              <dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd>
             </div>
             <div><dt>Système</dt><dd>{host ? host.host.distro : '—'}</dd></div>
             <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
@@ -169,6 +185,48 @@ export default function SystemApp({ win }) {
               <Icon name="refresh" /> Actualiser les mesures
             </button>
           </div>
+        </section>
+
+        <section className="sys-panel">
+          <h3><Icon name="user" /> Votre machine (visiteur)</h3>
+          <dl className="sys-info">
+            <div>
+              <dt>Utilisateur</dt>
+              <dd>{visitor || '—'}</dd>
+            </div>
+            <div>
+              <dt>Système</dt>
+              <dd>{client ? [client.os, client.osVersion].filter(Boolean).join(' ') || '—' : '—'}</dd>
+            </div>
+            <div>
+              <dt>Navigateur</dt>
+              <dd>{client ? [client.browser, client.browserVersion].filter(Boolean).join(' ') || '—' : '—'}</dd>
+            </div>
+            <div>
+              <dt>Écran</dt>
+              <dd>
+                {client && client.screen
+                  ? `${client.screen.width}×${client.screen.height} px · densité ${client.screen.dpr}`
+                  : '—'}
+              </dd>
+            </div>
+            <div>
+              <dt>Cœurs logiques</dt>
+              <dd>{client && client.cores ? client.cores : 'non exposés'}</dd>
+            </div>
+            <div>
+              <dt>Mémoire (navigateur)</dt>
+              <dd>{client && client.memoryGB ? `≈ ${client.memoryGB} Gio` : 'non exposée'}</dd>
+            </div>
+            <div>
+              <dt>Fuseau horaire</dt>
+              <dd>{client && client.timezone ? client.timezone : '—'}</dd>
+            </div>
+            <div>
+              <dt>Langues</dt>
+              <dd>{client && client.languages.length ? client.languages.join(' · ') : '—'}</dd>
+            </div>
+          </dl>
         </section>
 
         <section className="sys-panel">

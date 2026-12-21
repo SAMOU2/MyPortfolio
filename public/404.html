@@ -5,15 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#05090d" />
     <meta name="robots" content="noindex" />
-    <title>404 — page introuvable · Samou Megharba</title>
+    <title>404</title>
     <link rel="icon" type="image/png" href="/assets/sharingan.png" />
     <style>
       :root {
         --bg: #05090d;
-        --panel: rgba(12, 20, 27, 0.72);
-        --line: rgba(255, 255, 255, 0.1);
         --text: #e6f1f5;
-        --dim: #8ea3ab;
         --accent: #22d3ee;
         --mono: ui-monospace, 'SFMono-Regular', 'Ubuntu Mono', Menlo, Consolas, monospace;
       }
@@ -26,169 +23,58 @@
         justify-content: center;
         padding: clamp(16px, 4vw, 48px);
         background:
-          radial-gradient(900px 620px at 78% 18%, rgba(34, 211, 238, 0.12), transparent 62%),
-          radial-gradient(700px 520px at 12% 88%, rgba(20, 40, 60, 0.55), transparent 70%),
+          radial-gradient(900px 620px at 78% 18%, rgba(34, 211, 238, 0.1), transparent 62%),
+          radial-gradient(700px 520px at 12% 88%, rgba(20, 40, 60, 0.5), transparent 70%),
           var(--bg);
         color: var(--text);
         font-family: system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
-      /* rideau de pluie discret, comme sur l'illustration */
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        background-image: repeating-linear-gradient(
-          104deg,
-          rgba(255, 255, 255, 0.045) 0 1px,
-          transparent 1px 7px
-        );
-        opacity: 0.5;
-        animation: rain 1.6s linear infinite;
-      }
-      @keyframes rain { to { transform: translate3d(-12px, 26px, 0); } }
-      @media (prefers-reduced-motion: reduce) {
-        body::before { animation: none; }
-      }
 
       main {
-        position: relative;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: clamp(20px, 5vw, 56px);
+        display: flex;
         align-items: center;
-        width: min(920px, 100%);
-        padding: clamp(18px, 3vw, 34px);
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6);
-        backdrop-filter: blur(8px);
+        justify-content: center;
+        gap: clamp(18px, 6vw, 64px);
+        flex-wrap: wrap;
       }
 
       .code {
         margin: 0;
         font-family: var(--mono);
-        font-size: clamp(58px, 15vw, 116px);
-        line-height: 0.9;
-        letter-spacing: -0.04em;
+        font-size: clamp(72px, 22vw, 190px);
+        line-height: 0.86;
+        letter-spacing: -0.05em;
         color: var(--accent);
-        text-shadow: 0 0 46px rgba(34, 211, 238, 0.35);
+        text-shadow: 0 0 60px rgba(34, 211, 238, 0.4);
       }
-      h1 {
-        margin: 14px 0 0;
-        font-size: clamp(18px, 4.2vw, 26px);
-        font-weight: 500;
-        letter-spacing: -0.01em;
-      }
-      p.lead {
-        margin: 10px 0 0;
-        max-width: 46ch;
-        font-size: clamp(12.5px, 2.6vw, 14px);
-        line-height: 1.65;
-        color: #b9cbd3;
-      }
-      code.path {
-        font-family: var(--mono);
-        font-size: 0.92em;
-        color: var(--accent);
-        background: rgba(34, 211, 238, 0.09);
-        border: 1px solid rgba(34, 211, 238, 0.22);
-        border-radius: 6px;
-        padding: 1px 6px;
-        overflow-wrap: anywhere;
-      }
-      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 16px;
-        border-radius: 9px;
-        border: 1px solid var(--line);
-        color: var(--text);
-        font-size: 13px;
-        text-decoration: none;
-        transition: background 0.15s, border-color 0.15s, transform 0.15s;
-      }
-      .btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); }
-      .btn.primary {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #04141a;
-        font-weight: 600;
-      }
-      .btn.primary:hover { background: #5ce4f8; border-color: #5ce4f8; }
 
       figure {
         margin: 0;
-        width: clamp(140px, 26vw, 232px);
-        aspect-ratio: 503 / 652;
-        border-radius: 14px;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 6px rgba(34, 211, 238, 0.08);
-        animation: drift 7s ease-in-out infinite;
+        width: clamp(150px, 32vw, 250px);
+        aspect-ratio: 1;
+        flex: none;
       }
-      figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
-      @keyframes drift { 50% { transform: translateY(-6px); } }
-      @media (prefers-reduced-motion: reduce) {
-        figure { animation: none; }
+      figure img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.6));
       }
 
-      footer {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: max(10px, env(safe-area-inset-bottom));
-        text-align: center;
-        font-size: 11px;
-        color: var(--dim);
-      }
-      footer a { color: var(--dim); text-decoration: none; border-bottom: 1px dotted currentColor; }
-      footer a:hover { color: var(--text); }
-
-      @media (max-width: 700px) {
-        main { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-        figure { order: -1; width: clamp(120px, 44vw, 180px); }
-        p.lead { margin-left: auto; margin-right: auto; }
-        .actions { justify-content: center; }
-        code.path { word-break: break-all; }
+      @media (max-width: 520px) {
+        main { flex-direction: column; gap: 20px; }
+        figure { order: -1; }
       }
     </style>
   </head>
   <body>
     <main>
-      <div>
-        <p class="code">404</p>
-        <h1>Cette page s’est perdue sous la pluie.</h1>
-        <p class="lead">
-          L’adresse <code class="path" id="path">inconnue</code> n’existe pas sur ce bureau. Elle a
-          peut-être été renommée, déplacée… ou elle n’a jamais existé.
-        </p>
-        <div class="actions">
-          <a class="btn primary" href="/">↩ Retour au bureau</a>
-          <a class="btn" href="/#projets">Voir les projets</a>
-          <a class="btn" href="/assets/CV_Megharba_Samou.pdf">Télécharger le CV</a>
-        </div>
-      </div>
+      <p class="code">404</p>
       <figure>
-        <img src="/assets/404-rain.png" alt="Personnage sous la pluie, dans une ville en ruine" />
+        <img src="/assets/404-sharingan.gif" alt="Sharingan animé" width="220" height="220" />
       </figure>
     </main>
-    <footer>
-      Samou Megharba · <a href="/">samoumegharba.com</a>
-    </footer>
-    <script>
-      /* affiche le chemin réellement demandé, proprement tronqué */
-      (function () {
-        var p = document.getElementById('path');
-        if (!p) return;
-        var path = location.pathname + location.search;
-        if (path.length > 64) path = path.slice(0, 61) + '…';
-        p.textContent = path || '/';
-      })();
-    </script>
   </body>
 </html>

@@ -62,9 +62,12 @@ const dataDir = writableDir('DATA_DIR', 'data');
 const messagesFile = path.join(dataDir, 'messages.jsonl');
 const uploadDir = writableDir('UPLOAD_DIR', 'uploads');
 const mediaIndexFile = path.join(uploadDir, 'index.json');
+/* la corbeille est un vrai dossier : les fichiers supprimés y sont déplacés */
+const trashDir = path.join(uploadDir, 'trash');
+const trashIndexFile = path.join(uploadDir, 'trash.json');
 const startedAt = new Date();
 
-['image', 'audio', 'video'].forEach((kind) => {
+['image', 'audio', 'video', 'trash'].forEach((kind) => {
   try {
     fs.mkdirSync(path.join(uploadDir, kind), { recursive: true });
   } catch {
@@ -91,6 +94,19 @@ function readMedia() {
 
 function writeMedia(items) {
   fs.writeFileSync(mediaIndexFile, JSON.stringify(items, null, 2));
+}
+
+function readTrash() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(trashIndexFile, 'utf8'));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTrash(items) {
+  fs.writeFileSync(trashIndexFile, JSON.stringify(items, null, 2));
 }
 
 function safeName(input) {
@@ -240,18 +256,95 @@ api.post('/upload', express.raw({ type: '*/*', limit: '150mb' }), (req, res) => 
   res.json({ ok: true, item, folder: MEDIA_FOLDERS[kind] });
 });
 
+/* ------------------------------------------- corbeille (vraie, réversible) */
+api.get('/trash', (req, res) => {
+  const items = readTrash().sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+  res.json({ count: items.length, items });
+});
+
 api.delete('/media/:id', (req, res) => {
   const items = readMedia();
   const index = items.findIndex((m) => m.id === req.params.id);
   if (index === -1) return res.status(404).json({ ok: false, error: 'Média introuvable.' });
   const [item] = items.splice(index, 1);
-  try {
-    fs.unlinkSync(path.join(uploadDir, item.kind, item.file));
-  } catch {
-    /* fichier déjà absent */
-  }
   writeMedia(items);
+  /* le fichier ne disparaît pas : il est déplacé dans uploads/trash */
+  const ext = String(item.file || '').includes('.') ? item.file.split('.').pop() : 'bin';
+  const trashFile = `${item.id}.${ext}`;
+  let moved = true;
+  try {
+    fs.renameSync(path.join(uploadDir, item.kind, item.file), path.join(trashDir, trashFile));
+  } catch {
+    moved = false; /* fichier déjà absent : la fiche reste récupérable */
+  }
+  const entry = {
+    ...item,
+    deletedAt: new Date().toISOString(),
+    trashFile,
+    file: trashFile,
+    url: moved ? `/uploads/trash/${trashFile}` : item.url,
+    restorable: moved
+  };
+  const trash = readTrash();
+  trash.unshift(entry);
+  writeTrash(trash);
+  console.log(`🗑️  Corbeille : ${item.name}`);
+  res.json({ ok: true, item: entry });
+});
+
+api.post('/trash/:id/restore', (req, res) => {
+  const trash = readTrash();
+  const index = trash.findIndex((t) => t.id === req.params.id);
+  if (index === -1) return res.status(404).json({ ok: false, error: 'Élément absent de la corbeille.' });
+  const [entry] = trash.splice(index, 1);
+  let restored = true;
+  try {
+    fs.renameSync(path.join(trashDir, entry.trashFile), path.join(uploadDir, entry.kind, entry.file));
+  } catch {
+    restored = false;
+  }
+  if (!restored) {
+    writeTrash(trash);
+    return res.status(409).json({ ok: false, error: 'Fichier introuvable sur le disque.' });
+  }
+  const item = { ...entry };
+  delete item.deletedAt;
+  delete item.trashFile;
+  delete item.restorable;
+  const items = readMedia();
+  if (!items.some((m) => m.id === item.id)) items.push(item);
+  writeMedia(items);
+  writeTrash(trash);
+  console.log(`♻️  Restauré : ${item.name}`);
+  res.json({ ok: true, item });
+});
+
+api.delete('/trash/:id', (req, res) => {
+  const trash = readTrash();
+  const index = trash.findIndex((t) => t.id === req.params.id);
+  if (index === -1) return res.status(404).json({ ok: false, error: 'Élément absent de la corbeille.' });
+  const [entry] = trash.splice(index, 1);
+  try {
+    fs.unlinkSync(path.join(trashDir, entry.trashFile));
+  } catch {
+    /* déjà effacé */
+  }
+  writeTrash(trash);
   res.json({ ok: true });
+});
+
+api.delete('/trash', (req, res) => {
+  const trash = readTrash();
+  trash.forEach((entry) => {
+    try {
+      fs.unlinkSync(path.join(trashDir, entry.trashFile));
+    } catch {
+      /* déjà effacé */
+    }
+  });
+  writeTrash([]);
+  console.log(`🧹 Corbeille vidée (${trash.length} élément(s))`);
+  res.json({ ok: true, removed: trash.length });
 });
 
 /* Formulaire de contact : validation + stockage local (JSONL) */

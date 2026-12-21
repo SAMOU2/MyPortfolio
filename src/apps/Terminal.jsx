@@ -18,6 +18,7 @@ import {
 } from '../os/data.js';
 import { bytes, duration, probeJson } from '../os/sysinfo.js';
 import { getClient } from '../os/client.js';
+import { getUserName } from '../os/session.js';
 
 let lineSeq = 0;
 
@@ -79,6 +80,8 @@ export default function Terminal({ win }) {
   const [cwd, setCwd] = useState(win.args?.cwd || '/home/samuel');
   const [lines, setLines] = useState([]);
   const [input, setInput] = useState('');
+  /* identité affichée : le nom saisi à la connexion, jamais l'hôte réel du serveur */
+  const sessionUser = getUserName() || profile.user;
   const [history, setHistory] = useState([]);
   const [histIdx, setHistIdx] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -824,9 +827,7 @@ export default function Terminal({ win }) {
         ))}
         <div className="term-prompt-line">
           <span className="term-prompt">
-            <span className="tp-user">
-              {hostInfo ? `${hostInfo.host.user}@${hostInfo.host.hostname}` : `${profile.user}@${profile.host}`}
-            </span>
+            <span className="tp-user">{sessionUser}</span>
             <span className="tp-path">:{prettyPath(cwd)}</span>
             <span className="tp-dollar">$ </span>
           </span>
@@ -850,14 +851,10 @@ export default function Terminal({ win }) {
       </div>
       <div className="term-status">
         <span>
-          {hostInfo ? `${hostInfo.host.user}@${hostInfo.host.hostname}` : `${profile.user}@${profile.host}`}:{' '}
-          {prettyPath(cwd)}
+          {sessionUser}: {prettyPath(cwd)}
         </span>
         <span className="ed-spacer" />
-        <span>
-          {(hostInfo && hostInfo.host.shell ? hostInfo.host.shell.split('/').pop() : 'bash')} ·{' '}
-          {hostInfo ? hostInfo.host.hostname : 'connexion…'}
-        </span>
+        <span>{hostInfo && hostInfo.host.shell ? hostInfo.host.shell.split('/').pop() : 'bash'}</span>
       </div>
     </div>
   );

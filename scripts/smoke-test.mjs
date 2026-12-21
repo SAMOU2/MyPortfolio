@@ -39,13 +39,41 @@ const stubs = `
   window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, closed: false });
   document.execCommand = () => true;
   window.__media = [];
+  /* la corbeille est simulée comme le vrai serveur : suppression = déplacement */
+  window.__trash = [];
   window.fetch = (url, opts) => {
     const u = String(url);
     const method = (opts && opts.method) || 'GET';
+    const json = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (u.startsWith('/api/trash')) {
+      const parts = u.slice('/api/trash'.length).split('/').filter(Boolean);
+      const id = parts[0] || '';
+      const action = parts[1] || '';
+      if (method === 'POST' && action === 'restore') {
+        const i = window.__trash.findIndex((t) => t.id === id);
+        if (i === -1) return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ ok: false }) });
+        const [entry] = window.__trash.splice(i, 1);
+        const item = { ...entry };
+        delete item.deletedAt;
+        window.__media.push(item);
+        return json({ ok: true, item });
+      }
+      if (method === 'DELETE' && id) {
+        window.__trash = window.__trash.filter((t) => t.id !== id);
+        return json({ ok: true });
+      }
+      if (method === 'DELETE') {
+        window.__trash = [];
+        return json({ ok: true });
+      }
+      return json({ count: window.__trash.length, items: window.__trash.slice() });
+    }
     if (u.startsWith('/api/media') && method === 'DELETE') {
       const id = u.split('/').pop();
+      const victim = window.__media.find((m) => m.id === id);
       window.__media = window.__media.filter((m) => m.id !== id);
-      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+      if (victim) window.__trash.unshift({ ...victim, deletedAt: new Date().toISOString(), url: '/uploads/trash/' + victim.name });
+      return json({ ok: true });
     }
     if (u.startsWith('/api/media')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: window.__media.length, items: window.__media.slice() }) });
@@ -218,6 +246,46 @@ const checkServer = async () => {
     check(st.status === 200 && /^Node /.test(st.body.stack || ''), '/api/status expose une pile réelle');
     const sys = await get('/api/system');
     check(sys.status === 200 && !!sys.body.host?.distro, '/api/system renvoie une mesure réelle');
+
+    /* corbeille réelle : suppression réversible, restauration, effacement */
+    const call = (route, method) =>
+      fetch(`http://127.0.0.1:${port}${route}`, { method }).then(async (r) => ({
+        status: r.status,
+        body: await r.json().catch(() => ({}))
+      }));
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const uploaded = await fetch(`http://127.0.0.1:${port}/api/upload?name=corbeille-smoke.png`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: png
+    }).then((r) => r.json());
+    check(!!uploaded?.item?.id, 'corbeille : fichier importé pour le test');
+    const del = await call('/api/media/' + uploaded.item.id, 'DELETE');
+    check(del.status === 200 && del.body.item?.deletedAt, 'corbeille : suppression = mise à la corbeille');
+    const trashed = await call('/api/trash', 'GET');
+    check(
+      trashed.body.count === 1 && trashed.body.items.some((t) => t.name === 'corbeille-smoke.png'),
+      'corbeille : le fichier y est bien listé'
+    );
+    check(
+      /\/uploads\/trash\//.test(trashed.body.items[0].url),
+      'corbeille : le fichier est déplacé dans uploads/trash'
+    );
+    const back = await call('/api/trash/' + uploaded.item.id + '/restore', 'POST');
+    check(back.status === 200 && back.body.item?.name === 'corbeille-smoke.png', 'corbeille : restauration');
+    const afterRestore = await get('/api/media');
+    check(
+      afterRestore.body.items.some((m) => m.id === uploaded.item.id),
+      'corbeille : le média est revenu dans la médiathèque'
+    );
+    check((await call('/api/trash', 'GET')).body.count === 0, 'corbeille : plus rien après restauration');
+    await call('/api/media/' + uploaded.item.id, 'DELETE');
+    const purged = await call('/api/trash/' + uploaded.item.id, 'DELETE');
+    check(purged.status === 200, 'corbeille : effacement définitif');
+    check((await call('/api/trash', 'GET')).body.count === 0, 'corbeille : index vidé');
   } finally {
     child.kill('SIGKILL');
   }
@@ -275,7 +343,11 @@ try {
   );
   check(!$('.eyes-wall'), 'plus de fond « yeux animés »');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
-  check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
+  const wsNums = $$('.ws-pager .ws-btn')
+    .map((b) => b.textContent.trim())
+    .filter((t) => /^\d+$/.test(t));
+  check(wsNums.join(',') === '1', 'pager : seuls les bureaux occupés sont numérotés');
+  check(!!$('.ws-pager .ws-add'), 'bouton « + » pour créer un bureau');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
   const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
@@ -288,8 +360,8 @@ try {
     'accent cyan ParrotOS 7.5'
   );
   check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('sharingan'), 'logo Sharingan dans le panneau');
-  check(/user@smoke-host/.test($('.panel-session')?.textContent || ''), 'panneau : hôte réel au lieu de samuel@parrot');
-  check(!/parrot/i.test($('.panel-session')?.textContent || ''), 'plus aucun faux identifiant dans le panneau');
+  check(($('.panel-session')?.textContent || '').trim() === 'Amine', 'panneau : nom saisi à la connexion');
+  check(!/smoke-host|@/.test($('.panel-session')?.textContent || ''), 'panneau : plus d’identifiant technique du serveur');
   const deskText = doc.querySelector('.desktop')?.textContent || '';
   check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
   check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
@@ -387,8 +459,8 @@ try {
   check(!!input, 'invite du terminal');
   await wait(400);
   check(
-    /user@smoke-host/.test((term.querySelector('.tp-user') || {}).textContent || ''),
-    'invite du terminal = identifiant réel, plus de samuel@parrot'
+    ((term.querySelector('.tp-user') || {}).textContent || '').trim() === 'Amine',
+    'invite du terminal = nom de la session'
   );
   setValue(input, 'help');
   key(input, 'Enter');
@@ -570,10 +642,14 @@ try {
   log('\n8. Navigateur & pages du site');
   const browser = $('.win.app-browser');
   check(browser.textContent.includes('MEGHARBA SAMOU'), 'page d’accueil du site');
-  const liveTab = [...browser.querySelectorAll('.br-tab')].find((t) => t.textContent.includes('Live Research'));
+  check(
+    !browser.querySelector('.br-tabbar, .br-toolbar, .br-url, .br-status'),
+    'navigateur sans onglets ni barre d’adresse'
+  );
+  const liveTab = [...browser.querySelectorAll('.site-nav button')].find((t) => t.textContent.includes('Live Research'));
   click(liveTab);
   await wait(140);
-  check(browser.textContent.includes('Live Research'), 'onglet Live Research');
+  check(browser.textContent.includes('Live Research'), 'page Live Research');
   const projectsTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Projets');
   click(projectsTab);
   await wait(160);
@@ -587,58 +663,15 @@ try {
   await wait(140);
   check(browser.textContent.includes('Contactez-moi'), 'page contact du site');
 
-  log('\n8b. Nouvel onglet du navigateur');
-  click(browser.querySelector('.br-newtab'));
-  await wait(180);
-  check(!!browser.querySelector('.newtab-search'), 'page nouvel onglet');
+  log('\n8b. Navigateur : plus de faux Chrome');
   check(
-    browser.querySelectorAll('.newtab-tile, .newtab-recent, .newtab-ext').length === 0,
-    'nouvel onglet réduit à la recherche'
+    !browser.querySelector('.newtab-search, .newtab-brand, .newtab-foot, .newtab-result'),
+    'page « nouvel onglet » retirée'
   );
-  check(
-    /samoumegharba\.com/.test(browser.querySelector('.newtab-brand')?.textContent || ''),
-    'nom de domaine samoumegharba.com affiché sur le nouvel onglet'
-  );
-  check(
-    !/samou2\.github\.io/.test(browser.querySelector('.newtab-foot')?.textContent || ''),
-    'ancien domaine retiré du pied de page'
-  );
-  check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
-  check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
-  const ntSearch = browser.querySelector('.newtab-search input');
-  setValue(ntSearch, 'naruto');
-  await wait(120);
-  check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
-  setValue(ntSearch, 'gtb');
-  await wait(120);
-  /* le champ ne doit pas être remonté quand le navigateur se re-rend :
-     sinon la saisie perd le focus à chaque frappe */
-  setValue(browser.querySelector('.br-url input'), 'recherche');
-  await wait(120);
-  check(doc.contains(ntSearch) && ntSearch.value === 'gtb', 'champ de recherche stable (pas de remontage)');
-  check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
-  click(browser.querySelector('.newtab-result'));
+  const backHome = [...browser.querySelectorAll('.site-nav button')].find((b2) => b2.textContent === 'Accueil');
+  click(backHome);
   await wait(160);
-  check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
-
-  /* le domaine réel du portfolio est reconnu dans la barre d'adresse */
-  setValue(browser.querySelector('.br-url input'), 'samoumegharba.com');
-  browser
-    .querySelector('.br-url')
-    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await wait(200);
-  check(
-    /samoumegharba\.com/.test(browser.querySelector('.br-url input')?.value || ''),
-    'barre d’adresse sur le nom de domaine'
-  );
-  check(!!browser.querySelector('.site-bar .site-nav'), 'accueil du site ouvert depuis le domaine');
-  /* l'ancienne adresse déployée reste reconnue */
-  setValue(browser.querySelector('.br-url input'), 'samoumegharba.vercel.app');
-  browser
-    .querySelector('.br-url')
-    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await wait(200);
-  check(!!browser.querySelector('.site-bar .site-nav'), 'adresse .vercel.app toujours reconnue');
+  check(!!browser.querySelector('.site-hero'), 'retour à l’accueil du site');
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');
@@ -932,10 +965,14 @@ try {
   check(!$('.win.app-projects'), 'fenêtre fermée');
 
   log('\n15. Espaces de travail');
-  const ws2 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '2');
-  click(ws2);
-  await wait(100);
+  click($('.ws-pager .ws-add'));
+  await wait(120);
   check($$('.win').length === 0, 'bureau 2 vide');
+  check((($('.ws-btn.active') || {}).textContent || '').trim() === '2', 'bureau 2 créé par le bouton +');
+  check(
+    $$('.ws-pager .ws-btn').map((b) => b.textContent.trim()).join(',') === '1,2,+',
+    'pager : 1 et 2 une fois le second bureau créé'
+  );
   const ws1 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '1');
   click(ws1);
   await wait(100);
@@ -998,14 +1035,19 @@ try {
       prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
     'fond importé sélectionné automatiquement'
   );
-  const fitImg = doc.querySelector('.wallpaper-fit img');
+  const fitImg = doc.querySelector('.wallpaper-fit .wp-fg');
   check(
     (fitImg?.getAttribute('src') || '').includes('/uploads/image/mon-fond.png'),
     'fond importé appliqué au bureau'
   );
+  const wallCss = fs.readFileSync('src/styles/os.css', 'utf8');
   check(
-    !doc.querySelector('.wallpaper-fit img')?.getAttribute('style'),
-    'fond importé affiché à sa taille réelle (aucun agrandissement)'
+    /\.wallpaper-fit \.wp-fg \{[^}]*object-fit: contain/.test(wallCss),
+    'fond importé : image entière, jamais coupée'
+  );
+  check(
+    /\.wallpaper-fit \.wp-bg \{[^}]*filter: blur/.test(wallCss),
+    'fond importé : reste de l’écran comblé par un flou de l’image'
   );
   const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
     type: 'video/mp4'
@@ -1231,7 +1273,7 @@ try {
 
   log('\n22. Affichage mobile (390 px)');
   check(!!$('.panel-btn.system-btn'), 'bouton Système identifiable sur mobile');
-  check(!!$('.tray-btn.assistant-btn'), 'bouton Assistant identifiable sur mobile');
+  check(!!$('.ai-orb'), 'assistant accessible sur mobile (sphère flottante)');
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
   window.dispatchEvent(new window.Event('resize'));
@@ -1324,19 +1366,17 @@ try {
 
   log('\n22d. Page 404');
   const page404 = fs.readFileSync('public/404.html', 'utf8');
-  check(/<title>404 — page introuvable/.test(page404), 'page 404 personnalisée présente');
-  check(page404.includes('/assets/404-rain.png'), 'page 404 illustrée par l’image fournie');
+  check(/<title>404<\/title>/.test(page404), 'page 404 réduite au mot « 404 »');
+  check(page404.includes('/assets/404-sharingan.gif'), 'page 404 : GIF animé à droite');
   check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
-  check(/href="\/"/.test(page404) && page404.includes('Retour au bureau'), 'page 404 : retour au bureau');
-  const png = fs.readFileSync('public/assets/404-rain.png');
   check(
-    png.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-    'illustration 404 : PNG valide'
+    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer|<a /.test(page404),
+    'page 404 : ni boutons, ni liens, ni pied de page'
   );
-  check(
-    (png.readUInt32BE(16) === 503 && png.readUInt32BE(20) === 652),
-    `illustration 404 : ${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`
-  );
+  const gif = fs.readFileSync('public/assets/404-sharingan.gif');
+  check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
+  check(gif.readUInt16LE(6) === 220 && gif.readUInt16LE(8) === 220, `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`);
+  check(gif.length > 200000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
   check(
     viteSrc.includes("name: 'samou-404'") && viteSrc.includes('statusCode = 404'),
@@ -1392,11 +1432,15 @@ try {
   const bpSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
   check(bpSrc.includes("className={'bottom-state'"), 'compteur mémoire + uptime dans la barre du bas');
   check(bpSrc.includes('useSystemInfo(6000)'), 'compteur rafraîchi toutes les 6 s');
-  check(bpSrc.includes('className="bs-spark"'), 'mini-graphe de charge dans le compteur');
+  check(bpSrc.includes('function Sparkline('), 'graphe SVG dédié dans le compteur');
+  check(bpSrc.includes('className="bs-graph"'), 'courbe de charge dans le compteur');
   check(bpSrc.includes('levelColor(') && bpSrc.includes("'#d9584a'"), 'graphe : paliers vert / orange / rouge');
-  check(bpSrc.includes('SPARK_BARS'), 'fenêtre glissante de relevés');
-  check(/\.bottom-state \.bs-spark \{[\s\S]{0,200}?align-items: flex-end/.test(css), 'barres alignées sur la base du graphe');
-  check(/\.bs-bar\.off \{[^}]*background/.test(css), 'relevés manquants affichés en creux');
+  check(bpSrc.includes('SPARK_POINTS'), 'fenêtre glissante de relevés');
+  check(bpSrc.includes('let lo =') && bpSrc.includes('let hi ='), 'échelle calée sur la variation réelle');
+  check(bpSrc.includes('const pad = Math.max(0.6'), 'marge adaptative (courbe vivante même mémoire stable)');
+  check(bpSrc.includes('(mem.used / mem.total) * 100'), 'pourcentage non arrondi pour la courbe');
+  check(bpSrc.includes('linearGradient') && bpSrc.includes('bs-graph-fill'), 'aire remplie sous la courbe');
+  check(/\.bottom-state \.bs-graph \{[^}]*width: 64px/.test(css), 'graphe 64 px sur grand écran');
   check(bpSrc.includes("os.openApp('system')"), 'un clic ouvre le moniteur système');
   check(bpSrc.includes('shortUptime('), 'durée lisible (j / h / min)');
   check(/\.bottom-state \{[\s\S]{0,500}?font-variant-numeric: tabular-nums/.test(css), 'chiffres à largeur fixe');
@@ -1407,14 +1451,61 @@ try {
   const stateBtn = $('.bottom-state');
   check(!!stateBtn, 'compteur présent dans le bureau rendu');
   check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
-  const spark = stateBtn && stateBtn.querySelector('.bs-spark');
-  check(Boolean(spark), 'graphe rendu dans le compteur');
-  check(Boolean(spark && spark.querySelectorAll('i').length === 14), '14 barres franches dans le graphe');
+  const graph = stateBtn && stateBtn.querySelector('svg.bs-graph');
+  check(Boolean(graph), 'graphe SVG rendu dans le compteur');
+  check(Boolean(graph && graph.querySelectorAll('path').length === 2), 'courbe + aire tracées');
+  check(Boolean(graph && graph.querySelectorAll('circle').length === 1), 'point courant marqué sur la courbe');
 
   log('\n22g. Corbeille vide');
   const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');
   check(!filesSrc.includes('Le portfolio est en sécurité'), 'phrase « le portfolio est en sécurité » retirée');
   check(filesSrc.includes('La corbeille est vide'), 'titre « La corbeille est vide » conservé');
+
+  log('\n22h. Assistant réel, orbe et moniteur visiteur');
+  const orbSrc = fs.readFileSync('src/components/AssistantOrb.jsx', 'utf8');
+  check(orbSrc.includes('/assets/assistant-orb.png'), 'sphère fournie utilisée comme lanceur');
+  check(
+    /\.ai-orb \{[\s\S]{0,400}?top: 25%/.test(css) && /\.ai-orb \{[\s\S]{0,200}?right: 14px/.test(css),
+    'orbe ancrée à droite, à 25 % de la hauteur'
+  );
+  check(/@keyframes aiOrbFloat/.test(css), 'dérive verticale de l’orbe');
+  check(!!$('.ai-orb'), 'orbe rendue dans le bureau');
+  const aiSrc = fs.readFileSync('src/apps/Assistant.jsx', 'utf8');
+  check(aiSrc.includes('liveSystem()') && aiSrc.includes("fetch('/api/system'"), 'assistant : mesures réelles du serveur');
+  check(aiSrc.includes('getClient()'), 'assistant : informations du visiteur');
+  check(aiSrc.includes('getUserName()'), 'assistant : nom saisi à la connexion');
+  check(aiSrc.includes('function findProject('), 'assistant : recherche générique de projet');
+  check(aiSrc.includes('/assets/assistant-orb.png'), 'avatar de l’assistant remplacé par la sphère');
+  check(!aiSrc.includes('GTB est une application'), 'plus de réponses figées par projet');
+  const sysSrc = fs.readFileSync('src/apps/System.jsx', 'utf8');
+  check(sysSrc.includes('Votre machine (visiteur)'), 'moniteur : section de la machine du visiteur');
+  check(sysSrc.includes('getClient()'), 'moniteur : lecture réelle du navigateur');
+  check(sysSrc.includes('getUserName()') && sysSrc.includes('<dt>Utilisateur</dt>'), 'moniteur : nom saisi à la connexion');
+  const panelSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
+  check(!panelSrc.includes('user-tag'), 'étiquette samuel@parrot retirée');
+  const topSrc = fs.readFileSync('src/components/TopPanel.jsx', 'utf8');
+  check(!topSrc.includes('assistant-btn'), 'plus de bouton assistant dans le panneau haut');
+  const netSrc = fs.readFileSync('src/apps/Network.jsx', 'utf8');
+  check(!netSrc.includes('Valeurs lues sur la machine du serveur'), 'note « valeurs lues sur la machine » retirée');
+  const orbPng = fs.readFileSync('public/assets/assistant-orb.png');
+  check(orbPng.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'sphère : PNG valide');
+
+  /* l'orbe ouvre vraiment l'assistant, et il répond en calculant */
+  const orbBtn = $('.ai-orb');
+  click(orbBtn);
+  await wait(200);
+  const aiWin = $('.win.app-assistant');
+  check(!!aiWin, 'l’orbe ouvre la fenêtre de l’assistant');
+  if (aiWin) {
+    const field = aiWin.querySelector('.ai-input input');
+    setValue(field, 'quelle heure est-il ?');
+    const form = aiWin.querySelector('.ai-input');
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(1400);
+    const bubbles = [...aiWin.querySelectorAll('.ai-msg.bot .ai-bubble p')];
+    const lastReply = (bubbles[bubbles.length - 1] || {}).textContent || '';
+    check(/Il est \d{1,2}:\d{2}/.test(lastReply), 'réponse calculée à la volée (heure réelle)');
+  }
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
@@ -1426,6 +1517,70 @@ try {
   const dropStyle = appsDrop?.getAttribute('style') || '';
   check(/left:\s*-?\d+px/.test(dropStyle), 'menu Applications positionné dans l\'écran');
   if (appsDrop) click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+
+  log('\n22i. Corbeille réelle (fenêtre Fichiers)');
+  let trashWin = $('.win.app-files');
+  if (!trashWin) {
+    const trashIcon = $$('.dicon').find((d) => /Corbeille/.test(d.textContent));
+    if (trashIcon) dbl(trashIcon);
+    await wait(600);
+    trashWin = $('.win.app-files');
+  }
+  check(!!trashWin, 'fenêtre Fichiers disponible');
+  if (trashWin) {
+    const placeOf = (name) =>
+      [...trashWin.querySelectorAll('.fm-place')].find((p) => p.textContent.includes(name));
+    const trashPlace = placeOf('Corbeille');
+    click(trashPlace);
+    await wait(300);
+    const beforeTrash = trashWin.querySelectorAll('.file-item').length;
+    check(
+      !trashWin.querySelector('.fm-empty') || beforeTrash === 0,
+      'corbeille : liste réelle (pas de page vide figée)'
+    );
+
+    /* supprimer une vidéo importée : elle doit atterrir dans la corbeille */
+    click(placeOf('Vidéos'));
+    await wait(350);
+    const victim = [...trashWin.querySelectorAll('.file-item')].find((n) => /ma-video/.test(n.textContent));
+    check(!!victim, 'vidéo importée toujours présente dans Vidéos');
+    if (victim) {
+      rightClick(victim, 400, 320);
+      await wait(120);
+      const delBtn = [...doc.querySelectorAll('.ctx-menu button')].find((b) => /^Supprimer$/.test(b.textContent.trim()));
+      check(!!delBtn, 'menu du fichier : « Supprimer »');
+      if (delBtn) {
+        click(delBtn);
+        await wait(800);
+        click(trashPlace);
+        await wait(600);
+        const inTrash = [...trashWin.querySelectorAll('.file-item')].find((n) => /ma-video/.test(n.textContent));
+        check(!!inTrash, 'le fichier supprimé arrive dans la corbeille');
+        check(
+          trashWin.querySelectorAll('.file-item').length === beforeTrash + 1,
+          'corbeille : exactement un élément de plus'
+        );
+        if (inTrash) {
+          click(inTrash);
+          await wait(100);
+          const restoreBtn = [...trashWin.querySelectorAll('.fm-toolbar .tb-btn')].find((b) =>
+            /Restaurer/.test(b.getAttribute('title') || '')
+          );
+          check(!!restoreBtn && !restoreBtn.disabled, 'bouton « Restaurer » actif sur la sélection');
+          if (restoreBtn) {
+            click(restoreBtn);
+            await wait(900);
+            const gone = ![...trashWin.querySelectorAll('.file-item')].some((n) => /ma-video/.test(n.textContent));
+            check(gone, 'restauration : le fichier quitte la corbeille');
+            click(placeOf('Vidéos'));
+            await wait(400);
+            const backInVideos = [...trashWin.querySelectorAll('.file-item')].some((n) => /ma-video/.test(n.textContent));
+            check(backInVideos, 'restauration : le fichier revient dans Vidéos');
+          }
+        }
+      }
+    }
+  }
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));

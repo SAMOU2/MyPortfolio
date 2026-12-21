@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { daysSince, education, profile, skills } from '../os/data.js';
+import { daysSince, education, languages, profile, skills } from '../os/data.js';
+import { bytes, duration } from '../os/sysinfo.js';
+import { getClient } from '../os/client.js';
+import { getUserName } from '../os/session.js';
 
 const normalize = (s) =>
   s
@@ -11,170 +14,255 @@ const normalize = (s) =>
 
 let msgSeq = 0;
 
-function answer(input, os) {
-  const projects = os.projects;
+/* ==========================================================================
+   Réponses calculées, jamais inventées.
+   • portfolio  : src/os/data.js (profil, projets, compétences, parcours)
+   • visiteur   : src/os/client.js (API du navigateur) + nom saisi à la connexion
+   • machine    : /api/system (mesures live du serveur Express)
+   ========================================================================== */
+
+const WORD = /[a-z0-9+#]{3,}/g;
+
+async function liveSystem() {
+  try {
+    const res = await fetch('/api/system', { headers: { Accept: 'application/json' } });
+    const data = await res.json().catch(() => null);
+    return res.ok && data && data.ok !== false ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Recherche générique d'un projet : le nom et l'identifiant pèsent plus lourd
+   que la techno ou la catégorie, pour éviter les faux positifs (« java »). */
+function findProject(list, input) {
+  const words = (normalize(input).match(WORD) || []).filter((w) => w.length >= 3);
+  if (!words.length) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const p of list) {
+    const title = normalize([p.id, p.name, p.short].join(' '));
+    const rest = normalize([p.catLabel, ...(p.stack || [])].join(' '));
+    let score = 0;
+    for (const w of words) {
+      if (title.includes(w)) score += 3;
+      else if (rest.includes(w)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return bestScore >= 3 ? best : null;
+}
+
+const APP_WORDS = {
+  files: ['fichier', 'fichiers', 'dossier', 'dossiers', 'explorateur'],
+  projects: ['projet', 'projets'],
+  cv: ['cv', 'curriculum'],
+  contact: ['contact', 'formulaire'],
+  browser: ['navigateur', 'internet', 'web'],
+  terminal: ['terminal', 'console', 'shell'],
+  system: ['moniteur', 'ressources', 'performance'],
+  network: ['reseau', 'network', 'wifi'],
+  settings: ['parametre', 'parametres', 'reglage', 'reglages', 'fond', 'theme'],
+  media: ['musique', 'media', 'medias', 'video', 'photos'],
+  about: ['a propos', 'apropos'],
+  welcome: ['bienvenue', 'accueil'],
+  editor: ['editeur', 'texte'],
+  image: ['visionneuse', 'image']
+};
+
+const SUGGESTIONS = [
+  { label: 'Ses projets', app: 'projects' },
+  { label: 'Ses compétences', prompt: 'Quelles sont ses compétences ?' },
+  { label: 'Le contacter', app: 'contact' }
+];
+
+export async function answer(input, os) {
   const q = normalize(input);
-  const has = (...words) => words.some((w) => q.includes(normalize(w)));
+  const tokens = q.match(/[a-z0-9]+/g) || [];
+  /* un terme court (« moi », « cv », « ram ») ne compte que comme mot entier */
+  const has = (...terms) =>
+    terms.some((term) => {
+      const n = normalize(term);
+      if (n.includes(' ')) return q.includes(n);
+      if (n.length <= 4) return tokens.includes(n);
+      return q.includes(n);
+    });
+  const projects = os.projects || [];
+  const visitor = (getUserName() || profile.display).trim();
 
-  if (has('bonjour', 'salut', 'hello', 'hey', 'coucou')) {
+  /* --- politesse ------------------------------------------------------- */
+  if (has('bonjour', 'salut', 'hello', 'hey', 'coucou', 'bonsoir')) {
     return {
-      text: `Bonjour 👋 Je suis l’assistant de Samou Megharba. Je peux vous parler de ses projets, de ses compétences, de son parcours ou de ses coordonnées. Que souhaitez-vous savoir ?`,
-      actions: [
-        { label: 'Projets', app: 'projects' },
-        { label: 'CV', app: 'cv' }
-      ]
+      text: `Bonjour ${visitor} 👋 Je peux vous parler des projets de Samou, de ses compétences, de son parcours, de ses coordonnées, ou vous donner les mesures réelles de la machine et de votre propre appareil.`,
+      actions: SUGGESTIONS
+    };
+  }
+  if (has('merci', 'super', 'parfait')) {
+    return { text: 'Avec plaisir. Une autre question sur le portfolio, son parcours ou ses projets ?' };
+  }
+  if (has('aide', 'que sais', 'que peux', 'comment ca marche', 'options')) {
+    return {
+      text: 'Je réponds à partir des données réelles du site : projets (recherche par nom ou techno), compétences, parcours, langues, coordonnées, mesures du serveur (/api/system), informations de votre appareil (navigateur, écran, cœur, fuseau) et nom saisi à la connexion. Je peux aussi ouvrir une application pour vous.',
+      actions: SUGGESTIONS
     };
   }
 
-  if (has('gtb', 'bibliotheque')) {
-    const p = projects.find((x) => x.id === 'gtb');
+  /* --- date et heure de l'appareil ------------------------------------- */
+  if (has('heure', 'quelle heure', 'date', 'aujourd', 'quel jour')) {
+    const now = new Date();
     return {
-      text: `GTB est une application de gestion de bibliothèque en ${p.stack.join(', ')} : catalogue, emprunts, carte numérique adhérent et détection automatique des vols avec pénalités. Version ${p.version}, avancement ${p.progress} %.`,
-      actions: [
-        { label: 'Fiche GTB', app: 'browser', args: { project: 'gtb' } },
-        { label: 'GitHub', external: (p.links && p.links.repo) || profile.github }
-      ]
+      text: `Il est ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} le ${now.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      })} — heure de votre appareil.`
     };
   }
 
-  if (has('dork', 'dorkls')) {
+  /* --- ouverture d'une application ------------------------------------- */
+  if (has('ouvre', 'ouvrir', 'lance', 'lancer', 'affiche', 'va sur', 'montre')) {
+    const key = Object.keys(APP_WORDS).find((id) => APP_WORDS[id].some((w) => q.includes(normalize(w))));
+    if (key) {
+      os.openApp(key);
+      return { text: `J’ouvre ${os.registry[key] ? os.registry[key].title : key}.` };
+    }
+  }
+
+  /* --- mesures réelles du serveur -------------------------------------- */
+  if (has('memoire', 'ram', 'cpu', 'processeur', 'charge', 'disque', 'uptime', 'allume', 'serveur', 'systeme', 'mesure')) {
+    const sys = await liveSystem();
+    if (!sys) {
+      return {
+        text: "Les mesures du serveur ne répondent pas pour l’instant : l’API /api/system est injoignable depuis ce navigateur, donc je n’affiche aucun chiffre plutôt que d’en inventer un.",
+        actions: [{ label: 'Moniteur système', app: 'system' }]
+      };
+    }
+    const bits = [];
+    const mem = sys.memory;
+    const cpu = sys.cpu;
+    const host = sys.host;
+    if (mem && has('memoire', 'ram', 'mesure', 'systeme')) {
+      bits.push(`Mémoire : ${bytes(mem.used)} utilisés sur ${bytes(mem.total)} (${mem.percent} %)`);
+    }
+    if (cpu && has('cpu', 'processeur', 'charge', 'mesure', 'systeme')) {
+      bits.push(`Processeur : ${cpu.model} · ${cpu.cores} cœurs · charge ${cpu.load.join(' / ')}`);
+    }
+    if (sys.disk && has('disque', 'stockage', 'mesure', 'systeme')) {
+      bits.push(`Disque : ${bytes(sys.disk.used)} sur ${bytes(sys.disk.total)} (${sys.disk.percent} %)`);
+    }
+    if (host && has('uptime', 'allume', 'demarre', 'serveur', 'systeme', 'mesure')) {
+      bits.push(`Serveur : ${host.distro} · noyau ${host.kernel} · allumé depuis ${duration(host.uptime)}`);
+    }
     return {
-      text: 'DorkLS (Dork Searcher Ultimate) est un scanner Java multi-threadé qui identifie des vulnérabilités web à partir de moteurs de recherche. Il est conçu pour le scanning massif, avec export des résultats et live log.',
-      actions: [
-        { label: 'Fiche DorkLS', app: 'browser', args: { project: 'dorkls' } },
-        { label: 'Site officiel', external: 'https://samou2.github.io/DorkLS/' }
-      ]
+      text: (bits.length ? bits : [`Machines mesurées : ${host.distro}, ${cpu.cores} cœurs, ${bytes(mem.total)} de mémoire.`]).join('. ') + '.',
+      actions: [{ label: 'Moniteur système', app: 'system' }, { label: 'Voir le réseau', app: 'network' }]
     };
   }
 
-  if (has('sql', 'sqli', 'injection')) {
+  /* --- le visiteur lui-même -------------------------------------------- */
+  if (has('mon nom', 'qui suis', 'utilisateur', 'mon appareil', 'mon navigateur', 'mon ecran', 'ma machine', 'mon systeme', 'mon telephone')) {
+    const client = await getClient().catch(() => null);
+    const device = client
+      ? `${client.os}${client.osVersion ? ' ' + client.osVersion : ''} · ${client.browser}${client.browserVersion ? ' ' + client.browserVersion : ''}${client.screen ? ` · écran ${client.screen.width}×${client.screen.height}` : ''}${client.cores ? ` · ${client.cores} cœurs` : ''}${client.timezone ? ` · ${client.timezone}` : ''}`
+      : 'informations indisponibles dans ce navigateur';
     return {
-      text: 'SQLI Scanner détecte et exploite les injections SQL : scan multi-threadé, contournement de WAF par obfuscation, gestion SSL, export PDF/JSON. Version 2.0.0.',
-      actions: [
-        { label: 'Fiche SQLI Scanner', app: 'browser', args: { project: 'sqli' } },
-        { label: 'GitHub', external: 'https://github.com/samou2/SQLIS' }
-      ]
+      text: `Vous êtes connecté sous le nom « ${visitor} ». Votre appareil : ${device}. Ces valeurs sont lues directement dans votre navigateur, pas sur le serveur.`,
+      actions: [{ label: 'Moniteur système', app: 'system' }]
     };
   }
 
-  if (has('stock', 'stockvison')) {
+  /* --- coordonnées ------------------------------------------------------ */
+  if (has('contact', 'mail', 'e-mail', 'email', 'telephone', 'numero', 'joindre', 'linkedin', 'github', 'adresse')) {
     return {
-      text: 'StockVison est une gestion de stock pour supermarchés propulsée par DeepSeek : dialogue en langage naturel avec le stock, prévision des ruptures et analyse des ventes. JavaFX + MySQL sur Aiven.',
-      actions: [{ label: 'Fiche StockVison', app: 'browser', args: { project: 'stockvison' } }]
-    };
-  }
-
-  if (has('compilateur', 'compiler', 'php')) {
-    return {
-      text: 'Le PHP Compiler est un analyseur lexical et syntaxique en JavaFX : tokenisation en temps réel, table des tokens, statistiques de code et documentation intégrée.',
-      actions: [{ label: 'Fiche compilateur', app: 'browser', args: { project: 'phpcompiler' } }]
-    };
-  }
-
-  if (has('covid', 'arbre binaire', 'statistique')) {
-    return {
-      text: 'Le projet COVID-19 est une simulation épidémiologique en C : génération de patients sur 10 pays, tri par âge et arbre binaire de recherche pour calculer les pourcentages de décès et guérison par tranche d’âge.',
-      actions: [{ label: 'Fiche COVID-19', app: 'browser', args: { project: 'covid' } }]
-    };
-  }
-
-  if (has('ms17', 'eternalblue', 'smb')) {
-    return {
-      text: 'MS17-010 est un travail de recherche sur EternalBlue : analyse du protocole SMBv1, simulations en laboratoire isolé et rapports de sécurisation contre les ransomwares.',
-      actions: [{ label: 'Fiche MS17-010', app: 'browser', args: { project: 'ms17' } }]
-    };
-  }
-
-  if (has('projet', 'realisation', 'portfolio', 'travaux')) {
-    return {
-      text: `Samuel a réalisé ${projects.length} projets : ${projects.map((p) => p.short).join(', ')}. Le plus simple est d’ouvrir l’application Projets ou son dossier Documents/Projets.`,
-      actions: [
-        { label: 'Voir les projets', app: 'projects' },
-        { label: 'Dossier Projets', app: 'files', args: { path: '/home/samuel/Documents/Projets' } }
-      ]
-    };
-  }
-
-  if (has('contact', 'email', 'mail', 'telephone', 'numéro', 'joindre', 'ecrire')) {
-    return {
-      text: `Vous pouvez joindre Samuel par e-mail (${profile.email}), par téléphone (${profile.phone}) ou via le formulaire de contact. Il est basé à ${profile.location}.`,
+      text: `Vous pouvez joindre Samou par e-mail à ${profile.email}${profile.email2 ? ` ou ${profile.email2}` : ''}, par téléphone au ${profile.phone}. Il est à ${profile.location}. GitHub : ${profile.githubUser}, LinkedIn : samou-megharba.`,
       actions: [
         { label: 'Formulaire de contact', app: 'contact' },
-        { label: 'Envoyer un e-mail', external: 'mailto:' + profile.email }
+        { label: 'Écrire un e-mail', external: 'mailto:' + profile.email },
+        { label: 'GitHub', external: profile.github }
       ]
     };
   }
 
-  if (has('cv', 'curriculum', 'resume')) {
+  /* --- projets : recherche générique (nom, identifiant, techno) --------- */
+  const project = findProject(projects, input);
+  if (project) {
+    const links = project.links || {};
+    const actions = [
+      { label: `Fiche ${project.short || project.name}`, app: 'browser', args: { project: project.id } }
+    ];
+    if (links.repo) actions.push({ label: 'Dépôt GitHub', external: links.repo });
+    else if (links.site) actions.push({ label: 'Site du projet', external: links.site });
     return {
-      text: 'Le CV complet est disponible dans l’application CV : formation, projets, compétences et langues. Il peut être imprimé ou exporté en PDF depuis la fenêtre.',
-      actions: [{ label: 'Ouvrir le CV', app: 'cv' }]
+      text: `${project.name} — ${project.catLabel}, ${project.stack.join(', ')}. ${project.desc} Version ${project.version}, avancement ${project.progress} %.`,
+      actions
     };
   }
 
-  if (has('competence', 'skill', 'technologie', 'langage', 'stack')) {
+  /* « quels projets en java ? » : recherche par technologie */
+  const tech = tokens.find((w) =>
+    projects.some((p) => (p.stack || []).some((t) => normalize(t) === w))
+  );
+  if (tech) {
+    const list = projects.filter((p) => (p.stack || []).some((t) => normalize(t) === tech));
+    if (list.length) {
+      return {
+        text: `Projets en ${tech} : ${list.map((p) => `${p.short || p.name} (${p.catLabel})`).join(', ')}.`,
+        actions: [{ label: 'Tous les projets', app: 'projects' }]
+      };
+    }
+  }
+
+  /* --- compétences ------------------------------------------------------ */
+  if (has('competence', 'competences', 'skill', 'techno', 'technologie', 'langage', 'outil', 'maitrise', 'sait faire')) {
     return {
-      text: `Développement : ${skills.dev.join(', ')}. Outils et expertise : ${skills.tools.join(', ')}.`,
+      text: `Développement : ${skills.dev.join(', ')}. Outils : ${skills.tools.join(', ')}. Il travaille aussi sur la sécurité offensive et défensive (OSINT, analyse réseau, smart contracts Solidity).`,
+      actions: [{ label: 'Ses projets', app: 'projects' }, { label: 'Son CV', app: 'cv' }]
+    };
+  }
+
+  /* --- parcours --------------------------------------------------------- */
+  if (has('etude', 'etudes', 'formation', 'parcours', 'diplome', 'universite', 'bac', 'ecole', 'experience', 'stage')) {
+    const rows = education.map((e) => `${e.title} (${e.place}, ${e.year})`).join(' ; ');
+    return {
+      text: `${profile.fullName} est ${profile.title.toLowerCase()} — ${profile.subtitle}. Parcours : ${rows}. Cela fait ${daysSince(profile.startDate)} jours depuis le début de ses études supérieures.`,
+      actions: [{ label: 'Son CV', app: 'cv' }]
+    };
+  }
+
+  /* --- langues ---------------------------------------------------------- */
+  if (has('langue', 'langues', 'parle-t-il', 'parlez-vous')) {
+    return {
+      text: `Langues : ${languages.map(([name, level]) => `${name} (${level.toLowerCase()})`).join(', ')}.`,
+      actions: [{ label: 'Son CV', app: 'cv' }]
+    };
+  }
+
+  /* --- qui est Samuel --------------------------------------------------- */
+  if (has('qui est', 'samuel', 'samou', 'profil', 'presente', 'biographie', 'bio')) {
+    return {
+      text: `${profile.fullName} — ${profile.title}, ${profile.subtitle}. ${profile.bio}`,
       actions: [
-        { label: 'Fichier compétences', app: 'editor', args: { path: '/home/samuel/Documents/Competences/competences.md' } },
-        { label: 'CV', app: 'cv' }
+        { label: 'Bienvenue', app: 'welcome' },
+        { label: 'Ses projets', app: 'projects' }
       ]
     };
   }
 
-  if (has('parcours', 'formation', 'etude', 'universite', 'diplome', 'bac')) {
+  if (has('combien', 'nombre de projet', 'tous les projets', 'liste des projets')) {
     return {
-      text: `Samuel est en ${education[0].year} en ${education[0].title} à ${education[0].place}. Il a auparavant obtenu son ${education[1].title}.`,
-      actions: [
-        { label: 'Parcours détaillé', app: 'editor', args: { path: '/home/samuel/Documents/Parcours/parcours.md' } }
-      ]
+      text: `Ce portfolio présente ${projects.length} projets : ${projects.map((p) => p.short || p.name).join(', ')}.`,
+      actions: [{ label: 'Tous les projets', app: 'projects' }]
     };
   }
 
-  if (has('cyber', 'securite', 'osint', 'pentest', 'hacking')) {
-    return {
-      text: 'La cybersécurité est au cœur du profil de Samuel : scanners de vulnérabilités (DorkLS, SQLI Scanner), recherche OSINT, analyse d’EternalBlue et pratique de l’environnement Parrot/Kali.',
-      actions: [{ label: 'Projets cybersécurité', app: 'projects' }]
-    };
-  }
-
-  if (has('stage', 'alternance', 'emploi', 'recrut', 'disponible', 'embauche')) {
-    return {
-      text: `Samuel est ouvert aux stages, alternances et opportunités en développement logiciel ou cybersécurité. ${daysSince(profile.startDate)} jours de pratique, ${os.projects.length} projets publics. Le formulaire de contact est le plus direct.`,
-      actions: [
-        { label: 'Le contacter', app: 'contact' },
-        { label: 'CV', app: 'cv' }
-      ]
-    };
-  }
-
-  if (has('qui es', 'qui est samuel', 'presente', 'bio', 'profil')) {
-    return {
-      text: `${profile.fullName}, ${profile.title.toLowerCase()} — ${profile.subtitle}. ${profile.bio}`,
-      actions: [{ label: 'À propos', app: 'about' }]
-    };
-  }
-
-  if (has('merci', 'thanks')) {
-    return { text: 'Avec plaisir 🙂 Bonne visite !' };
-  }
-
-  if (has('aide', 'help', 'commande', 'terminal', 'fonctionne')) {
-    return {
-      text: 'Astuce : tout ce bureau est navigable. Double-cliquez sur les icônes, ouvrez le terminal et tapez « help », ou utilisez le menu Applications. Vous pouvez aussi changer de thème dans Paramètres.',
-      actions: [
-        { label: 'Ouvrir le terminal', app: 'terminal' },
-        { label: 'Paramètres', app: 'settings' }
-      ]
-    };
-  }
-
+  /* --- repli honnête ---------------------------------------------------- */
   return {
-    text: `Je suis un assistant local : je réponds à partir des données du portfolio — essayez « projets », « compétences », « CV », « contact » ou « parcours ».`,
-    actions: [
-      { label: 'Projets', app: 'projects' },
-      { label: 'Contact', app: 'contact' }
-    ]
+    text: `Je n’ai pas de réponse exacte à « ${input.trim()} ». Je réponds uniquement à partir des données réelles du site : projets, compétences, parcours, coordonnées, mesures du serveur et informations de votre navigateur.`,
+    actions: SUGGESTIONS
   };
 }
 
@@ -184,7 +272,7 @@ export default function Assistant({ win }) {
     {
       id: 'm0',
       from: 'bot',
-      text: 'Bonjour 👋 Je suis l’assistant de Samou Megharba. Posez-moi une question sur ses projets, ses compétences, son parcours ou ses coordonnées.'
+      text: 'Bonjour 👋 Je suis l’assistant de Samou Megharba. Mes réponses sont calculées à partir des données réelles du portfolio, des mesures du serveur et des informations de votre navigateur. Posez votre question.'
     }
   ]);
   const [input, setInput] = useState('');
@@ -210,14 +298,19 @@ export default function Assistant({ win }) {
     setMessages((m) => [...m, { id: 'm' + ++msgSeq, from: 'user', text: value }]);
     setTyping(true);
     timers.current.push(
-      setTimeout(() => {
-        const reply = answer(value, os);
+      setTimeout(async () => {
+        let reply;
+        try {
+          reply = await answer(value, os);
+        } catch (err) {
+          reply = { text: `Je n’ai pas pu répondre : ${err.message}` };
+        }
         setTyping(false);
         setMessages((m) => [
           ...m,
           { id: 'm' + ++msgSeq, from: 'bot', text: reply.text, actions: reply.actions }
         ]);
-      }, 550 + Math.random() * 400)
+      }, 350 + Math.random() * 300)
     );
   };
 
@@ -232,17 +325,19 @@ export default function Assistant({ win }) {
   return (
     <div className="ai">
       <header className="ai-head">
-        <span className="ai-avatar"><Icon name="bot" /></span>
+        <span className="ai-avatar"><img src="/assets/assistant-orb.png" alt="" /></span>
         <div>
           <b>Assistant Samuel</b>
-          <span className="ai-online"><i /> en ligne · hors ligne si vous coupez le réseau</span>
+          <span className="ai-online"><i /> données réelles · mesures live</span>
         </div>
       </header>
 
       <div className="ai-messages" ref={endRef}>
         {messages.map((m) => (
           <div className={'ai-msg ' + m.from} key={m.id}>
-            {m.from === 'bot' && <span className="ai-mini"><Icon name="bot" /></span>}
+            {m.from === 'bot' && (
+              <span className="ai-mini"><img src="/assets/assistant-orb.png" alt="" /></span>
+            )}
             <div className="ai-bubble">
               <p>{m.text}</p>
               {m.actions && (
@@ -260,7 +355,7 @@ export default function Assistant({ win }) {
         ))}
         {typing && (
           <div className="ai-msg bot">
-            <span className="ai-mini"><Icon name="bot" /></span>
+            <span className="ai-mini"><img src="/assets/assistant-orb.png" alt="" /></span>
             <div className="ai-bubble typing"><i /><i /><i /></div>
           </div>
         )}

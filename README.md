@@ -80,19 +80,20 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | Application | Ce qu'elle contient |
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
+| **Corbeille (réelle)** | Supprimer un média ne l'efface plus : le fichier est **déplacé dans `uploads/trash`** et listé dans la corbeille (`GET /api/trash`). On peut le **restaurer** (`POST /api/trash/:id/restore`), l'**effacer définitivement** (`DELETE /api/trash/:id`) ou vider la corbeille d'un coup. Les fonds d'écran importés supprimés passent par la même corbeille. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
+| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV), **sans faux Chrome** : ni onglets, ni barre d'adresse — la page occupe toute la fenêtre et se parcourt avec le menu du site. Les liens externes s'ouvrent dans un vrai onglet. |
 | **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, le site vitrine, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
-| **Moniteur système** | Relevés réels du serveur (`/api/system`) : charge CPU, mémoire, disque, uptime, noyau, interfaces — rafraîchis toutes les 6 s. |
-| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. |
+| **Moniteur système** | Deux machines, deux sources : les relevés réels du **serveur** (`/api/system` : charge CPU, mémoire, disque, uptime, noyau, interfaces, rafraîchis toutes les 6 s) et une section **« Votre machine (visiteur) »** lue dans le navigateur (système, navigateur, écran, cœurs, mémoire, fuseau, langues) — avec le **nom saisi à la connexion** dans « Utilisateur ». |
+| **Paramètres** | Thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, options du bureau, réinitialisation. Un fond importé s'affiche **entier** (jamais coupé ni étiré) sur un **flou de lui-même**, et sa suppression passe par la corbeille. |
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
-| **Assistant Samuel** | Réponses hors ligne (mots-clés) sur les projets, compétences, contact. |
+| **Assistant Samuel** | Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
 | **Bienvenue** | Visite guidée du bureau à la première connexion. |
 
 ## Le terminal
@@ -134,7 +135,7 @@ Tabulation pour compléter les chemins et les commandes, ↑/↓ pour l'historiq
 │   │   └── Contact     coordonnées
 │   ├── Images          avatar, logo, fonds d'écran
 │   └── Téléchargements CV, archives
-└── corbeille
+└── corbeille          fichiers supprimés, restaurables
 ```
 
 Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
@@ -184,6 +185,7 @@ Ce qui change par rapport à un serveur permanent, et pourquoi :
 | --- | --- | --- |
 | API | serveur Express qui écoute en continu | même application, exécutée à la demande |
 | Messages du contact | `server/data/messages.jsonl` | `/tmp` (éphémère) → `CONTACT_WEBHOOK` pour une vraie livraison |
+| Corbeille | `server/uploads/trash/` + `trash.json` | `/tmp` (éphémère) : vidée au redéploiement |
 | Import de médias | `server/uploads/` | refusé côté serveur (disque en lecture seule, corps limité à 4,5 Mo) ; le navigateur prend le relais, le fichier reste visible pendant la session |
 | Mesures système | celles de la machine hôte | celles de la fonction Vercel (Linux, quelques secondes de vie) |
 | Page 404 | `dist/404.html` renvoyée avec le code 404 | idem : Vercel sert `404.html` pour les chemins inconnus |
@@ -249,13 +251,22 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
-- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : un **mini-graphe
-  de charge** façon moniteur de système de Kali/XFCE (22 barres, vert < 60 %, orange < 85 %,
-  rouge au-delà), la mémoire vive utilisée et la durée de marche. Relevé toutes les **6 s**
-  sur `/api/system`. Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur
-  passe en rouge « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur,
-  l'heure et la corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste
-  visible, 14 barres de 2 px toujours nettes) ; seul le chiffre s'efface sous 330 px.
+- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : un **vrai graphe
+  SVG** façon moniteur de charge de Kali/XFCE — courbe des 28 dernières mesures sur `/api/system`
+  (relevé toutes les 6 s), aire dégradée sous la courbe, point courant, couleur par palier
+  (vert < 60 %, orange < 85 %, rouge au-delà). L'échelle verticale se cale sur la variation
+  réelle avec une marge adaptative : même une mémoire très stable reste une courbe lisible.
+  Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur passe en rouge
+  « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur, l'heure et la
+  corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste visible) ;
+  seul le chiffre s'efface sous 330 px.
+- **Identité affichée** : le panneau haut et l'invite du terminal montrent le **nom saisi à la
+  connexion**, jamais `utilisateur@hôte` du serveur ; le terminal n'affiche plus le nom d'hôte.
+- **Bureaux** : le sélecteur ne numérote que les bureaux **occupés** (plus celui affiché), et un
+  bouton **+** crée le suivant (jusqu'à 9).
+- **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
+  flottante** (`public/assets/assistant-orb.png`) est ancrée au **bord droit**, à **25 % de la hauteur**,
+  avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.
@@ -285,10 +296,10 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ### Nom de domaine
 
-Le nom de domaine affiché dans le navigateur (`samoumegharba.com`) vient de `profile.domain`, et
-l'adresse réellement déployée — utilisée par le bouton « Ouvrir », par la sonde réseau et par la
-documentation — de `profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une
-ligne** dans `src/os/data.js`.
+Le nom de domaine (`samoumegharba.com`) vient de `profile.domain`, et l'adresse réellement
+déployée — utilisée par les liens externes, la sonde réseau et la documentation — de
+`profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une ligne** dans
+`src/os/data.js`.
 
 ### Téléphones : paliers calés sur les formats réels
 
@@ -303,9 +314,10 @@ ligne** dans `src/os/data.js`.
 Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome et casse la mise en page)
 et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
-- **Page 404** : `public/404.html` (illustrée, responsive, `noindex`) est servie avec un vrai code
-  HTTP 404 pour toute adresse inconnue — le bureau vit sur `/`, tout le reste est une page
-  introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
+- **Page 404** : `public/404.html` — **juste le mot « 404 »** et le **GIF animé** du Sharingan
+  (`public/assets/404-sharingan.gif`, 220 px, ~900 Ko), sans bouton, lien ni pied de page. Elle est
+  servie avec un vrai code HTTP 404 pour toute adresse inconnue : le bureau vit sur `/`, tout le
+  reste est une page introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
   aussi. **Pour la voir : ajoutez n'importe quoi à l'adresse**, par exemple `/page-inexistante`.
   Déclencheurs normaux : adresse jamais existée, page renommée ou supprimée, vieux lien,
@@ -316,7 +328,8 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
   (`server/data/messages.jsonl`, ignoré par Git).
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
-  le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
+  le verrouillage, les fenêtres, les espaces de travail (numérotés à la demande), le navigateur
+  sans onglets, l'import d'un
   média, les menus contextuels, l'import/suppression/restauration d'un fond d'écran, le recalage des
   fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
