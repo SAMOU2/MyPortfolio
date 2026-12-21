@@ -96,7 +96,11 @@ export default function Browser({ win }) {
       const res = await fetch('/api/search?q=' + encodeURIComponent(q));
       const data = await res.json().catch(() => ({}));
       if (reqRef.current !== token) return;
-      if (!data || !data.ok) throw new Error((data && data.error) || 'Recherche indisponible.');
+      if (!data || !data.ok) {
+        const err = new Error((data && data.error) || 'Moteur de recherche injoignable.');
+        err.detail = (data && data.detail) || '';
+        throw err;
+      }
       setSearch({
         q,
         loading: false,
@@ -106,7 +110,13 @@ export default function Browser({ win }) {
       });
     } catch (err) {
       if (reqRef.current !== token) return;
-      setSearch({ q, loading: false, error: err.message || 'Recherche indisponible.', results: [] });
+      setSearch({
+        q,
+        loading: false,
+        error: err.message || 'Moteur de recherche injoignable.',
+        detail: err.detail || '',
+        results: []
+      });
     }
   };
 
@@ -172,10 +182,13 @@ export default function Browser({ win }) {
             </header>
 
             {search.error && (
-              <p className="bw-results-error">
-                {t(search.error)}{' '}
-                <button onClick={() => runSearch(search.q)}>{t('Réessayer')}</button>
-              </p>
+              <div className="bw-results-error">
+                <p>
+                  {t(search.error)}{' '}
+                  <button onClick={() => runSearch(search.q)}>{t('Réessayer')}</button>
+                </p>
+                {search.detail && <p className="bw-results-detail">{search.detail}</p>}
+              </div>
             )}
 
             {search.loading && <div className="bw-loader" aria-hidden="true" />}
