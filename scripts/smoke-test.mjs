@@ -338,6 +338,11 @@ try {
   check(!!$('.greeting'), 'animation « Bonjour »');
   check(($('.greeting')?.textContent || '').includes('Amine'), 'prénom affiché dans l’accueil');
   check(!$('.greeting-sub'), 'accueil : aucune mention « session prête »');
+  check(
+    ($('.greeting-text')?.textContent || '').trim().startsWith('Bonjour, Amine'),
+    'accueil : « Bonjour, <prénom> » écrit en clair (aucune lettre masquée)'
+  );
+  check(!$('.greet-char'), 'accueil : plus de lettres animées invisibles');
   check(!$('.win.app-browser .bw-note'), 'navigateur : note retirée');
   await wait(1900);
   check(!!$('.desktop'), 'bureau affiché');

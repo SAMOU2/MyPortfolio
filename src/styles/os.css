@@ -2435,20 +2435,9 @@ kbd {
   color: #ffe9e4;
   text-shadow: 0 0 34px rgba(214, 38, 25, 0.45);
 }
-.greet-char {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(14px) scale(0.92);
-  animation: charIn 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-  animation-delay: calc(var(--i) * 26ms);
-}
-@keyframes charIn { to { opacity: 1; transform: none; } }
-.greeting.leaving .greet-char {
-  animation: charOut 0.62s ease forwards;
-  animation-delay: calc(var(--i) * 20ms);
-}
-@keyframes charOut {
-  to { opacity: 0; transform: translateY(-30px) scale(0.55); filter: blur(5px); }
+.greeting.leaving .greeting-text {
+  transform: translateY(-8px);
+  transition: transform 0.5s ease;
 }
 .greet-caret {
   width: 2px;
@@ -2460,8 +2449,7 @@ kbd {
 }
 @keyframes caretBlink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .greet-char, .greeting.leaving .greet-char, .greeting-halo { animation: none !important; }
-  .greet-char { opacity: 1; transform: none; }
+  .greeting-halo { animation: none !important; }
 }
 
 /* ==========================================================================
