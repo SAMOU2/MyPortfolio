@@ -517,9 +517,14 @@ try {
   check(!$('.skeleton'), 'chargement refermé');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
+  const photoWall = $('.wallpaper-fit .wp-fg');
   check(
-    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
-    'fond ParrotOS 7.5 par défaut (anciens Sharingan retirés)'
+    (photoWall?.getAttribute('src') || '').includes('samuel.jpg'),
+    'fond par défaut : la photo du portfolio'
+  );
+  check(
+    !!$('.wallpaper-fit .wp-bg') && !!photoWall,
+    'photo de fond entière sur un flou d’elle-même'
   );
   check(!$('.eyes-wall'), 'plus de fond « yeux animés »');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
@@ -1056,8 +1061,8 @@ try {
     'plus de numéro de version en dur dans les réglages'
   );
   check(
-    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
-    'fond ParrotOS 7.5 sélectionné par défaut'
+    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('Ma photo'),
+    'fond « Ma photo » sélectionné par défaut'
   );
   check(
     [...settings.querySelectorAll('.wp-card')].every((c) => !!c.querySelector('.wp-del')),

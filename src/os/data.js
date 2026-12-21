@@ -42,6 +42,15 @@ export const themes = [
 
 export const wallpapers = [
   {
+    /* fond par défaut : la photo de profil, affichée EN ENTIÈRE (contain) sur un
+       flou d'elle-même — jamais recadrée ni étirée */
+    id: 'samuel-photo',
+    name: 'Ma photo',
+    thumb: '/assets/samuel.jpg',
+    fit: true,
+    css: "url('/assets/samuel.jpg') center / cover no-repeat, #05080a"
+  },
+  {
     id: 'parrot75',
     name: 'ParrotOS 7.5',
     thumb: '/assets/wallpaper-75.jpg',
