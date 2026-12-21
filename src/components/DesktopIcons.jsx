@@ -28,7 +28,7 @@ export default function DesktopIcons() {
   };
 
   return (
-    <div className="desktop-icons" aria-label="Icônes du bureau">
+    <div className="desktop-icons" aria-label={t('Icônes du bureau')}>
       {ITEMS.map((item) => (
         <button
           key={item.id}

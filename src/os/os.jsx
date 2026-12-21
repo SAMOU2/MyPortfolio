@@ -17,7 +17,7 @@ export const useOS = () => useContext(OSContext);
 const PREFS_KEY = 'samuel-os:prefs';
 const DEFAULT_PREFS = {
   theme: 'echo',
-  wallpaper: 'parrot75',
+  wallpaper: 'samuel-photo',
   prevWallpaper: null,
   showIcons: true,
   animations: true,
@@ -41,13 +41,17 @@ const DEFAULT_PREFS = {
   v: 7
 };
 
-/* v2 : thème cyan et nouveau fond par défaut */
-const PREFS_VERSION = 7;
+/* v2 : thème cyan et nouveau fond par défaut
+   v8 : le fond par défaut devient la photo du portfolio */
+const PREFS_VERSION = 8;
 
 /* Le fond choisi n'est remplacé que s'il n'existe vraiment plus (galerie ou
    fond importé) : un identifiant encore valable est conservé tel quel, pour ne
    jamais échanger le fond de l'utilisateur à son insu. */
-const DEFAULT_WALLPAPER = 'parrot75';
+const DEFAULT_WALLPAPER = 'samuel-photo';
+/* ancien fond par défaut : seuls les profils restés dessus (ou sans choix)
+   passent à la photo ; un fond choisi à la main ou importé est conservé. */
+const PREVIOUS_DEFAULT_WALLPAPER = 'parrot75';
 const normalizeWallpaper = (id, customWalls) => {
   if (!id) return DEFAULT_WALLPAPER;
   const known =
@@ -79,7 +83,9 @@ function loadPrefs() {
         ...saved,
         theme: 'echo',
         wallpaper: normalizeWallpaper(
-          saved.wallpaper,
+          !saved.wallpaper || saved.wallpaper === PREVIOUS_DEFAULT_WALLPAPER
+            ? DEFAULT_WALLPAPER
+            : saved.wallpaper,
           Array.isArray(saved.customWalls) ? saved.customWalls : []
         ),
         customWalls: Array.isArray(saved.customWalls) ? saved.customWalls : [],

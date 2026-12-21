@@ -517,9 +517,14 @@ try {
   check(!$('.skeleton'), 'chargement refermé');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
+  const photoWall = $('.wallpaper-fit .wp-fg');
   check(
-    ($('.wallpaper')?.getAttribute('style') || '').includes('wallpaper-75'),
-    'fond ParrotOS 7.5 par défaut (anciens Sharingan retirés)'
+    (photoWall?.getAttribute('src') || '').includes('samuel.jpg'),
+    'fond par défaut : la photo du portfolio'
+  );
+  check(
+    !!$('.wallpaper-fit .wp-bg') && !!photoWall,
+    'photo de fond entière sur un flou d’elle-même'
   );
   check(!$('.eyes-wall'), 'plus de fond « yeux animés »');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
@@ -1056,8 +1061,8 @@ try {
     'plus de numéro de version en dur dans les réglages'
   );
   check(
-    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
-    'fond ParrotOS 7.5 sélectionné par défaut'
+    (settings.querySelector('.wp-card.active') || {}).textContent?.includes('Ma photo'),
+    'fond « Ma photo » sélectionné par défaut'
   );
   check(
     [...settings.querySelectorAll('.wp-card')].every((c) => !!c.querySelector('.wp-del')),
@@ -1842,6 +1847,21 @@ try {
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
   check(/clamp\(15px, 4\.6vw, 18px\)/.test(css), 'titres fluides avec clamp()');
+  /* contrôles natifs alignés sur le reste du système */
+  check(
+    /\.set-select \{[^}]*appearance: none[^}]*color-scheme: dark/.test(css) &&
+      /\.set-select option \{[^}]*background-color: #0d1a22/.test(css),
+    'liste déroulante : chevron dessiné, liste sombre (plus de contrôle natif gris)'
+  );
+  check(
+    /\.pj-modal \.field select \{[^}]*appearance: none/.test(css),
+    'liste déroulante du formulaire projet : même style'
+  );
+  check(
+    /\.bottom-clock-btn \{[^}]*align-items: center/.test(css) &&
+      !/\.bottom-clock-btn \{[^}]*align-items: baseline/.test(css),
+    'date et heure de la barre du bas alignées avec les autres boutons'
+  );
   check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
 
   log('\n22c. Photo de profil');
@@ -1898,13 +1918,13 @@ try {
     'page 404 : le bouton dessiné ramène au bureau'
   );
   check(
-    /\.art-btn \{[^}]*left: 37\.4%[^}]*top: 66\.7%[^}]*width: 25\.2%[^}]*height: 6%/.test(page404),
+    /\.art-btn \{[^}]*left: 37\.1%[^}]*top: 73\.3%[^}]*width: 25\.7%[^}]*height: 7\.2%/.test(page404),
     'page 404 : zone cliquable alignée sur le bouton dessiné'
   );
   /* l’illustration couvre toute la fenêtre : aucun cadre, aucune marge */
   check(
     /html, body \{ height: 100%; margin: 0; overflow: hidden; \}/.test(page404) &&
-      /aspect-ratio: 947 \/ 705/.test(page404) &&
+      /aspect-ratio: 1920 \/ 1080/.test(page404) &&
       /max\(100vw, calc\(100(?:dvh|vh) \* var\(--ratio-w\) \/ var\(--ratio-h\)\)\)/.test(page404),
     'page 404 : le GIF remplit toute la fenêtre, sans cadre'
   );
@@ -1912,13 +1932,17 @@ try {
     !/<figure|border-radius: clamp/.test(page404),
     'page 404 : plus de cadre autour de l’image'
   );
+  check(
+    /\.art \{[^}]*top: 50%[^}]*left: 50%[^}]*translate\(-50%, -50%\)/.test(page404),
+    'page 404 : illustration centrée, le bouton du bas reste visible'
+  );
   const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
   check(
-    gif.readUInt16LE(6) === 947 && gif.readUInt16LE(8) === 705,
+    gif.readUInt16LE(6) === 1920 && gif.readUInt16LE(8) === 1080,
     `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`
   );
-  check(gif.length > 100000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
+  check(gif.length > 100000 && gif.length < 2500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   check(gif.includes(Buffer.from('NETSCAPE2.0')), 'illustration 404 : boucle infinie déclarée');
   check(
     /--bg: #183354/.test(page404),
@@ -2166,6 +2190,9 @@ try {
         click(langNav);
         await wait(200);
         check(setWin.querySelectorAll('.lang-card').length === 2, 'deux langues proposées');
+        /* l’assistant doit être ouvert avant le passage en anglais (son titre
+           change de langue dans le menu une fois le bureau traduit) */
+        if (!$('.win.app-assistant')) await openFromMenu('Assistant Samuel');
         const enCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /English/.test(c.textContent));
         click(enCard);
         await wait(300);
@@ -2174,11 +2201,49 @@ try {
         check(menus.includes('System') && menus.includes('Places'), 'panneau haut traduit en anglais');
         const navLabels = [...setWin.querySelectorAll('.set-nav')].map((b) => b.textContent.trim()).join(' ');
         check(/Appearance/.test(navLabels) && /Settings/.test(setWin.textContent), 'paramètres traduits en anglais');
+        /* les contenus éditoriaux suivent aussi : projets, parcours, bio */
+        const pjWin = $('.win.app-projects');
+        if (pjWin) {
+          check(
+            /Cybersecurity|Development|Reverse engineering/.test(pjWin.textContent) &&
+              !/Cybersécurité/.test(pjWin.querySelector('.pj-grid')?.textContent || ''),
+            'projets : catégories et descriptions traduites en anglais'
+          );
+        }
+        /* l’assistant bascule avec le bureau : accueil, sous-titre, réponses,
+           boutons — et les questions en anglais sont comprises */
+        const aiWin = $('.win.app-assistant');
+        if (aiWin) {
+          check(
+            /I am Samou Megharba’s assistant/.test(aiWin.textContent),
+            'assistant : message d’accueil en anglais'
+          );
+          check(/real data · live readings/.test(aiWin.textContent), 'assistant : sous-titre traduit');
+          setValue(aiWin.querySelector('.ai-input input'), 'what are his skills?');
+          aiWin
+            .querySelector('form')
+            .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+          await wait(1100);
+          const lastBot = [...aiWin.querySelectorAll('.ai-msg.bot p')].pop();
+          check(
+            /Development: |Tools: /.test(lastBot?.textContent || ''),
+            'assistant : question en anglais, réponse en anglais'
+          );
+          check(/His projects|His CV/.test(aiWin.textContent), 'assistant : boutons proposés en anglais');
+        } else {
+          failures.push('assistant non ouvert pour le test bilingue');
+          log('  ✗ assistant non ouvert pour le test bilingue');
+        }
         const frCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /Français/.test(c.textContent));
         click(frCard);
         await wait(300);
         const backMenus = [...doc.querySelectorAll('.panel-btn')].map((b) => b.textContent.trim());
         check(backMenus.includes('Système'), 'retour au français');
+        const aiBack = $('.win.app-assistant');
+        check(
+          !!aiBack && /Je suis l’assistant de Samou Megharba/.test(aiBack.textContent),
+          'assistant : retour au français immédiat'
+        );
         check(window.localStorage.getItem('samuel-os:lang') === 'fr', 'français mémorisé');
       }
     }

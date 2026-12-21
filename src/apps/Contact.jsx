@@ -51,10 +51,8 @@ export default function Contact({ win }) {
     <div className="ct">
       <aside className="ct-side">
         <p className="ct-kicker">DISPONIBLE POUR UN STAGE OU UN POSTE</p>
-        <h2>Restons en contact</h2>
-        <p className="ct-lead">
-          Une question, une idée de projet ou une opportunité ? Écrivez-moi : je réponds rapidement.
-        </p>
+        <h2>{t('Restons en contact')}</h2>
+        <p className="ct-lead">{t('Une question, une idée de projet ou une opportunité ? Écrivez-moi : je réponds rapidement.')}</p>
 
         <ul className="ct-infos">
           <li>
@@ -103,12 +101,11 @@ export default function Contact({ win }) {
         <div className="ct-meet">
           <div className="ct-meet-head">
             <Icon name="camera" />
-            <b>Entretien à distance</b>
+            <b>{t('Entretien à distance')}</b>
           </div>
-          <p>Disponible pour des échanges en visioconférence via Google Meet.</p>
+          <p>{t('Disponible pour des échanges en visioconférence via Google Meet.')}</p>
           <button className="btn btn-sm" onClick={() => os.openExternal(profile.meet)}>
-            <Icon name="external" /> Rejoindre le salon
-          </button>
+            <Icon name="external" />{t('Rejoindre le salon')}</button>
         </div>
       </aside>
 
@@ -119,14 +116,12 @@ export default function Contact({ win }) {
             <h3>Message envoyé</h3>
             <p>{sent}</p>
             <div className="ct-success-actions">
-              <button className="btn btn-primary" onClick={() => setState('idle')}>
-                Nouveau message
-              </button>
+              <button className="btn btn-primary" onClick={() => setState('idle')}>{t('Nouveau message')}</button>
               <a className="btn btn-ghost" href={'mailto:' + profile.email}>
                 <Icon name="mail" /> Écrire un e-mail
               </a>
             </div>
-            <small>Le message a été transmis au service de Samou Megharba.</small>
+            <small>{t('Le message a été transmis au service de Samou Megharba.')}</small>
           </div>
         ) : (
           <form className="ct-form" onSubmit={submit}>
@@ -150,7 +145,7 @@ export default function Contact({ win }) {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="vous@exemple.com"
+                placeholder={t('vous@exemple.com')}
                 autoComplete="email"
                 required
               />
@@ -176,9 +171,7 @@ export default function Contact({ win }) {
               <button className="btn btn-primary" type="submit" disabled={state === 'sending'}>
                 <Icon name="mail" /> {state === 'sending' ? 'Envoi…' : 'Envoyer le message'}
               </button>
-              <a className="btn btn-ghost" href={'mailto:' + profile.email}>
-                Ou par e-mail
-              </a>
+              <a className="btn btn-ghost" href={'mailto:' + profile.email}>{t('Ou par e-mail')}</a>
             </div>
             <p className="ct-note">
               Vos données sont uniquement transmises à Samuel via l’API du portfolio. Aucun

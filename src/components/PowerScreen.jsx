@@ -1,20 +1,21 @@
 import React, { useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { profile } from '../os/data.js';
+import { useLang } from '../os/i18n.js';
 
 export function OffScreen() {
+  const { t } = useLang();
   return (
     <div className="power-screen off">
       <img src="/assets/samuel-circle-192.png" alt="" className="power-logo" />
-      <h1>Système arrêté</h1>
-      <p>Merci de votre visite. Il est maintenant possible de fermer cet onglet.</p>
+      <h1>{t('Système arrêté')}</h1>
+      <p>{t('Merci de votre visite. Il est maintenant possible de fermer cet onglet.')}</p>
       <div className="power-actions">
         <button className="btn btn-primary" onClick={() => window.location.reload()}>
           <Icon name="power" /> Rallumer
         </button>
         <a className="btn btn-ghost" href={'mailto:' + profile.email}>
-          <Icon name="mail" /> Écrire à Samuel
-        </a>
+          <Icon name="mail" />{t('Écrire à Samuel')}</a>
       </div>
     </div>
   );
@@ -28,7 +29,7 @@ export function SleepScreen({ onWake }) {
         <Icon name="clock" />
       </div>
       <h1>Veille</h1>
-      <p>Cliquez n’importe où pour réveiller la session.</p>
+      <p>{t('Cliquez n’importe où pour réveiller la session.')}</p>
       <span className="sleep-time">
         {t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
       </span>

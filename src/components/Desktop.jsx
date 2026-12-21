@@ -103,8 +103,9 @@ export default function Desktop() {
         <div className="wallpaper-fit wp-anim">
           <img className="wp-fg" src={wall.thumb} alt="" />
         </div>
-      ) : wall.custom && wall.thumb ? (
-        /* fond importé : l'image entière (contain) sur un flou d'elle-même */
+      ) : (wall.custom || wall.fit) && wall.thumb ? (
+        /* fond importé ou photo du portfolio : l'image entière (contain) sur un
+           flou d'elle-même, jamais recadrée */
         <div className="wallpaper-fit">
           <img className="wp-bg" src={wall.thumb} alt="" aria-hidden="true" />
           <img className="wp-fg" src={wall.thumb} alt="" />

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLang } from '../os/i18n.js';
 
 export function Sparkline({ seed = 1, color = '#3ddc84', height = 62 }) {
   const ref = useRef(null);
@@ -68,6 +69,7 @@ export function Sparkline({ seed = 1, color = '#3ddc84', height = 62 }) {
 }
 
 export function Donut({ data, size = 220, thickness = 26 }) {
+  const { t } = useLang();
   const ref = useRef(null);
   const [progress, setProgress] = useState(0);
 
@@ -121,5 +123,5 @@ export function Donut({ data, size = 220, thickness = 26 }) {
     ctx.fillText('répartition', cx, cy + 24);
   }, [data, size, thickness, progress]);
 
-  return <canvas ref={ref} style={{ width: size, height: size }} className="donut" aria-label="Répartition des technologies" />;
+  return <canvas ref={ref} style={{ width: size, height: size }} className="donut" aria-label={t('Répartition des technologies')} />;
 }

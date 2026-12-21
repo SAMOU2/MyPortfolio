@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { useLang } from '../os/i18n.js';
 
 /* clé locale AAAA-MM-JJ (pas de décalage UTC) */
 const dayKey = (d) =>
@@ -13,6 +14,7 @@ const MONTHS_FR = [
 
 /* Calendrier réel : la date affichée dans la barre du bas ouvre ce volet. */
 export default function CalendarDrop({ onClose }) {
+  const { t } = useLang();
   const os = useOS();
   const [now, setNow] = useState(new Date());
   const [calMonth, setCalMonth] = useState(() => new Date());
@@ -66,11 +68,11 @@ export default function CalendarDrop({ onClose }) {
         </span>
       </div>
       <div className="cal-head">
-        <button className="cal-nav" onClick={() => shiftMonth(-1)} title="Mois précédent">
+        <button className="cal-nav" onClick={() => shiftMonth(-1)} title={t('Mois précédent')}>
           <Icon name="back" />
         </button>
         <span>{monthLabel}</span>
-        <button className="cal-nav" onClick={() => shiftMonth(1)} title="Mois suivant">
+        <button className="cal-nav" onClick={() => shiftMonth(1)} title={t('Mois suivant')}>
           <Icon name="forward" />
         </button>
         <button
@@ -79,7 +81,7 @@ export default function CalendarDrop({ onClose }) {
             setCalMonth(new Date());
             setSelectedDay(todayKey);
           }}
-          title="Aujourd’hui"
+          title={t('Aujourd’hui')}
         >
           aujourd’hui
         </button>
@@ -123,16 +125,14 @@ export default function CalendarDrop({ onClose }) {
           <button
             className="link-btn"
             onClick={() => setEventForm((f) => ({ ...f, open: !f.open }))}
-          >
-            + Nouvel événement
-          </button>
+          >{t('+ Nouvel événement')}</button>
         </div>
-        {eventsOf(selectedDay).length === 0 && <p className="empty-note">Aucun événement.</p>}
+        {eventsOf(selectedDay).length === 0 && <p className="empty-note">{t('Aucun événement.')}</p>}
         {eventsOf(selectedDay).map((e) => (
           <div className="cal-event" key={e.id}>
             <span className="cal-event-time">{e.time}</span>
             <span className="cal-event-title">{e.title}</span>
-            <button className="cal-event-del" title="Supprimer" onClick={() => removeEvent(e.id)}>
+            <button className="cal-event-del" title={t('Supprimer')} onClick={() => removeEvent(e.id)}>
               <Icon name="close" />
             </button>
           </div>
@@ -148,8 +148,8 @@ export default function CalendarDrop({ onClose }) {
             <input
               value={eventForm.title}
               onChange={(e) => setEventForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="Titre de l’événement"
-              aria-label="Titre de l’événement"
+              placeholder={t('Titre de l’événement')}
+              aria-label={t('Titre de l’événement')}
             />
             <input
               type="time"
@@ -161,7 +161,7 @@ export default function CalendarDrop({ onClose }) {
           </form>
         )}
       </div>
-      <button className="cal-close" onClick={onClose} title="Fermer">
+      <button className="cal-close" onClick={onClose} title={t('Fermer')}>
         <Icon name="close" />
       </button>
     </div>

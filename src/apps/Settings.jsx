@@ -138,7 +138,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Thème global</h2>
-              <p>Choisissez l’apparence du bureau. Le thème s’applique immédiatement.</p>
+              <p>{t('Choisissez l’apparence du bureau. Le thème s’applique immédiatement.')}</p>
             </header>
             <div className="theme-grid">
               {themes.map((t) => (
@@ -170,14 +170,14 @@ export default function Settings({ win }) {
               ))}
             </div>
             <div className="set-block">
-              <h3>Couleurs d’accent</h3>
+              <h3>{t('Couleurs d’accent')}</h3>
               <div className="set-row">
-                <span className="set-key">Accent principal</span>
+                <span className="set-key">{t('Accent principal')}</span>
                 <span className="swatch" style={{ background: 'var(--accent)' }} />
                 <span className="set-val">var(--accent)</span>
               </div>
               <div className="set-row">
-                <span className="set-key">Accent secondaire</span>
+                <span className="set-key">{t('Accent secondaire')}</span>
                 <span className="swatch" style={{ background: 'var(--accent-2)' }} />
                 <span className="set-val">var(--accent-2)</span>
               </div>
@@ -189,7 +189,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Fond d’écran</h2>
-              <p>Sélectionnez un fond pour le bureau, ou importez votre propre image.</p>
+              <p>{t('Sélectionnez un fond pour le bureau, ou importez votre propre image.')}</p>
             </header>
 
             <div className="wp-actions">
@@ -210,9 +210,7 @@ export default function Settings({ win }) {
                   e.target.value = '';
                 }}
               />
-              <span className="wp-actions-hint">
-                Image ou vidéo (MP4, WebM) — votre fond est conservé et rangé dans vos médias.
-              </span>
+              <span className="wp-actions-hint">{t('Image ou vidéo (MP4, WebM) — votre fond est conservé et rangé dans vos médias.')}</span>
             </div>
 
             {prevWall && (
@@ -224,9 +222,7 @@ export default function Settings({ win }) {
                 >
                   <Icon name="refresh" /> Revenir au fond précédent · {prevWall.name}
                 </button>
-                <span className="wp-actions-hint">
-                  Un fond importé s’applique tout de suite ; ce bouton remet celui d’avant.
-                </span>
+                <span className="wp-actions-hint">{t('Un fond importé s’applique tout de suite ; ce bouton remet celui d’avant.')}</span>
               </div>
             )}
 
@@ -270,9 +266,7 @@ export default function Settings({ win }) {
                 </div>
               ))}
               {!allWalls.length && (
-                <p className="muted wp-empty">
-                  Plus aucun fond d’écran. Importez une image ou restaurez les fonds intégrés.
-                </p>
+                <p className="muted wp-empty">{t('Plus aucun fond d’écran. Importez une image ou restaurez les fonds intégrés.')}</p>
               )}
             </div>
 
@@ -283,8 +277,7 @@ export default function Settings({ win }) {
                   {hiddenWalls.length > 1 ? 's' : ''} masqué{hiddenWalls.length > 1 ? 's' : ''}.
                 </span>
                 <button className="btn btn-sm btn-ghost" onClick={restoreWallpapers}>
-                  <Icon name="refresh" /> Restaurer les fonds supprimés
-                </button>
+                  <Icon name="refresh" />{t('Restaurer les fonds supprimés')}</button>
               </div>
             )}
 
@@ -309,41 +302,41 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Bureau</h2>
-              <p>Comportement de la session.</p>
+              <p>{t('Comportement de la session.')}</p>
             </header>
             <div className="set-block">
               <div className="set-row toggle">
                 <span>
-                  <b>Icônes du bureau</b>
-                  <small>Afficher les raccourcis sur le fond d’écran</small>
+                  <b>{t('Icônes du bureau')}</b>
+                  <small>{t('Afficher les raccourcis sur le fond d’écran')}</small>
                 </span>
                 <Toggle on={prefs.showIcons} onClick={() => setPrefs({ showIcons: !prefs.showIcons })} />
               </div>
               <div className="set-row toggle">
                 <span>
                   <b>Animations</b>
-                  <small>Transitions des fenêtres et effets visuels</small>
+                  <small>{t('Transitions des fenêtres et effets visuels')}</small>
                 </span>
                 <Toggle on={prefs.animations} onClick={() => setPrefs({ animations: !prefs.animations })} />
               </div>
               <div className="set-row toggle">
                 <span>
-                  <b>Effet de flou</b>
-                  <small>Transparence floutée des panneaux et fenêtres</small>
+                  <b>{t('Effet de flou')}</b>
+                  <small>{t('Transparence floutée des panneaux et fenêtres')}</small>
                 </span>
                 <Toggle on={prefs.blur} onClick={() => setPrefs({ blur: !prefs.blur })} />
               </div>
               <div className="set-row toggle">
                 <span>
-                  <b>Horloge 24 heures</b>
-                  <small>Format de l’heure dans la barre supérieure</small>
+                  <b>{t('Horloge 24 heures')}</b>
+                  <small>{t('Format de l’heure dans la barre supérieure')}</small>
                 </span>
                 <Toggle on={prefs.clock24} onClick={() => setPrefs({ clock24: !prefs.clock24 })} />
               </div>
             </div>
             <div className="set-block">
               <h3>Réinitialisation</h3>
-              <p className="muted">Restaure tous les réglages par défaut de la session.</p>
+              <p className="muted">{t('Restaure tous les réglages par défaut de la session.')}</p>
               <button
                 className="btn btn-ghost"
                 onClick={() => {
@@ -351,8 +344,7 @@ export default function Settings({ win }) {
                   os.toast('Paramètres réinitialisés', 'Les réglages d’origine sont restaurés.', 'refresh');
                 }}
               >
-                <Icon name="refresh" /> Tout réinitialiser
-              </button>
+                <Icon name="refresh" />{t('Tout réinitialiser')}</button>
             </div>
           </>
         )}
@@ -477,7 +469,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>À propos</h2>
-              <p>Informations sur la session et sur ce portfolio.</p>
+              <p>{t('Informations sur la session et sur ce portfolio.')}</p>
             </header>
             <div className="set-block">
               <dl className="sys-info">
@@ -492,8 +484,7 @@ export default function Settings({ win }) {
             </div>
             <div className="set-block">
               <button className="btn btn-primary" onClick={() => os.openApp('about')}>
-                <Icon name="info" /> Ouvrir « À propos de Samou Megharba »
-              </button>
+                <Icon name="info" />{t('Ouvrir « À propos de Samou Megharba »')}</button>
             </div>
           </>
         )}

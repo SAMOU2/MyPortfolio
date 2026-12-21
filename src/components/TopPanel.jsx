@@ -197,7 +197,7 @@ export default function TopPanel() {
       </div>
 
       <div className="panel-tray">
-        <div className="ws-pager" aria-label="Espaces de travail">
+        <div className="ws-pager" aria-label={t('Espaces de travail')}>
           {wsList.map((n) => (
             <button
               key={n}
@@ -301,7 +301,7 @@ export default function TopPanel() {
 
           <button
             className={'tray-btn tray-more' + (panel === 'more' ? ' active' : '')}
-            title="Toutes les commandes du panneau"
+            title={t('Toutes les commandes du panneau')}
             onClick={(e) => toggle('more', e)}
           >
             <Icon name={panel === 'more' ? 'up' : 'down'} />
@@ -455,10 +455,10 @@ export default function TopPanel() {
         <div className="panel-drop tray-drop notif-drop">
           <div className="drop-head">
             <strong>Notifications</strong>
-            <button className="link-btn" onClick={os.clearNotifications}>Tout effacer</button>
+            <button className="link-btn" onClick={os.clearNotifications}>{t('Tout effacer')}</button>
           </div>
           <div className="notif-list">
-            {os.notifications.length === 0 && <p className="empty-note">Aucune notification.</p>}
+            {os.notifications.length === 0 && <p className="empty-note">{t('Aucune notification.')}</p>}
             {os.notifications.map((n) => (
               <div className="notif" key={n.id}>
                 <span className="notif-ico"><Icon name={n.icon || 'info'} /></span>
@@ -496,7 +496,7 @@ export default function TopPanel() {
             <div><dt>Adresse</dt><dd>{primary ? `${primary.ip}/${primary.prefix}` : '—'}</dd></div>
             <div><dt>DNS</dt><dd>{net && net.dns.length ? net.dns.join(' · ') : '—'}</dd></div>
             <div>
-              <dt>Hôtes joignables</dt>
+              <dt>{t('Hôtes joignables')}</dt>
               <dd>{connTest ? `${connTest.reachable}/${connTest.total} · ${connTest.averageMs} ms` : '—'}</dd>
             </div>
           </dl>
@@ -505,8 +505,7 @@ export default function TopPanel() {
               <Icon name="refresh" /> Tester
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => openApp('network')}>
-              <Icon name="external" /> Ouvrir Réseau
-            </button>
+              <Icon name="external" />{t('Ouvrir Réseau')}</button>
           </div>
         </div>
       )}
@@ -532,11 +531,9 @@ export default function TopPanel() {
           </button>
           <button className="drop-row" onClick={testSound}>
             <Icon name="play" />
-            <span>Écouter le volume</span>
+            <span>{t('Écouter le volume')}</span>
           </button>
-          <p className="vol-note">
-            S’applique réellement aux médias lus dans le bureau (Lecteur multimédia).
-          </p>
+          <p className="vol-note">{t('S’applique réellement aux médias lus dans le bureau (Lecteur multimédia).')}</p>
         </div>
       )}
 
@@ -579,7 +576,7 @@ export default function TopPanel() {
       {panel === 'cc' && (
         <div className="panel-drop tray-drop cc-drop">
           <div className="cc-grid">
-            <button className="cc-tile" onClick={() => openApp('network')} title="Ouvrir le détail du réseau">
+            <button className="cc-tile" onClick={() => openApp('network')} title={t('Ouvrir le détail du réseau')}>
               <span className={'cc-ico' + (primary && primary.up ? ' on' : '')}>
                 <Icon name="wifi" />
               </span>
@@ -597,7 +594,7 @@ export default function TopPanel() {
               </span>
             </button>
 
-            <button className="cc-tile" onClick={showBluetooth} title="État réel du Bluetooth">
+            <button className="cc-tile" onClick={showBluetooth} title={t('État réel du Bluetooth')}>
               <span className={'cc-ico' + (bluetooth && bluetooth.powered ? ' on' : '')}>
                 <Icon name="bluetooth" />
               </span>
@@ -619,7 +616,7 @@ export default function TopPanel() {
                 <Icon name={os.prefs.dnd ? 'bell-off' : 'bell'} />
               </span>
               <span className="cc-txt">
-                <b>Ne pas déranger</b>
+                <b>{t('Ne pas déranger')}</b>
                 <small>{os.prefs.dnd ? 'Activé' : 'Désactivé'}</small>
               </span>
             </button>
@@ -651,11 +648,11 @@ export default function TopPanel() {
               <Icon name="folder" />
               <span>Fichiers</span>
             </button>
-            <button className="cc-quick-btn" onClick={() => openApp('system')} title="Ouvrir le moniteur système">
+            <button className="cc-quick-btn" onClick={() => openApp('system')} title={t('Ouvrir le moniteur système')}>
               <Icon name="chart" />
               <span>Moniteur</span>
             </button>
-            <button className="cc-quick-btn" onClick={() => openApp('settings')} title="Ouvrir les paramètres">
+            <button className="cc-quick-btn" onClick={() => openApp('settings')} title={t('Ouvrir les paramètres')}>
               <Icon name="gear" />
               <span>Réglages</span>
             </button>
@@ -701,7 +698,7 @@ export default function TopPanel() {
               <span className="cc-dev-name" title={audioName}>
                 {audioName}
               </span>
-              <button className="cc-mini" onClick={testSound} title="Écouter le volume actuel">
+              <button className="cc-mini" onClick={testSound} title={t('Écouter le volume actuel')}>
                 <Icon name="play" /> Écouter
               </button>
             </div>
@@ -710,7 +707,7 @@ export default function TopPanel() {
             </button>
           </div>
 
-          <button className="cc-row cc-row-btn" onClick={() => openApp('system')} title="Ouvrir le moniteur système">
+          <button className="cc-row cc-row-btn" onClick={() => openApp('system')} title={t('Ouvrir le moniteur système')}>
             <Icon name={battery ? 'battery' : 'power'} />
             <span>Énergie</span>
             <b>
@@ -724,10 +721,10 @@ export default function TopPanel() {
 
           <div className="cc-sec">
             <div className="cc-slider-head">
-              <span>Profil d’alimentation</span>
+              <span>{t('Profil d’alimentation')}</span>
               <b>{governor ? governor + ' (serveur)' : 'non exposé'}</b>
             </div>
-            <div className="cc-seg" role="group" aria-label="Rythme des relevés du moniteur">
+            <div className="cc-seg" role="group" aria-label={t('Rythme des relevés du moniteur')}>
               {POWER_MODES.map((m) => (
                 <button
                   key={m.id}
@@ -746,8 +743,7 @@ export default function TopPanel() {
 
           <div className="drop-actions cc-foot">
             <button className="btn btn-sm btn-ghost" onClick={() => openApp('settings')}>
-              <Icon name="gear" /> Plus de réglages
-            </button>
+              <Icon name="gear" />{t('Plus de réglages')}</button>
             <button className="btn btn-sm btn-ghost" onClick={() => { setPanel(null); os.lock(); }}>
               <Icon name="lock" /> Verrouiller
             </button>

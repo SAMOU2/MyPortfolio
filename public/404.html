@@ -14,28 +14,32 @@
          (mêmes pourcentages que le dessin), qui ramène au bureau. */
       :root {
         --bg: #183354;
-        --ratio-w: 947;
-        --ratio-h: 705;
+        --ratio-w: 1920;
+        --ratio-h: 1080;
       }
       * { box-sizing: border-box; }
       html, body { height: 100%; margin: 0; overflow: hidden; }
       body {
         background: var(--bg);
-        display: grid;
-        place-items: center;
         font-family: system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif;
       }
 
       /* l’illustration est mise à l’échelle pour couvrir l’écran : le fond de la
          page n’est jamais visible, donc aucun cadre autour du GIF */
+      /* centrée sur les deux axes : la découpe est symétrique, donc le bouton
+         dessiné en bas reste toujours visible (avant, le haut collait au bord
+         et le bas était coupé) */
       .art {
-        position: relative;
-        width: calc(max(100vw, calc(100vh * var(--ratio-w) / var(--ratio-h))) * 1.08);
-        aspect-ratio: 947 / 705;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: calc(max(100vw, calc(100vh * var(--ratio-w) / var(--ratio-h))) * 1.02);
+        aspect-ratio: 1920 / 1080;
       }
       @supports (height: 100dvh) {
         .art {
-          width: calc(max(100vw, calc(100dvh * var(--ratio-w) / var(--ratio-h))) * 1.08);
+          width: calc(max(100vw, calc(100dvh * var(--ratio-w) / var(--ratio-h))) * 1.02);
         }
       }
 
@@ -46,13 +50,13 @@
       }
 
       /* zone cliquable posée sur le bouton dessiné « GO BACK TO EARTH »
-         (mesurée dans l’image : x 357→590, y 473→509 sur 947 × 705) */
+         (mesurée dans l’image 15 pouces : x 712→1206, y 792→870 sur 1920 × 1080) */
       .art-btn {
         position: absolute;
-        left: 37.4%;
-        top: 66.7%;
-        width: 25.2%;
-        height: 6%;
+        left: 37.1%;
+        top: 73.3%;
+        width: 25.7%;
+        height: 7.2%;
         border-radius: 999px;
         -webkit-tap-highlight-color: transparent;
         transition: background 0.18s ease, box-shadow 0.18s ease;
@@ -85,8 +89,8 @@
       <img
         src="/assets/404-marche-sur-place.gif"
         alt="404 : un marcheur avance sur la Lune — la page demandée n’existe pas"
-        width="947"
-        height="705"
+        width="1920"
+        height="1080"
         decoding="async"
       />
       <a class="art-btn" href="/" aria-label="Retour à l’accueil — revenir sur Terre"></a>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useOS } from '../os/os.jsx';
 import { getClient } from '../os/client.js';
+import { useLang } from '../os/i18n.js';
 
 /* Démarrage façon console : chaque ligne décrit réellement la machine du
    visiteur (système, navigateur, écran, langue, fuseau, cœurs, réseau),
@@ -57,6 +58,7 @@ function buildBoot(client) {
 }
 
 export default function Boot({ onDone }) {
+  const { t } = useLang();
   const os = useOS();
   const [progress, setProgress] = useState(0);
   const [client, setClient] = useState(null);
@@ -95,7 +97,7 @@ export default function Boot({ onDone }) {
 
   return (
     <div className="boot boot-bash">
-      <div className="bash-term" role="log" aria-label="Démarrage du système">
+      <div className="bash-term" role="log" aria-label={t('Démarrage du système')}>
         <div className="bash-body">
           <p className="bash-line bash-kernel">
             <span className="bash-tag">[ 0.000000 ]</span>{' '}

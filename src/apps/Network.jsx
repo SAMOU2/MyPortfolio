@@ -3,8 +3,10 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile } from '../os/data.js';
 import { clock, useConnectionTest, useNetworkInfo } from '../os/sysinfo.js';
+import { useLang } from '../os/i18n.js';
 
 export default function Network({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const { data: net, error: netError, loading, reload } = useNetworkInfo();
   const { data: test, error: testError, testing, run } = useConnectionTest();
@@ -45,11 +47,10 @@ export default function Network({ win }) {
 
       {(netError || testError) && (
         <section className="net-card net-error">
-          <h3><Icon name="warning" /> Service de mesure indisponible</h3>
+          <h3><Icon name="warning" />{t('Service de mesure indisponible')}</h3>
           <p className="net-note">
             {netError || testError} — les valeurs affichées proviennent du serveur Express ; lancez-le
-            avec <code>npm start</code> pour obtenir les informations de la machine.
-          </p>
+            avec <code>npm start</code>{t('pour obtenir les informations de la machine.')}</p>
         </section>
       )}
 
@@ -75,12 +76,12 @@ export default function Network({ win }) {
             <dt>Interface</dt>
             <dd>{primary ? `${primary.name} · ${primary.ip}/${primary.prefix}` : '—'}</dd>
           </div>
-          <div><dt>Adresse MAC</dt><dd>{primary && primary.mac ? primary.mac : '—'}</dd></div>
+          <div><dt>{t('Adresse MAC')}</dt><dd>{primary && primary.mac ? primary.mac : '—'}</dd></div>
           <div><dt>Passerelle</dt><dd>{net && net.gateway ? net.gateway : 'aucune route par défaut'}</dd></div>
           <div><dt>DNS</dt><dd>{dns.length ? dns.join(' · ') : 'aucun serveur configuré'}</dd></div>
           <div><dt>Wi-Fi</dt><dd>{net && net.wifi ? net.wifi.ssid : 'aucune interface sans fil'}</dd></div>
           <div>
-            <dt>Mesuré à</dt>
+            <dt>{t('Mesuré à')}</dt>
             <dd>{measured || '—'}</dd>
           </div>
         </dl>
@@ -133,31 +134,31 @@ export default function Network({ win }) {
 
       <div className="net-two">
         <section className="net-card">
-          <h3><Icon name="shield" /> État mesuré</h3>
+          <h3><Icon name="shield" />{t('État mesuré')}</h3>
           <div className={'health-row' + (online ? ' ok' : '')}>
             <Icon name={online ? 'check' : 'warning'} />
-            <span>Interface réseau</span>
+            <span>{t('Interface réseau')}</span>
             <b>{online ? 'active' : 'inactive'}</b>
           </div>
           <div className={'health-row' + (dns.length ? ' ok' : '')}>
             <Icon name={dns.length ? 'check' : 'warning'} />
-            <span>Résolveurs DNS</span>
+            <span>{t('Résolveurs DNS')}</span>
             <b>{dns.length ? dns.length + ' configuré(s)' : 'aucun'}</b>
           </div>
           <div className={'health-row' + (test && test.reachable ? ' ok' : '')}>
             <Icon name={test && test.reachable ? 'check' : 'warning'} />
-            <span>Hôtes joignables</span>
+            <span>{t('Hôtes joignables')}</span>
             <b>{test ? `${test.reachable}/${test.total}` : '—'}</b>
           </div>
           <div className={'health-row' + (test && test.averageMs ? ' ok' : '')}>
             <Icon name="clock" />
-            <span>Latence moyenne</span>
+            <span>{t('Latence moyenne')}</span>
             <b>{test && test.averageMs != null ? test.averageMs + ' ms' : '—'}</b>
           </div>
         </section>
 
         <section className="net-card">
-          <h3><Icon name="mail" /> Me joindre</h3>
+          <h3><Icon name="mail" />{t('Me joindre')}</h3>
           <div className="net-contact">
             <button className="link-btn" onClick={() => (window.location.href = 'mailto:' + profile.email)}>
               <Icon name="mail" /> {profile.email}
@@ -166,8 +167,7 @@ export default function Network({ win }) {
               <Icon name="contact" /> Formulaire de contact
             </button>
             <button className="link-btn" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
-              <Icon name="terminal" /> Terminal réseau (ip, ping, nmap)
-            </button>
+              <Icon name="terminal" />{t('Terminal réseau (ip, ping, nmap)')}</button>
           </div>
         </section>
       </div>
