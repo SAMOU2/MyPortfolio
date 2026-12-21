@@ -37,7 +37,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | --- | --- |
 | **Démarrage** | Console **bash plein écran** (pas de fenêtre) : ligne noyau, puis `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
 | **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout. Vient ensuite un **écran squelette** (`src/components/Skeleton.jsx`, 900 ms) qui dessine la forme du bureau — barre du haut, 9 icônes, fenêtre, barre du bas, en blocs pulsés — avant que l'interface réelle n'apparaisse. |
-| **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. Les **deux barres sont transparentes** (fond d'écran visible dessous, aucun trait de séparation, texte ombré pour rester lisible). |
+| **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. Les **deux barres sont transparentes** (fond d'écran visible dessous, aucun trait de séparation, texte ombré pour rester lisible) ; la **zone de notification** et la **pastille mémoire · uptime** sont également invisibles au repos et n'apparaissent qu'au survol, au focus ou quand un de leurs menus est ouvert. |
 
 - **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
   contrôle, réseau, volume, batterie ou secteur, notifications (badge), extinction, corbeille et

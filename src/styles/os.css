@@ -692,6 +692,8 @@ kbd {
 }
 .panel-tray { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; flex: 0 0 auto; }
 /* barre d'état groupée, façon panneau KDE : une seule pastille translucide */
+/* pastille de la zone de notification : invisible au repos, elle apparaît
+   quand on la survole, qu'on y met le focus ou qu'un de ses menus est ouvert */
 .tray-pill {
   display: flex;
   align-items: center;
@@ -699,8 +701,16 @@ kbd {
   gap: 1px;
   padding: 2px 4px;
   border-radius: 12px;
-  background: rgba(8, 14, 18, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: transparent;
+  border: 1px solid transparent;
+  backdrop-filter: none;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.tray-pill:hover,
+.tray-pill:focus-within,
+.tray-pill:has(.tray-btn.active) {
+  background: rgba(8, 14, 18, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(12px);
 }
 .tray-btn {
@@ -825,9 +835,10 @@ kbd {
   gap: 6px;
   height: 26px;
   padding: 0 9px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease;
   color: #cfe0e6;
   font-family: var(--mono);
   font-size: 10.5px;
@@ -835,7 +846,11 @@ kbd {
   white-space: nowrap;
   cursor: pointer;
 }
-.bottom-state:hover { background: rgba(255, 255, 255, 0.12); }
+.bottom-state:hover,
+.bottom-state:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.08);
+}
 .bottom-state .ico { width: 12px; height: 12px; color: #3ddc84; }
 .bottom-state .bs-sep { color: #5d7178; }
 .bottom-state .bs-up { color: #8ba0a8; }
