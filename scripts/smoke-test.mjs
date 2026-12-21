@@ -1035,14 +1035,19 @@ try {
       prefsAfterImport.wallpaper === prefsAfterImport.customWalls?.[0]?.id,
     'fond importé sélectionné automatiquement'
   );
-  const fitImg = doc.querySelector('.wallpaper-fit img');
+  const fitImg = doc.querySelector('.wallpaper-fit .wp-fg');
   check(
     (fitImg?.getAttribute('src') || '').includes('/uploads/image/mon-fond.png'),
     'fond importé appliqué au bureau'
   );
+  const wallCss = fs.readFileSync('src/styles/os.css', 'utf8');
   check(
-    !doc.querySelector('.wallpaper-fit img')?.getAttribute('style'),
-    'fond importé affiché à sa taille réelle (aucun agrandissement)'
+    /\.wallpaper-fit \.wp-fg \{[^}]*object-fit: contain/.test(wallCss),
+    'fond importé : image entière, jamais coupée'
+  );
+  check(
+    /\.wallpaper-fit \.wp-bg \{[^}]*filter: blur/.test(wallCss),
+    'fond importé : reste de l’écran comblé par un flou de l’image'
   );
   const mp4File = new window.File([new Uint8Array([0, 0, 0, 24])], 'mon-fond.mp4', {
     type: 'video/mp4'

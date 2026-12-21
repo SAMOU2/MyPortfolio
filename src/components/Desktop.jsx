@@ -109,9 +109,10 @@ export default function Desktop() {
           preload="metadata"
         />
       ) : wall.custom && wall.thumb ? (
-        /* fond importé : affiché à sa taille réelle, jamais agrandi */
+        /* fond importé : l'image entière (contain) sur un flou d'elle-même */
         <div className="wallpaper-fit">
-          <img src={wall.thumb} alt="" />
+          <img className="wp-bg" src={wall.thumb} alt="" aria-hidden="true" />
+          <img className="wp-fg" src={wall.thumb} alt="" />
         </div>
       ) : (
         <div className="wallpaper" style={{ background: wall.css }} />
