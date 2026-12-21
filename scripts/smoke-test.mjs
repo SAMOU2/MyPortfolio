@@ -36,7 +36,11 @@ const stubs = `
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   window.scrollTo = () => {};
-  window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, closed: false });
+  window.__opened = [];
+  window.open = (u) => {
+    window.__opened.push(String(u));
+    return { document: { write() {}, close() {} }, focus() {}, print() {}, closed: false };
+  };
   document.execCommand = () => true;
   window.__media = [];
   /* la corbeille est simulée comme le vrai serveur : suppression = déplacement */
@@ -639,39 +643,54 @@ try {
   check(!!$('.win.app-media .media-video') || !!$('.win.app-media .media-empty'), 'zone de lecture présente');
   check(!$('.toast') || !doc.body.textContent.includes('Aucun lecteur audio installé'), 'plus de message « aucun lecteur »');
 
-  log('\n8. Navigateur & pages du site');
+  log('\n8. Navigateur');
   const browser = $('.win.app-browser');
-  check(browser.textContent.includes('MEGHARBA SAMOU'), 'page d’accueil du site');
+  check(!!browser, 'fenêtre Navigateur ouverte');
+  const bwField = browser.querySelector('.bw-form input');
+  check(!!bwField, 'champ d’adresse et de recherche');
+  check(browser.querySelectorAll('.bw-card').length >= 4, 'raccourcis vers les vrais sites');
   check(
-    !browser.querySelector('.br-tabbar, .br-toolbar, .br-url, .br-status'),
-    'navigateur sans onglets ni barre d’adresse'
+    !browser.querySelector('.site-bar, .newtab-search, .br-url, .br-tabbar'),
+    'plus de site simulé dans le navigateur'
   );
-  const liveTab = [...browser.querySelectorAll('.site-nav button')].find((t) => t.textContent.includes('Live Research'));
-  click(liveTab);
-  await wait(140);
-  check(browser.textContent.includes('Live Research'), 'page Live Research');
-  const projectsTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Projets');
-  click(projectsTab);
-  await wait(160);
-  const projectCard = browser.querySelector('.site-card');
-  check(!!projectCard, 'cartes de projets du site');
-  click(projectCard);
-  await wait(160);
-  check(!!browser.querySelector('.proj-hero'), 'fiche projet');
-  const contactTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Contact');
-  click(contactTab);
-  await wait(140);
-  check(browser.textContent.includes('Contactez-moi'), 'page contact du site');
+  check(!/Live Research/.test(browser.textContent), 'plus aucune page « Live Research »');
 
-  log('\n8b. Navigateur : plus de faux Chrome');
+  const bwSubmit = () => {
+    browser.querySelector('.bw-form').dispatchEvent(
+      new window.Event('submit', { bubbles: true, cancelable: true })
+    );
+  };
+  window.__opened.length = 0;
+  setValue(browser.querySelector('.bw-form input'), 'github.com/samou2');
+  await wait(60);
+  bwSubmit();
+  await wait(140);
   check(
-    !browser.querySelector('.newtab-search, .newtab-brand, .newtab-foot, .newtab-result'),
-    'page « nouvel onglet » retirée'
+    window.__opened[0] === 'https://github.com/samou2',
+    'une adresse s’ouvre dans un vrai onglet'
   );
-  const backHome = [...browser.querySelectorAll('.site-nav button')].find((b2) => b2.textContent === 'Accueil');
-  click(backHome);
-  await wait(160);
-  check(!!browser.querySelector('.site-hero'), 'retour à l’accueil du site');
+
+  window.__opened.length = 0;
+  setValue(browser.querySelector('.bw-form input'), 'ghidra tutoriel');
+  await wait(60);
+  bwSubmit();
+  await wait(140);
+  check(
+    /duckduckgo\.com\/\?q=ghidra(%20|\+)tutoriel/.test(window.__opened[0] || ''),
+    'une recherche part sur le Web'
+  );
+
+  window.__opened.length = 0;
+  click(browser.querySelector('.bw-card'));
+  await wait(140);
+  check(
+    /samoumegharba\.(com|vercel\.app)/.test(window.__opened[0] || ''),
+    'raccourci Portfolio ouvert pour de vrai'
+  );
+
+  log('\n8b. Navigateur : plus rien de simulé');
+  check(!browser.querySelector('.site-nav, .ext-card, .proj-hero, .live-grid'), 'ni pages, ni fiches simulées');
+  check(((browser.querySelector('.bw-note') || {}).textContent || '').includes('onglet'), 'note honnête sur l’ouverture réelle');
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');
@@ -1327,7 +1346,7 @@ try {
   check(/:root \{[^}]*--panel-top: calc\(32px \+ env\(safe-area-inset-top/.test(css), 'encoche iOS prise en compte (zones sûres)');
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
-  check(/clamp\(21px, 7\.6vw, 30px\)/.test(css), 'titres fluides avec clamp()');
+  check(/clamp\(18px, 6\.2vw, 23px\)/.test(css), 'titres fluides avec clamp()');
   check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
 
   log('\n22c. Photo de profil');

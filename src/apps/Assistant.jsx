@@ -191,11 +191,16 @@ export async function answer(input, os) {
   const project = findProject(projects, input);
   if (project) {
     const links = project.links || {};
-    const actions = [
-      { label: `Fiche ${project.short || project.name}`, app: 'browser', args: { project: project.id } }
-    ];
+    const actions = [];
+    if (links.site) actions.push({ label: 'Site du projet', external: links.site });
     if (links.repo) actions.push({ label: 'Dépôt GitHub', external: links.repo });
-    else if (links.site) actions.push({ label: 'Site du projet', external: links.site });
+    if (!actions.length) {
+      actions.push({
+        label: `Fiche ${project.short || project.name}`,
+        app: 'projects',
+        args: { project: project.id }
+      });
+    }
     return {
       text: `${project.name} — ${project.catLabel}, ${project.stack.join(', ')}. ${project.desc} Version ${project.version}, avancement ${project.progress} %.`,
       actions
