@@ -312,9 +312,10 @@ déployée — utilisée par les liens externes, la sonde réseau et la document
 Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome et casse la mise en page)
 et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
-- **Page 404** : `public/404.html` (illustrée, responsive, `noindex`) est servie avec un vrai code
-  HTTP 404 pour toute adresse inconnue — le bureau vit sur `/`, tout le reste est une page
-  introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
+- **Page 404** : `public/404.html` — **juste le mot « 404 »** et le **GIF animé** du Sharingan
+  (`public/assets/404-sharingan.gif`, 220 px, ~900 Ko), sans bouton, lien ni pied de page. Elle est
+  servie avec un vrai code HTTP 404 pour toute adresse inconnue : le bureau vit sur `/`, tout le
+  reste est une page introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
   aussi. **Pour la voir : ajoutez n'importe quoi à l'adresse**, par exemple `/page-inexistante`.
   Déclencheurs normaux : adresse jamais existée, page renommée ou supprimée, vieux lien,

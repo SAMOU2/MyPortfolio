@@ -1293,19 +1293,17 @@ try {
 
   log('\n22d. Page 404');
   const page404 = fs.readFileSync('public/404.html', 'utf8');
-  check(/<title>404 — page introuvable/.test(page404), 'page 404 personnalisée présente');
-  check(page404.includes('/assets/404-rain.png'), 'page 404 illustrée par l’image fournie');
+  check(/<title>404<\/title>/.test(page404), 'page 404 réduite au mot « 404 »');
+  check(page404.includes('/assets/404-sharingan.gif'), 'page 404 : GIF animé à droite');
   check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
-  check(/href="\/"/.test(page404) && page404.includes('Retour au bureau'), 'page 404 : retour au bureau');
-  const png = fs.readFileSync('public/assets/404-rain.png');
   check(
-    png.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-    'illustration 404 : PNG valide'
+    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer|<a /.test(page404),
+    'page 404 : ni boutons, ni liens, ni pied de page'
   );
-  check(
-    (png.readUInt32BE(16) === 503 && png.readUInt32BE(20) === 652),
-    `illustration 404 : ${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`
-  );
+  const gif = fs.readFileSync('public/assets/404-sharingan.gif');
+  check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
+  check(gif.readUInt16LE(6) === 220 && gif.readUInt16LE(8) === 220, `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`);
+  check(gif.length > 200000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
   check(
     viteSrc.includes("name: 'samou-404'") && viteSrc.includes('statusCode = 404'),
