@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Samuel OS — données partagées (interface et service local)
+   Samou Megharba — données partagées (interface et service local)
    Toutes les informations du portfolio d'origine sont centralisées ici.
    ========================================================================== */
 
@@ -585,7 +585,7 @@ ADR:;;Tazmalt;Béjaïa;;;Algérie
 END:VCARD
 `;
 
-text['/home/samuel/.zshrc'] = `# ~/.zshrc — Samuel OS (Parrot)
+text['/home/samuel/.zshrc'] = `# ~/.zshrc — Samou Megharba
 export EDITOR="nvim"
 export BROWSER="firefox"
 
@@ -598,7 +598,7 @@ alias update="sudo apt update && sudo apt full-upgrade"
 PROMPT='%F{green}samuel@parrot%f:%F{cyan}%~%f$ '
 `;
 
-text['/home/samuel/.bashrc'] = `# ~/.bashrc — Samuel OS
+text['/home/samuel/.bashrc'] = `# ~/.bashrc — Samou Megharba
 PS1='\\[\\e[1;32m\\]samuel@parrot\\[\\e[0m\\]:\\[\\e[1;36m\\]\\w\\[\\e[0m\\]$ '
 alias ll='ls -lah'
 alias projets='open projets'
@@ -640,7 +640,7 @@ Ces 14 projets sont détaillés dans l'application Projets ; les 11 premiers
 correspondent à la rubrique PROJECTS du CV (PDF d'origine inclus).
 `;
 
-text['/etc/ssh/sshd_config'] = `# Configuration SSH — Samuel OS
+text['/etc/ssh/sshd_config'] = `# Configuration SSH — Samou Megharba
 Port 22
 PermitRootLogin no
 PasswordAuthentication yes

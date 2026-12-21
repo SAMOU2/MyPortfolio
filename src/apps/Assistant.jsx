@@ -18,7 +18,7 @@ function answer(input, os) {
 
   if (has('bonjour', 'salut', 'hello', 'hey', 'coucou')) {
     return {
-      text: `Bonjour 👋 Je suis l’assistant de Samuel OS. Je peux vous parler de ses projets, de ses compétences, de son parcours ou de ses coordonnées. Que souhaitez-vous savoir ?`,
+      text: `Bonjour 👋 Je suis l’assistant de Samou Megharba. Je peux vous parler de ses projets, de ses compétences, de son parcours ou de ses coordonnées. Que souhaitez-vous savoir ?`,
       actions: [
         { label: 'Projets', app: 'projects' },
         { label: 'CV', app: 'cv' }
@@ -156,7 +156,7 @@ function answer(input, os) {
   }
 
   if (has('merci', 'thanks')) {
-    return { text: 'Avec plaisir 🙂 Bonne visite dans Samuel OS !' };
+    return { text: 'Avec plaisir 🙂 Bonne visite !' };
   }
 
   if (has('aide', 'help', 'commande', 'terminal', 'fonctionne')) {
@@ -184,7 +184,7 @@ export default function Assistant({ win }) {
     {
       id: 'm0',
       from: 'bot',
-      text: 'Bonjour 👋 Je suis l’assistant de Samuel OS. Posez-moi une question sur ses projets, ses compétences, son parcours ou ses coordonnées.'
+      text: 'Bonjour 👋 Je suis l’assistant de Samou Megharba. Posez-moi une question sur ses projets, ses compétences, son parcours ou ses coordonnées.'
     }
   ]);
   const [input, setInput] = useState('');

@@ -169,7 +169,7 @@ export default function Desktop() {
               onClick: () => os.lock && os.lock()
             },
             {
-              label: 'À propos de Samuel OS',
+              label: 'À propos de Samou Megharba',
               icon: 'info',
               onClick: () => os.openApp('about')
             }

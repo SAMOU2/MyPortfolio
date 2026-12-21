@@ -340,6 +340,15 @@ try {
   const sysText = $('.win.app-system')?.textContent || '';
   check(!sysText.includes('Samuel OS ·') && !sysText.includes('Service du portfolio en ligne'), 'Moniteur allégé (pas de sous-titre ni de pastille)');
   check(!!$('.win.app-about'), 'À propos ouvert');
+  check(
+    /<title>Samou Megharba<\/title>/.test(fs.readFileSync('index.html', 'utf8')),
+    'onglet du navigateur : « Samou Megharba »'
+  );
+  check(!/Samuel OS/.test($('.win.app-about')?.textContent || ''), 'plus de « Samuel OS » dans À propos');
+  check(
+    !/Samuel OS/.test(doc.querySelector('.panel.top')?.textContent || '') && doc.querySelector('.brand-btn'),
+    'panneau supérieur sans « Samuel OS »'
+  );
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
 

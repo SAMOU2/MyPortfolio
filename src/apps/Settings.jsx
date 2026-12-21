@@ -126,7 +126,7 @@ export default function Settings({ win }) {
           <>
             <header className="set-head">
               <h2>Thème global</h2>
-              <p>Choisissez l’apparence de Samuel OS. Le thème s’applique immédiatement.</p>
+              <p>Choisissez l’apparence du bureau. Le thème s’applique immédiatement.</p>
             </header>
             <div className="theme-grid">
               {themes.map((t) => (
@@ -349,7 +349,7 @@ export default function Settings({ win }) {
             </div>
             <div className="set-block">
               <button className="btn btn-primary" onClick={() => os.openApp('about')}>
-                <Icon name="info" /> Ouvrir « À propos de Samuel OS »
+                <Icon name="info" /> Ouvrir « À propos de Samou Megharba »
               </button>
             </div>
           </>

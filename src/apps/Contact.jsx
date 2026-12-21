@@ -124,7 +124,7 @@ export default function Contact({ win }) {
                 <Icon name="mail" /> Écrire un e-mail
               </a>
             </div>
-            <small>Le message a été transmis au service de Samuel OS.</small>
+            <small>Le message a été transmis au service de Samou Megharba.</small>
           </div>
         ) : (
           <form className="ct-form" onSubmit={submit}>
