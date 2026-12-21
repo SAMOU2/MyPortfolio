@@ -9,7 +9,7 @@ import React, {
   useState
 } from 'react';
 import { initialNotifications, themes, wallpapers, projects as baseProjects } from './data.js';
-import { closeAllowed, genieOut, minimizeAllowed } from './genie.js';
+import { closeAllowed, minimizeAllowed, runOut } from './genie.js';
 
 const OSContext = createContext(null);
 export const useOS = () => useContext(OSContext);
@@ -319,34 +319,12 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
   prefsRef.current = prefs;
   const winsRef = useRef(state.wins);
   winsRef.current = state.wins;
-  /* animations en vol : une seule par fenêtre, pour qu'un double clic ne
-     superpose pas deux effondrements */
-  const genieRunning = useRef(new Set());
-
   /* Sortie animée d'une fenêtre : le « génie » joue, PUIS l'action demandée
      s'applique (masquer / fermer). Sans animation possible — préférence
      coupée, mouvement réduit, navigateur sans Web Animations — l'action part
      tout de suite, exactement comme avant. */
   const playOut = useCallback((id, mode, done) => {
-    const current = prefsRef.current;
-    const allowed = mode === 'close' ? closeAllowed(current) : minimizeAllowed(current);
-    if (!allowed || genieRunning.current.has(id)) {
-      done();
-      return;
-    }
-    const anim = genieOut(id, { prefs: current, mode });
-    if (!anim) {
-      done();
-      return;
-    }
-    genieRunning.current.add(id);
-    const cleanup = () => genieRunning.current.delete(id);
-    anim.addEventListener('finish', () => {
-      cleanup();
-      anim.cancel();
-      done();
-    });
-    anim.addEventListener('cancel', cleanup);
+    runOut(id, { prefs: prefsRef.current, mode, onDone: done });
   }, []);
 
   /* Groupe (réduire tout / fermer tout) : léger décalage, puis une seule mise à jour. */

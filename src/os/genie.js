@@ -201,8 +201,51 @@ export function genieOut(id, { prefs, mode = 'minimize' } = {}) {
   return play(el, genieFrames(from, to), genieDuration(prefs));
 }
 
+/* Sorties en vol, une par fenêtre : réduire puis restaurer aussitôt ne doit pas
+   laisser la réduction s'appliquer après coup. */
+const running = new Map();
+
+/* Annule la sortie en cours d'une fenêtre SANS exécuter son action (utilisé
+   quand l'utilisateur restaure la fenêtre avant la fin de l'animation). */
+export function cancelOut(id) {
+  const anim = running.get(id);
+  if (!anim) return false;
+  running.delete(id);
+  try {
+    anim.cancel();
+  } catch {
+    /* déjà terminée */
+  }
+  return true;
+}
+
+/* Joue la sortie puis exécute `onDone` (masquer / fermer). Renvoie false quand
+   rien n'a été animé : l'appelant applique alors son action tout de suite. */
+export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
+  const done = typeof onDone === 'function' ? onDone : () => {};
+  const allowed = mode === 'close' ? closeAllowed(prefs) : minimizeAllowed(prefs);
+  if (!allowed || running.has(id)) {
+    done();
+    return false;
+  }
+  const anim = genieOut(id, { prefs, mode });
+  if (!anim) {
+    done();
+    return false;
+  }
+  running.set(id, anim);
+  anim.addEventListener('finish', () => {
+    running.delete(id);
+    anim.cancel();
+    done();
+  });
+  anim.addEventListener('cancel', () => running.delete(id));
+  return true;
+}
+
 /* Restauration : à appeler une fois la fenêtre redevenue visible. */
 export function genieIn(id, { prefs } = {}) {
+  cancelOut(id);
   const el = windowElement(id);
   if (!el) return null;
   const from = elementRect(el);
