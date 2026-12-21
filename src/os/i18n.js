@@ -327,6 +327,35 @@ EN['Mouvement réduit'] = 'Reduced motion';
 EN['Si le système demande moins de mouvement (prefers-reduced-motion), ou si les animations sont coupées dans « Bureau », les fenêtres se réduisent instantanément.'] =
   'If the system asks for less motion (prefers-reduced-motion), or animations are turned off in “Desktop”, windows minimise instantly.';
 
+/* --- fenêtre « Bienvenue » : tout est traduit, y compris les tuiles --- */
+EN['Bonjour'] = 'Hello';
+EN['je suis Samuel.'] = 'I’m Samuel.';
+EN['Ouvrir le terminal'] = 'Open the terminal';
+EN['Voir les projets'] = 'See the projects';
+EN['Astuce : double-cliquez sur une icône du bureau.'] = 'Tip: double-click a desktop icon.';
+EN['Étudiant en génie logiciel'] = 'Software engineering student';
+EN['Cybersécurité'] = 'Cybersecurity';
+EN['Blockchain'] = 'Blockchain';
+EN['OSINT'] = 'OSINT';
+EN['Je construis mes propres outils pour relier la théorie à la pratique de la sécurité — Red et Blue Teaming.'] =
+  'I build my own tools to connect the theory with the practice of security — Red and Blue Teaming.';
+EN['Vous ne visitez pas une page : vous démarrez un système. Ce bureau, son terminal et ses applications sont une façon différente de présenter mon parcours d’ingénieur en génie logiciel et ma passion pour la cybersécurité. Tout est cliquable, explorable et — je l’espère — agréable à parcourir.'] =
+  'You are not visiting a page: you are booting a system. This desktop, its terminal and its applications are a different way to present my background as a software engineer and my passion for cybersecurity. Everything can be clicked, explored and — I hope — pleasant to browse.';
+EN['7 réalisations'] = '7 projects';
+EN['Shell interactif'] = 'Interactive shell';
+EN['Recherche & liens réels'] = 'Real search & links';
+EN['Imprimable'] = 'Printable';
+EN['Formulaire'] = 'Form';
+EN['Explorez les dossiers'] = 'Explore the folders';
+EN['Double-cliquez sur « Dossier personnel » pour parcourir Documents → Projets.'] =
+  'Double-click “Home folder” to browse Documents → Projects.';
+EN['Utilisez le terminal'] = 'Use the terminal';
+EN['Tapez « help » pour découvrir les commandes, « neofetch » pour le système.'] =
+  'Type “help” to discover the commands, “neofetch” for the system.';
+EN['Personnalisez le bureau'] = 'Customise the desktop';
+EN['Clic droit sur le fond ou menu Système → Paramètres : 6 thèmes disponibles.'] =
+  'Right-click the background or System menu → Settings: 6 themes available.';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }

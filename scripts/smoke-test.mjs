@@ -404,8 +404,10 @@ try {
   };
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
-  await wait(1400);
-  check(!!$('.greeting'), 'animation « Bonjour »');
+  /* la frappe du « Bonjour » prend ~45 ms par lettre : on attend le texte
+     complet au lieu d'un délai fixe (qui rendait le test instable) */
+  check(await waitFor(() => !!$('.greeting'), 4000), 'animation « Bonjour »');
+  await waitFor(() => ($('.greeting-text')?.textContent || '').includes('Amine'), 3000);
   check(($('.greeting')?.textContent || '').includes('Amine'), 'prénom affiché dans l’accueil');
   check(!$('.greeting-sub'), 'accueil : aucune mention « session prête »');
   check(
@@ -471,6 +473,33 @@ try {
   check(
     !/Samuel OS 7\.5|« ?Echo ?»|inspiré de ParrotOS/.test(welcomeText),
     'libellés de version retirés de la bienvenue'
+  );
+  /* mise en page revue : carte d'identité à gauche, raccourcis et premiers pas à droite */
+  const welCss = fs.readFileSync('src/styles/os.css', 'utf8');
+  check(!!$('.win.app-welcome .wel-main'), 'bienvenue : grille à deux colonnes');
+  check(
+    $$('.win.app-welcome .wel-shortcut').length === 6,
+    `bienvenue : ${$$('.win.app-welcome .wel-shortcut').length} tuiles d’accès rapide`
+  );
+  check($$('.win.app-welcome .wel-tip').length === 3, 'bienvenue : trois premiers pas numérotés');
+  check(
+    $$('.win.app-welcome .wel-tag').length >= 4,
+    `bienvenue : ${$$('.win.app-welcome .wel-tag').length} étiquettes de profil`
+  );
+  check(
+    ['Ouvrir le terminal', 'Voir les projets'].every((label) =>
+      $$('.win.app-welcome .wel-btn').some((b) => b.textContent.includes(label))
+    ),
+    'bienvenue : deux boutons d’action principaux'
+  );
+  check(
+    /container-type: inline-size/.test(welCss) &&
+      /@container \(max-width: 560px\)[\s\S]{0,200}\.wel-shortcuts/.test(welCss),
+    'bienvenue : la mise en page suit la largeur réelle de la fenêtre'
+  );
+  check(
+    !/\.wel-intro|\.wel-top|\.wel-links/.test(welCss),
+    'bienvenue : plus aucun style orphelin des anciennes classes'
   );
 
   log('\n4. Menu Applications');

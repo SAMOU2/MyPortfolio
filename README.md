@@ -96,7 +96,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système et stack. L'en-tête « Un portfolio, présenté comme un système d'exploitation », le bloc **Crédits** et la mention légale ont été retirés. |
 | **Assistant Samuel** | Fenêtre en **verre dépoli** (`backdrop-filter`, halos animés, messages et bulles qui apparaissent en fondu), sur téléphone comme sur ordinateur. Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
-| **Bienvenue** | Visite guidée du bureau à la première connexion. |
+| **Bienvenue** | Visite guidée du bureau à la première connexion. Mise en page en **deux colonnes** : à gauche la carte d'identité (photo **entière**, « Bonjour *prénom* », étiquettes de profil, phrase de présentation, boutons **Ouvrir le terminal** / **Voir les projets**) ; à droite **6 tuiles d'accès rapide** en 3 × 2 et **3 premiers pas numérotés**, puis une note de présentation. La grille suit la **largeur réelle de la fenêtre** (requêtes de conteneur : 2 colonnes, puis 2 puis 1 tuile par ligne) et ne déborde jamais ; en-têtes de section en petites capitales, survol, focus visible. **Tout le texte passe par `t()`** : la fenêtre ne mélange plus français et anglais. |
 
 ## Le terminal
 
