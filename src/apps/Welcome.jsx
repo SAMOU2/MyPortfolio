@@ -32,7 +32,6 @@ export default function Welcome({ win }) {
       <header className="wel-top">
         <div className="wel-avatar">
           <img src={profile.photo} alt={profile.display} />
-          <span className="wel-status" />
         </div>
         <div className="wel-intro">
           <h1>{getUserName() ? `Bonjour ${getUserName()}, je suis Samuel.` : 'Bonjour, je suis Samuel.'}</h1>

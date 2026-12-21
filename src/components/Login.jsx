@@ -60,7 +60,6 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
       <main className={'login-card' + (shake ? ' shake' : '')}>
         <div className="login-avatar">
           <img src={profile.photo} alt={profile.display} />
-          <span className="login-status" />
         </div>
         <h1>{locked ? 'Session verrouillée' : 'Quel est votre nom ?'}</h1>
         {locked ? (

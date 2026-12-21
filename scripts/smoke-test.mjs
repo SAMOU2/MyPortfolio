@@ -259,6 +259,7 @@ try {
     !!loginPhoto && /\.(jpe?g|png|webp|avif)$/i.test(loginPhoto.getAttribute('src') || ''),
     'photo de profil réelle sur la connexion'
   );
+  check(!$('.login-status'), 'connexion : point d’état retiré de la photo');
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
   await wait(1400);
@@ -1318,6 +1319,7 @@ try {
     /\.login-avatar img \{[^}]*object-fit: contain/.test(css),
     'connexion : photo entière'
   );
+  check(!/\.wel-status|\.login-status/.test(css), 'plus de règle CSS pour les points d’état');
   check(
     /\.iv-img \{[^}]*object-fit: contain/.test(css),
     'visionneuse : image entière'
