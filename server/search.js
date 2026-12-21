@@ -41,9 +41,31 @@ export function cleanText(html) {
     .trim();
 }
 
+/* Bing renvoie « /ck/a?…&u=a1<base64url de l'URL réelle> » */
+function decodeBingLink(raw) {
+  if (!/bing\.com\/ck\//i.test(raw)) return '';
+  try {
+    const url = new URL(raw);
+    const target = url.searchParams.get('u') || '';
+    if (!target.startsWith('a1')) return '';
+    const b64 = target.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const decoded = Buffer.from(padded, 'base64').toString('utf8');
+    return /^https?:\/\//i.test(decoded) ? decoded : '';
+  } catch {
+    return '';
+  }
+}
+
 /* DuckDuckGo masque parfois les liens derrière « /l/?uddg=… » */
 function unwrapLink(href) {
-  const raw = String(href || '').trim();
+  /* les attributs HTML échappent les « & » : on les rétablit avant de lire */
+  const raw = String(href || '').trim().replace(/&amp;/g, '&');
+  const bing = decodeBingLink(raw);
+  if (bing) return bing;
+  /* redirection Bing illisible : on préfère ignorer le résultat que d'envoyer
+     le visiteur sur une URL de suivi */
+  if (/bing\.com\/ck\//i.test(raw)) return '';
   if (!raw) return '';
   const abs = raw.startsWith('//') ? 'https:' + raw : raw;
   if (!/^https?:/i.test(abs)) return '';
@@ -131,7 +153,7 @@ export function parseDuckDuckGo(html, limit = 12) {
     if (!title) continue;
     const snippet = block.match(/<a\b[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snippet ? cleanText(snippet[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snippet ? cleanText(snippet[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);
@@ -152,7 +174,7 @@ export function parseBing(html, limit = 12) {
       block.match(/<p[^>]*class="[^"]*b_lineclamp[^"]*"[^>]*>([\s\S]*?)<\/p>/i) ||
       block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);
@@ -180,7 +202,7 @@ export function parseRss(xml, limit = 12) {
     const url = unwrapLink(strip(pick(block, 'link')).trim());
     const title = cleanText(strip(pick(block, 'title')));
     if (!url || !title || seen.has(url)) continue;
-    const snippet = cleanText(strip(pick(block, 'description')));
+    const snippet = cleanText(strip(pick(block, 'description'))).slice(0, 260);
     seen.add(url);
     out.push({ url, title, host: hostOf(url), snippet });
     if (out.length >= limit) break;
@@ -202,7 +224,7 @@ export function parseYahoo(html, limit = 12) {
     if (!url || !title || seen.has(url)) continue;
     const snip = block.match(/<div[^>]*class="[^"]*compText[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);

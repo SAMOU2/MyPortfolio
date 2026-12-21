@@ -842,6 +842,14 @@ try {
     check(rssResults.length === 2, 'analyse Bing RSS : deux résultats');
     check(rssResults[0].host === 'ghidra-sre.org' && rssResults[0].title === 'Ghidra & co', 'analyse Bing RSS : titre et domaine');
     check(/framework Ghidra/.test(rssResults[0].snippet), 'analyse Bing RSS : CDATA nettoyée');
+
+    /* les liens Bing passent par /ck/a?u=a1<base64> : on remet l'URL réelle */
+    const bingRedirect = `<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?!&amp;&amp;p=abc&amp;u=a1aHR0cHM6Ly9naGlkcmEtc3JlLm9yZy8&amp;ntb=1">Ghidra SRE</a></h2><p class="b_lineclamp4">Site officiel.</p></li>`;
+    const decoded = parseBing(bingRedirect);
+    check(decoded.length === 1 && decoded[0].url === 'https://ghidra-sre.org/', 'lien Bing décodé (plus de bing.com/ck)');
+    check(decoded[0].host === 'ghidra-sre.org', 'domaine réel affiché, pas « bing.com »');
+    const broken = parseBing('<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?!&amp;u=zzz">Suivi</a></h2></li>');
+    check(!broken.some((r) => /bing\.com/.test(r.url)), 'redirection illisible ignorée');
   }
 
   /* GIF sans bloc de boucle : réparé pour que l'animation ne se fige pas */
@@ -1570,6 +1578,10 @@ try {
       /\.panel\.bottom \{[\s\S]{0,160}?border-top: none/.test(css),
     'barres transparentes : plus de traits de séparation'
   );
+  check(/\.win\.app-assistant \{[\s\S]{0,220}?backdrop-filter: blur/.test(css), 'assistant : fenêtre en verre dépoli');
+  check(/@keyframes aiMsgIn/.test(css) && /@keyframes aiGlow/.test(css), 'assistant : animations d’entrée et de halo');
+  check(/\.bw-result-title \{[\s\S]{0,220}?-webkit-line-clamp: 2/.test(css), 'navigateur : titres bornés à deux lignes');
+  check(/\.bw-results \{[\s\S]{0,160}?overflow-y: auto/.test(css), 'navigateur : liste de résultats qui défile');
   check(
     /\.tray-pill \{[\s\S]{0,320}?background: transparent/.test(css) &&
       /\.tray-pill:hover[\s\S]{0,200}?background: rgba\(8, 14, 18/.test(css),
