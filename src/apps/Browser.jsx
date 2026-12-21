@@ -92,10 +92,6 @@ export default function Browser({ win }) {
   return (
     <div className="bw">
       <div className="bw-inner">
-        <h1 className="bw-title">
-          <Icon name="globe" /> {t('Navigateur')}
-        </h1>
-
         <form
           className="bw-form"
           onSubmit={(e) => {
@@ -130,11 +126,6 @@ export default function Browser({ win }) {
           ))}
         </div>
 
-        <p className="bw-note">
-          {t(
-            'Les pages s’ouvrent dans un véritable onglet du navigateur : les sites réels refusent l’affichage dans un cadre. Rien n’est simulé ici — adresses et recherches sont réelles.'
-          )}
-        </p>
       </div>
     </div>
   );

@@ -14,8 +14,9 @@ export default function Greeting({ name, onDone }) {
       const t = setTimeout(() => setCount((c) => c + 1), 45);
       return () => clearTimeout(t);
     }
-    const leave = setTimeout(() => setLeaving(true), 550);
-    const done = setTimeout(onDone, 1350);
+    /* « Bonjour, <prénom> » reste lisible un instant, puis s'efface */
+    const leave = setTimeout(() => setLeaving(true), 900);
+    const done = setTimeout(onDone, 1200);
     return () => {
       clearTimeout(leave);
       clearTimeout(done);
@@ -33,7 +34,6 @@ export default function Greeting({ name, onDone }) {
         ))}
         {!leaving && <span className="greet-caret" />}
       </p>
-      <p className="greeting-sub">{who ? 'Votre session est prête' : 'Bienvenue'}</p>
     </div>
   );
 }

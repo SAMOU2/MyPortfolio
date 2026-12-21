@@ -36,7 +36,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | Étape | Ce qui se passe |
 | --- | --- |
 | **Démarrage** | Console **bash plein écran** (pas de fenêtre) : ligne noyau, puis `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
-| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau. |
+| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau — rien d'autre à l'écran (plus de « Votre session est prête »). |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. |
 
 - **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
@@ -82,7 +82,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Corbeille (réelle)** | Supprimer un média ne l'efface plus : le fichier est **déplacé dans `uploads/trash`** et listé dans la corbeille (`GET /api/trash`). On peut le **restaurer** (`POST /api/trash/:id/restore`), l'**effacer définitivement** (`DELETE /api/trash/:id`) ou vider la corbeille d'un coup. Les fonds d'écran importés supprimés passent par la même corbeille. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | **Un navigateur, rien d'autre** : un champ d'adresse et de recherche, et des raccourcis (Portfolio, GitHub, LinkedIn, DuckDuckGo, CV). Une adresse saisie s'ouvre **telle quelle dans un vrai onglet**, une recherche part sur le Web. Aucun site simulé, aucune page interne. |
+| **Navigateur** | **Un navigateur, rien d'autre** : un champ d'adresse et de recherche, et des raccourcis (Portfolio, GitHub, LinkedIn, DuckDuckGo, CV). Une adresse saisie s'ouvre **telle quelle dans un vrai onglet**, une recherche part sur le Web. Aucun site simulé, aucune page interne, ni titre ni note : le champ et les raccourcis, c'est tout. |
 | **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
