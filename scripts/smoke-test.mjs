@@ -798,6 +798,11 @@ try {
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');
+  check(!contact.querySelector('.ct-api'), 'pastille « Service du portfolio » retirée');
+  check(
+    !/Service du portfolio/.test(contact.textContent),
+    'plus aucune mention « Service du portfolio » dans Contact'
+  );
   const fields = contact.querySelectorAll('.ct-form input');
   setValue(fields[0], 'Testeur');
   setValue(fields[1], 'test@example.com');

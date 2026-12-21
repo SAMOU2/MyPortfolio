@@ -1849,8 +1849,6 @@ kbd {
 .ct-form { max-width: 480px; }
 .ct-form-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .ct-form-head h3 { margin: 0; font-size: 17px; font-weight: 500; }
-.ct-api { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: #7fe0a4; border: 1px solid rgba(61, 220, 132, 0.3); border-radius: 99px; padding: 2px 8px; }
-.ct-api i { width: 5px; height: 5px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
 .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 11px; color: #a9bdc5; }
 .field input, .field textarea {
   background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.1);
