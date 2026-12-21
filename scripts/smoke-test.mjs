@@ -1447,8 +1447,22 @@ try {
     JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').dnd === true,
     'ne pas déranger activé'
   );
+  check(
+    dndTile.getAttribute('aria-pressed') === 'true' &&
+      dndTile.querySelector('[data-icon="bell-off"]'),
+    'tuile « Ne pas déranger » : icône cloche barrée quand c’est actif'
+  );
+  check(
+    !!$('.panel.top .tray-btn [data-icon="bell-off"]'),
+    'barre du haut : cloche barrée quand le mode est actif'
+  );
   click(dndTile);
   await wait(120);
+  check(
+    dndTile.querySelector('[data-icon="bell"]') &&
+      !!$('.panel.top .tray-btn [data-icon="bell"]'),
+    'mode désactivé : la cloche redevient normale'
+  );
   click(ccBtn);
   await wait(120);
 

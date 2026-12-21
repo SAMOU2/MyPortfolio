@@ -289,6 +289,7 @@ EN['Aucun résultat pour « {q} ».'] = 'No result for “{q}”.';
 EN['via {s}'] = 'via {s}';
 EN['Le moteur n’a renvoyé de résultat.'] = 'The search engine returned no result.';
 EN['Moteur de recherche injoignable.'] = 'Search engine unreachable.';
+EN['Notifications (ne pas déranger)'] = 'Notifications (do not disturb)';
 EN['Moteurs essayés : {list}'] = 'Engines tried: {list}';
 EN['Raccourcis'] = 'Shortcuts';
 EN['Réessayer'] = 'Try again';

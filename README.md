@@ -46,7 +46,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
   réseau, volume, assistant et extinction.
 - **Centre de contrôle réel** : tuiles Wi‑Fi (interface et adresse), Bluetooth (état lu par
-  `bluetoothctl`), « ne pas déranger » et veilleuse, quatre raccourcis (Terminal, Fichiers,
+  `bluetoothctl`), « ne pas déranger » et veilleuse (icônes qui suivent l'état), quatre raccourcis (Terminal, Fichiers,
   Moniteur, Réglages), curseurs **Affichage** et **Son** avec icône intégrée, périphérique de
   sortie audio lu dans le navigateur, état d'énergie et profil d'alimentation du serveur.
 - **Calendrier** : ouvert par la **date de la barre du bas**, mois navigable, jour sélectionnable,
@@ -237,7 +237,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 | Luminosité | filtre `brightness()` appliqué au bureau, mémorisé | préférences locales |
 | Veilleuse | filtre chaud `sepia()` appliqué au bureau | préférences locales |
 | Son | volume appliqué aux `<video>`/`<audio>` du Lecteur, bip de contrôle | préférences locales + Web Audio |
-| Ne pas déranger | supprime les bulles, garde la liste des notifications | préférences locales |
+| Ne pas déranger | supprime les bulles, garde la liste des notifications ; l'icône suit l'état (cloche normale ↔ **cloche barrée** dans la tuile et dans la barre du haut, badge de compteur masqué) | préférences locales |
 | Énergie | niveau/état de batterie, secteur, gouverneur CPU | `/api/system` → `/sys/class/power_supply` |
 | Mode d'énergie | Efficacité / Équilibré / Performance change la fréquence réelle des relevés `/api/system` (30 s / 6 s / 2 s) | préférences locales |
 | Bluetooth | état réel du contrôleur | `bluetoothctl show` (sinon « indisponible ») |

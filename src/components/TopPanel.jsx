@@ -261,11 +261,13 @@ export default function TopPanel() {
 
           <button
             className={'tray-btn' + (panel === 'notif' ? ' active' : '')}
-            title={t('Notifications')}
+            title={os.prefs.dnd ? t('Notifications (ne pas déranger)') : t('Notifications')}
             onClick={(e) => toggle('notif', e)}
           >
-            <Icon name="bell" />
-            {os.notifications.length > 0 && <span className="tray-badge">{os.notifications.length}</span>}
+            <Icon name={os.prefs.dnd ? 'bell-off' : 'bell'} />
+            {!os.prefs.dnd && os.notifications.length > 0 && (
+              <span className="tray-badge">{os.notifications.length}</span>
+            )}
           </button>
 
           <button
@@ -306,7 +308,8 @@ export default function TopPanel() {
             <Icon name="bot" /> <span>{t('Assistant Samuel')}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('notif', e)}>
-            <Icon name="bell" /> <span>{t('Notifications')}{os.notifications.length ? ` (${os.notifications.length})` : ''}</span>
+            <Icon name={os.prefs.dnd ? 'bell-off' : 'bell'} />{' '}
+            <span>{t('Notifications')}{os.notifications.length ? ` (${os.notifications.length})` : ''}</span>
           </button>
           <button className="drop-row" onClick={(e) => toggle('net', e)}>
             <Icon name="wifi" /> <span>{t('Réseau')}</span>
@@ -557,10 +560,12 @@ export default function TopPanel() {
 
             <button
               className={'cc-tile' + (os.prefs.dnd ? ' on' : '')}
+              title={t('Ne pas déranger')}
+              aria-pressed={Boolean(os.prefs.dnd)}
               onClick={() => os.setPrefs({ dnd: !os.prefs.dnd })}
             >
               <span className={'cc-ico' + (os.prefs.dnd ? ' on' : '')}>
-                <Icon name="mute" />
+                <Icon name={os.prefs.dnd ? 'bell-off' : 'bell'} />
               </span>
               <span className="cc-txt">
                 <b>Ne pas déranger</b>
