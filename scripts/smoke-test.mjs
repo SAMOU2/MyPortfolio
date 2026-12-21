@@ -1847,6 +1847,21 @@ try {
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
   check(/clamp\(15px, 4\.6vw, 18px\)/.test(css), 'titres fluides avec clamp()');
+  /* contrôles natifs alignés sur le reste du système */
+  check(
+    /\.set-select \{[^}]*appearance: none[^}]*color-scheme: dark/.test(css) &&
+      /\.set-select option \{[^}]*background-color: #0d1a22/.test(css),
+    'liste déroulante : chevron dessiné, liste sombre (plus de contrôle natif gris)'
+  );
+  check(
+    /\.pj-modal \.field select \{[^}]*appearance: none/.test(css),
+    'liste déroulante du formulaire projet : même style'
+  );
+  check(
+    /\.bottom-clock-btn \{[^}]*align-items: center/.test(css) &&
+      !/\.bottom-clock-btn \{[^}]*align-items: baseline/.test(css),
+    'date et heure de la barre du bas alignées avec les autres boutons'
+  );
   check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
 
   log('\n22c. Photo de profil');
@@ -1916,6 +1931,10 @@ try {
   check(
     !/<figure|border-radius: clamp/.test(page404),
     'page 404 : plus de cadre autour de l’image'
+  );
+  check(
+    /\.art \{[^}]*top: 50%[^}]*left: 50%[^}]*translate\(-50%, -50%\)/.test(page404),
+    'page 404 : illustration centrée, le bouton du bas reste visible'
   );
   const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');

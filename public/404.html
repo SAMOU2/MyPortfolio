@@ -21,21 +21,25 @@
       html, body { height: 100%; margin: 0; overflow: hidden; }
       body {
         background: var(--bg);
-        display: grid;
-        place-items: center;
         font-family: system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif;
       }
 
       /* l’illustration est mise à l’échelle pour couvrir l’écran : le fond de la
          page n’est jamais visible, donc aucun cadre autour du GIF */
+      /* centrée sur les deux axes : la découpe est symétrique, donc le bouton
+         dessiné en bas reste toujours visible (avant, le haut collait au bord
+         et le bas était coupé) */
       .art {
-        position: relative;
-        width: calc(max(100vw, calc(100vh * var(--ratio-w) / var(--ratio-h))) * 1.08);
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: calc(max(100vw, calc(100vh * var(--ratio-w) / var(--ratio-h))) * 1.02);
         aspect-ratio: 947 / 705;
       }
       @supports (height: 100dvh) {
         .art {
-          width: calc(max(100vw, calc(100dvh * var(--ratio-w) / var(--ratio-h))) * 1.08);
+          width: calc(max(100vw, calc(100dvh * var(--ratio-w) / var(--ratio-h))) * 1.02);
         }
       }
 
