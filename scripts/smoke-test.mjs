@@ -1557,6 +1557,16 @@ try {
       /\.panel\.bottom \{[\s\S]{0,160}?border-top: none/.test(css),
     'barres transparentes : plus de traits de séparation'
   );
+  check(
+    /\.tray-pill \{[\s\S]{0,320}?background: transparent/.test(css) &&
+      /\.tray-pill:hover[\s\S]{0,200}?background: rgba\(8, 14, 18/.test(css),
+    'zone de notification : transparente au repos, visible au survol'
+  );
+  check(
+    /\.bottom-state \{[\s\S]{0,320}?background: transparent/.test(css) &&
+      /\.bottom-state:hover[\s\S]{0,160}?background: rgba\(255, 255, 255, 0\.12\)/.test(css),
+    'pastille mémoire/uptime : transparente au repos, visible au survol'
+  );
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
   check(/clamp\(18px, 6\.2vw, 23px\)/.test(css), 'titres fluides avec clamp()');
