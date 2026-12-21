@@ -336,14 +336,15 @@ ligne** dans `src/os/data.js`.
 Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome et casse la mise en page)
 et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
-- **Page 404** : `public/404.html` — **juste l'illustration animée** « marche sur la Lune »
-  (`public/assets/404-marche-sur-place.gif`, 947 × 705, 96 images, ~340 Ko, boucle infinie), qui
-  contient déjà le « 404 », son message et son bouton dessiné. Le GIF **remplit toute la fenêtre** :
-  il est mis à l'échelle pour couvrir l'écran (`max(100vw, 100dvh × 947 / 705)` × 1,02, ratio
-  conservé) et **centré sur les deux axes**, donc **aucun cadre, aucune marge, aucun coin arrondi**, le
-  fond de page n'est jamais visible et le bouton dessiné en bas de l'illustration reste toujours dans
-  l'écran (la découpe est symétrique). Le bouton dessiné « GO BACK TO EARTH » est **cliquable** : une zone invisible placée
-  exactement dessus (mêmes pourcentages que le dessin, 37,4 % / 66,7 % / 25,2 % / 6 %) ramène au
+- **Page 404** : `public/404.html` — **juste l'illustration animée** « marche sur la Lune », version
+  **15 pouces** (`public/assets/404-marche-sur-place.gif`, **1920 × 1080**, 96 images, ~1,2 Mo, boucle
+  infinie), qui contient déjà le « 404 », son message et son bouton dessiné. Le GIF **remplit toute la
+  fenêtre** : il est mis à l'échelle pour couvrir l'écran (`max(100vw, 100dvh × 1920 / 1080)` × 1,02,
+  ratio conservé) et **centré sur les deux axes**, donc **aucun cadre, aucune marge, aucun coin
+  arrondi**, le fond de page n'est jamais visible et le bouton dessiné en bas de l'illustration reste
+  toujours dans l'écran (la découpe est symétrique ; sur un écran 16/9 l'image tombe pile). Le bouton
+  dessiné « GO BACK TO EARTH » est **cliquable** : une zone invisible placée
+  exactement dessus (mêmes pourcentages que le dessin, 37,1 % / 73,3 % / 25,7 % / 7,2 %) ramène au
   bureau via `<a href="/">`, avec un halo au survol et un contour au clavier. La page n'ajoute
   **aucun** texte visible ni pied de page (le mot « 404 » reste dans le `<title>` et pour les
   lecteurs d'écran). Elle est

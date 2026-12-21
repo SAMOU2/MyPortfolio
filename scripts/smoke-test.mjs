@@ -1918,13 +1918,13 @@ try {
     'page 404 : le bouton dessiné ramène au bureau'
   );
   check(
-    /\.art-btn \{[^}]*left: 37\.4%[^}]*top: 66\.7%[^}]*width: 25\.2%[^}]*height: 6%/.test(page404),
+    /\.art-btn \{[^}]*left: 37\.1%[^}]*top: 73\.3%[^}]*width: 25\.7%[^}]*height: 7\.2%/.test(page404),
     'page 404 : zone cliquable alignée sur le bouton dessiné'
   );
   /* l’illustration couvre toute la fenêtre : aucun cadre, aucune marge */
   check(
     /html, body \{ height: 100%; margin: 0; overflow: hidden; \}/.test(page404) &&
-      /aspect-ratio: 947 \/ 705/.test(page404) &&
+      /aspect-ratio: 1920 \/ 1080/.test(page404) &&
       /max\(100vw, calc\(100(?:dvh|vh) \* var\(--ratio-w\) \/ var\(--ratio-h\)\)\)/.test(page404),
     'page 404 : le GIF remplit toute la fenêtre, sans cadre'
   );
@@ -1939,10 +1939,10 @@ try {
   const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
   check(
-    gif.readUInt16LE(6) === 947 && gif.readUInt16LE(8) === 705,
+    gif.readUInt16LE(6) === 1920 && gif.readUInt16LE(8) === 1080,
     `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`
   );
-  check(gif.length > 100000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
+  check(gif.length > 100000 && gif.length < 2500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   check(gif.includes(Buffer.from('NETSCAPE2.0')), 'illustration 404 : boucle infinie déclarée');
   check(
     /--bg: #183354/.test(page404),
