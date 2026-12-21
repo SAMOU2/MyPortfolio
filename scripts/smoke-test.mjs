@@ -494,6 +494,7 @@ try {
     ((term.querySelector('.tp-user') || {}).textContent || '').trim() === 'Amine',
     'invite du terminal = nom de la session'
   );
+  check(!term.querySelector('.term-cursor, .term-cursor-line'), 'curseur ▋ décoratif retiré sous l’invite');
   setValue(input, 'help');
   key(input, 'Enter');
   await wait(120);
