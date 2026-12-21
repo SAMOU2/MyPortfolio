@@ -1341,7 +1341,7 @@ try {
     viteSrc.includes("name: 'samou-404'") && viteSrc.includes('statusCode = 404'),
     'page 404 aussi servie par le serveur de développement'
   );
-  const serverSrc = fs.readFileSync('server/index.js', 'utf8');
+  const serverSrc = fs.readFileSync('server/app.js', 'utf8');
   check(
     /res\.status\(404\)[\s\S]{0,200}notFound/.test(serverSrc),
     'le serveur renvoie la page 404 avec le code 404'
@@ -1357,6 +1357,34 @@ try {
   check(
     /photo: '\/assets\/samuel\.jpg'/.test(fs.readFileSync('src/os/data.js', 'utf8')),
     'le profil pointe sur la photo restaurée'
+  );
+
+  log('\n22e. Déploiement Vercel');
+  const vercelJson = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  check(vercelJson.outputDirectory === 'dist', 'vercel.json publie dist/');
+  check(vercelJson.buildCommand === 'npm run build', 'vercel.json compile avec Vite');
+  check(
+    (vercelJson.rewrites || []).some((r) => r.source === '/api/(.*)' && r.destination === '/api'),
+    'vercel.json envoie /api/* vers la fonction serverless'
+  );
+  const apiSrc = fs.readFileSync('api/index.js', 'utf8');
+  check(apiSrc.includes("from '../server/app.js'"), 'la fonction serverless réutilise l’application Express');
+  check(apiSrc.includes('bodyParser: false'), 'Express garde la main sur le corps des requêtes');
+  const appSrc = fs.readFileSync('server/app.js', 'utf8');
+  check(appSrc.includes('export default app'), 'server/app.js exporte l’application');
+  check(appSrc.includes('CONTACT_WEBHOOK'), 'contact : relais webhook disponible');
+  check(appSrc.includes('writableDir('), 'dossiers d’écriture repliés sur /tmp si le disque est figé');
+  check(appSrc.includes('process.env.VERCEL'), 'import de médias refusé proprement en serverless');
+  const entrySrc = fs.readFileSync('server/index.js', 'utf8');
+  check(
+    entrySrc.includes('app.listen') && !entrySrc.includes("from 'express'"),
+    'server/index.js reste un simple lanceur'
+  );
+  const apiModule = await import('../api/index.js');
+  check(typeof apiModule.default === 'function', 'api/index.js exporte un gestionnaire appelable');
+  check(
+    Boolean(apiModule.config && apiModule.config.api && apiModule.config.api.bodyParser === false),
+    'config serverless : corps laissé à Express'
   );
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');

@@ -152,18 +152,59 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |
 | `GET /api/network` | Interfaces (`ip -j addr`), adresse, MAC, passerelle, DNS, Wi-Fi |
 | `GET /api/network/test` | Test réel : résolution DNS + poignée de main TCP 443 sur 5 hôtes connus, latences en ms |
-| `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` |
+| `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` et relais vers `CONTACT_WEBHOOK` si la variable est définie |
 | `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
 | `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
 | `DELETE /api/media/:id` | Supprime le fichier et son entrée |
 
 Le serveur sert `dist/` avec repli SPA, et renvoie une 404 JSON pour les routes API inconnues.
 
+## Déploiement
+
+### Vercel (dépôt GitHub)
+
+Le dépôt est prêt pour un import direct : `npm run build` compile le frontend dans `dist/`,
+et `api/index.js` sert **toute l'API Express** comme fonction serverless — `vercel.json`
+réécrit `/api/(.*)` vers cette fonction, qui reçoit le chemin d'origine.
+
+1. `vercel.com/new` → *Import Git Repository* → `SAMOU2/MyPortfolio`
+2. Framework **Vite**, build `npm run build`, dossier de sortie `dist` (déjà décrit dans `vercel.json`)
+3. *Deploy* → `https://<projet>.vercel.app`
+
+Variables d'environnement (Project → Settings → Environment Variables) :
+
+| Variable | Effet |
+| --- | --- |
+| `CONTACT_WEBHOOK` | URL Formspree / Zapier / Make : chaque message du formulaire y est relayé en `POST`. Sans elle, le message n'est écrit que dans `/tmp` et disparaît. |
+| `DATA_DIR` / `UPLOAD_DIR` | Force le dossier d'écriture des messages et des médias |
+
+Ce qui change par rapport à un serveur permanent, et pourquoi :
+
+| Sujet | Local / Render | Vercel |
+| --- | --- | --- |
+| API | serveur Express qui écoute en continu | même application, exécutée à la demande |
+| Messages du contact | `server/data/messages.jsonl` | `/tmp` (éphémère) → `CONTACT_WEBHOOK` pour une vraie livraison |
+| Import de médias | `server/uploads/` | refusé côté serveur (disque en lecture seule, corps limité à 4,5 Mo) ; le navigateur prend le relais, le fichier reste visible pendant la session |
+| Mesures système | celles de la machine hôte | celles de la fonction Vercel (Linux, quelques secondes de vie) |
+| Page 404 | `dist/404.html` renvoyée avec le code 404 | idem : Vercel sert `404.html` pour les chemins inconnus |
+
+### Render / VPS / machine locale
+
+```bash
+npm install && npm run build && npm start
+```
+
+Le serveur écoute `0.0.0.0:4000` (`PORT` et `HOST` configurables) et sert le site **et**
+l'API depuis le même processus, sans configuration supplémentaire.
+
 ## Structure du projet
 
 ```
 index.html               entrée Vite (favicon = logo Parrot)
-server/index.js          API Express + fichiers statiques
+server/app.js            application Express : API + fichiers statiques (exportée)
+server/index.js          lanceur local / Render : écoute le port
+api/index.js             fonction serverless Vercel : la même application
+vercel.json              réglages Vercel : build Vite, dist, /api/* → fonction
 src/main.jsx             montage React
 src/App.jsx              machine d'états boot → login → bureau (+ verrouillage/extinction)
 src/os/data.js           source de vérité : profil, projets, compétences, thèmes, arborescence
@@ -221,7 +262,8 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 - **Persistance** : les médias importés (images, sons, vidéos) sont enregistrés côté serveur
   (`server/uploads/`, ignoré par Git) et rechargés au démarrage ; les fonds importés sont
-  rangés dans les préférences locales et réappliqués après rafraîchissement.
+  rangés dans les préférences locales et réappliqués après rafraîchissement. Sur un
+  hébergeur serverless (Vercel), l'import reste local au navigateur : voir « Déploiement ».
 - **Mobile / petites fenêtres** : les fenêtres s'ouvrent en plein écran sous 760 px ; les icônes du
   bureau passent d'une colonne (grand écran) à une **grille de 4 puis 3 colonnes** avec défilement
   interne — plus de colonnes cassées ni d'icônes sous la barre du bas ; les **menus du panneau
