@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { useLang } from '../os/i18n.js';
 
 export default function ImageViewer({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const src = win.args?.src || '/assets/samuel.jpg';
   const title = win.args?.title || src.split('/').pop();
@@ -36,7 +38,7 @@ export default function ImageViewer({ win }) {
       <div className="iv-status">
         <span>{title}</span>
         <span className="ed-spacer" />
-        <span>Photo de profil · Samuel</span>
+        <span>{t('Photo de profil · Samuel')}</span>
       </div>
     </div>
   );

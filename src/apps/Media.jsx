@@ -10,6 +10,7 @@ import {
   listMedia,
   uploadMediaList
 } from '../os/media.js';
+import { useLang } from '../os/i18n.js';
 
 const KIND_ICON = { image: 'image', audio: 'music', video: 'film' };
 
@@ -17,6 +18,7 @@ const KIND_ICON = { image: 'image', audio: 'music', video: 'film' };
 const BAR_COUNT = 16;
 
 export default function Media({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const [items, setItems] = useState([]);
   const [currentId, setCurrentId] = useState(win.args?.id || null);
@@ -218,7 +220,7 @@ export default function Media({ win }) {
           {loading ? (
             <div className="media-empty">
               <span className="media-spinner" />
-              <p>Chargement de la médiathèque…</p>
+              <p>{t('Chargement de la médiathèque…')}</p>
             </div>
           ) : !current ? (
             <div className="media-empty">
@@ -287,7 +289,7 @@ export default function Media({ win }) {
             <div className="media-broken">
               <Icon name="warning" />
               <div className="media-broken-txt">
-                <b>Lecture impossible dans ce navigateur</b>
+                <b>{t('Lecture impossible dans ce navigateur')}</b>
                 <span>
                   {current?.local
                     ? 'Le fichier importé pour cette session n’est plus accessible — réimportez-le.'
@@ -303,7 +305,7 @@ export default function Media({ win }) {
           {busy && (
             <div className="media-busy">
               <span className="media-spinner" />
-              <span>Import en cours…</span>
+              <span>{t('Import en cours…')}</span>
             </div>
           )}
         </div>
@@ -314,7 +316,7 @@ export default function Media({ win }) {
             <small>{items.length}</small>
           </div>
           {items.length === 0 ? (
-            <p className="media-playlist-empty">Vos imports apparaîtront ici.</p>
+            <p className="media-playlist-empty">{t('Vos imports apparaîtront ici.')}</p>
           ) : (
             <ul>
               {items.map((item) => (

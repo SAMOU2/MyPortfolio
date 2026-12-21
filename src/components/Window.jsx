@@ -3,8 +3,10 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { genieIn, minimizeAllowed } from '../os/genie.js';
 import ContextMenu from './ContextMenu.jsx';
+import { useLang } from '../os/i18n.js';
 
 export default function Window({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const meta = os.registry[win.appId];
   const Component = meta && meta.component;
@@ -184,7 +186,7 @@ export default function Window({ win }) {
         <div className="win-ctls">
           <button className="ctl min" title="Réduire" onClick={() => os.minimizeWindow(win.id)} />
           <button className="ctl max" title="Agrandir" onClick={() => os.toggleMaximize(win.id)} />
-          <button className="ctl close" title="Fermer" onClick={() => os.closeWindow(win.id)} />
+          <button className="ctl close" title={t('Fermer')} onClick={() => os.closeWindow(win.id)} />
         </div>
       </header>
 

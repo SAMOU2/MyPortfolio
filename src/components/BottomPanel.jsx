@@ -203,7 +203,7 @@ export default function BottomPanel() {
                 className="task-close"
                 role="button"
                 tabIndex={-1}
-                aria-label="Fermer"
+                aria-label={t('Fermer')}
                 onClick={(e) => {
                   e.stopPropagation();
                   os.closeWindow(w.id);
@@ -219,7 +219,7 @@ export default function BottomPanel() {
       <div className="panel-right">
         <button
           className="tray-btn tray-trash"
-          title="Corbeille"
+          title={t('Corbeille')}
           onClick={() => os.openApp('files', { path: '/corbeille' })}
         >
           <Icon name="trash" />
@@ -233,7 +233,7 @@ export default function BottomPanel() {
               ? `Mémoire ${bytes(mem.used)} / ${bytes(mem.total)} (${mem.percent} %) · En marche depuis ${shortUptime(up)} · ${wins.length} fenêtre(s) ouverte(s)`
               : 'Mesures système indisponibles — ouvrir le moniteur'
           }
-          aria-label="État du système : mémoire, charge et uptime (graphe)"
+          aria-label={t('État du système : mémoire, charge et uptime (graphe)')}
         >
           <Icon name="monitor" />
           <Sparkline values={points} color={levelColor(currentPercent)} />
@@ -245,7 +245,7 @@ export default function BottomPanel() {
           className={'bottom-clock-btn' + (calOpen ? ' active' : '')}
           onClick={() => setCalOpen((o) => !o)}
           title={dateStr + ' · ' + timeStr}
-          aria-label="Date, heure et calendrier"
+          aria-label={t('Date, heure et calendrier')}
           aria-expanded={calOpen}
         >
           <span className="bc-date">{dateStr}</span>

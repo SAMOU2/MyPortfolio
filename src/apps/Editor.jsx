@@ -3,8 +3,10 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { prettyPath } from '../os/data.js';
 import { readText, saveText } from '../os/files.js';
+import { useLang } from '../os/i18n.js';
 
 export default function Editor({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const path = win.args?.path || 'Sans titre';
   const name = path.split('/').pop();
@@ -53,7 +55,7 @@ export default function Editor({ win }) {
         <span className="ed-file">
           <span className={'ed-file-ico t-md'}><Icon name={name.endsWith('.md') ? 'md' : 'text'} /></span>
           {name}
-          {dirty && <span className="ed-dirty" title="Modifications non enregistrées">•</span>}
+          {dirty && <span className="ed-dirty" title={t('Modifications non enregistrées')}>•</span>}
         </span>
         <span className="ed-path">{prettyPath(path)}</span>
         <span className="ed-spacer" />

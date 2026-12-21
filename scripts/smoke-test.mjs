@@ -2201,6 +2201,15 @@ try {
         check(menus.includes('System') && menus.includes('Places'), 'panneau haut traduit en anglais');
         const navLabels = [...setWin.querySelectorAll('.set-nav')].map((b) => b.textContent.trim()).join(' ');
         check(/Appearance/.test(navLabels) && /Settings/.test(setWin.textContent), 'paramètres traduits en anglais');
+        /* les contenus éditoriaux suivent aussi : projets, parcours, bio */
+        const pjWin = $('.win.app-projects');
+        if (pjWin) {
+          check(
+            /Cybersecurity|Development|Reverse engineering/.test(pjWin.textContent) &&
+              !/Cybersécurité/.test(pjWin.querySelector('.pj-grid')?.textContent || ''),
+            'projets : catégories et descriptions traduites en anglais'
+          );
+        }
         /* l’assistant bascule avec le bureau : accueil, sous-titre, réponses,
            boutons — et les questions en anglais sont comprises */
         const aiWin = $('.win.app-assistant');

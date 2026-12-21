@@ -390,7 +390,7 @@ export default function Files({ win }) {
               <span className="tb-sep" />
               <button
                 className="tb-btn"
-                title="Restaurer la sélection"
+                title={t('Restaurer la sélection')}
                 disabled={!selected}
                 onClick={() => doRestore(trashNode(selected))}
               >
@@ -455,7 +455,7 @@ export default function Files({ win }) {
             <div className="fm-empty">
               <div className="fm-empty-ico"><Icon name="folder" /></div>
               <h3>{t('Ce dossier est vide')}</h3>
-              <p>Essayez Documents → Projets.</p>
+              <p>{t('Essayez Documents → Projets.')}</p>
             </div>
           ) : (
             <div className="fm-grid" tabIndex={0}
@@ -512,7 +512,7 @@ export default function Files({ win }) {
         {dragOver && (
           <div className="fm-drop">
             <Icon name="upload" />
-            <b>Déposez pour importer</b>
+            <b>{t('Déposez pour importer')}</b>
             <span>Images → Images · Sons → Musique · Vidéos → Vidéos</span>
           </div>
         )}

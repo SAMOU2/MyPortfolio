@@ -19,6 +19,7 @@ import {
 import { bytes, duration, probeJson } from '../os/sysinfo.js';
 import { getClient } from '../os/client.js';
 import { getUserName } from '../os/session.js';
+import { useLang } from '../os/i18n.js';
 
 let lineSeq = 0;
 
@@ -76,6 +77,7 @@ const COMMANDS = [
 const ART_COLOR = '#3ddc84';
 
 export default function Terminal({ win }) {
+  const { t } = useLang();
   const os = useOS();
   const projects = os.projects;
   const [cwd, setCwd] = useState(win.args?.cwd || '/home/samuel');
@@ -846,7 +848,7 @@ export default function Terminal({ win }) {
             disabled={busy}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
-            aria-label="Commande du terminal"
+            aria-label={t('Commande du terminal')}
           />
         </div>
       </div>

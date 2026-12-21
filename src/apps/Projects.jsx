@@ -95,7 +95,7 @@ export default function Projects({ win }) {
     <div className="pj">
       <header className="pj-head">
         <div>
-          <h2>Logiciels &amp; projets majeurs</h2>
+          <h2>{t('Logiciels & projets majeurs')}</h2>
           <p className="muted">
             {projects.length} projets · Java, C, Python, PHP, Solidity · 2023 — 2026
           </p>
@@ -113,10 +113,9 @@ export default function Projects({ win }) {
           <button
             className="btn btn-sm btn-primary pj-new"
             onClick={() => setForm({ ...EMPTY_FORM })}
-            title="Ajouter un projet à la collection"
+            title={t('Ajouter un projet à la collection')}
           >
-            <Icon name="plus" /> Nouveau projet
-          </button>
+            <Icon name="plus" />{t('Nouveau projet')}</button>
         </div>
       </header>
 
@@ -139,13 +138,13 @@ export default function Projects({ win }) {
             <div className="pj-top">
               <span className="pj-ico"><Icon name={p.icon} /></span>
               <div className="pj-titles">
-                <span className="pj-cat">{p.catLabel}</span>
+                <span className="pj-cat">{t(p.catLabel)}</span>
                 <h3>{p.name}</h3>
               </div>
               {p.version && <span className="pj-version">{p.version}</span>}
             </div>
 
-            <p className="pj-desc">{p.desc}</p>
+            <p className="pj-desc">{t(p.desc)}</p>
 
             <div className="pj-stack">
               {p.stack.map((s) => (
@@ -175,7 +174,7 @@ export default function Projects({ win }) {
                 <button
                   className="btn btn-sm btn-ghost pj-remove"
                   onClick={() => removeCustom(p)}
-                  title="Retirer ce projet de la collection"
+                  title={t('Retirer ce projet de la collection')}
                 >
                   <Icon name="trash" /> Retirer
                 </button>
@@ -183,11 +182,11 @@ export default function Projects({ win }) {
             </div>
 
             <details className="pj-more">
-              <summary>Détails &amp; journal</summary>
-              <p>{p.long}</p>
+              <summary>{t('Détails & journal')}</summary>
+              <p>{t(p.long)}</p>
               <ul>
                 {p.features.map((f) => (
-                  <li key={f}>{f}</li>
+                  <li key={f}>{t(f)}</li>
                 ))}
               </ul>
               {p.feed && p.feed.length > 0 && (
@@ -206,7 +205,7 @@ export default function Projects({ win }) {
         {list.length === 0 && (
           <div className="pj-empty">
             <Icon name="search" />
-            <p>Aucun projet ne correspond à cette recherche.</p>
+            <p>{t('Aucun projet ne correspond à cette recherche.')}</p>
           </div>
         )}
       </div>
@@ -218,7 +217,7 @@ export default function Projects({ win }) {
             if (e.target === e.currentTarget) setForm(null);
           }}
         >
-          <form className="pj-modal" onSubmit={submitProject} aria-label="Nouveau projet">
+          <form className="pj-modal" onSubmit={submitProject} aria-label={t('Nouveau projet')}>
             <header className="pj-modal-head">
               <h3>Nouveau projet</h3>
               <button
@@ -233,11 +232,11 @@ export default function Projects({ win }) {
 
             <div className="pj-modal-body">
               <label className="field">
-                <span>Nom du projet *</span>
+                <span>{t('Nom du projet *')}</span>
                 <input
                   value={form.name}
                   onChange={(e) => setField('name', e.target.value)}
-                  placeholder="Ex. Scanner de ports"
+                  placeholder={t('Ex. Scanner de ports')}
                   required
                 />
               </label>
@@ -254,7 +253,7 @@ export default function Projects({ win }) {
                   </select>
                 </label>
                 <label className="field">
-                  <span>Technologies (séparées par des virgules)</span>
+                  <span>{t('Technologies (séparées par des virgules)')}</span>
                   <input
                     value={form.stack}
                     onChange={(e) => setField('stack', e.target.value)}
@@ -264,11 +263,11 @@ export default function Projects({ win }) {
               </div>
 
               <label className="field">
-                <span>Description courte *</span>
+                <span>{t('Description courte *')}</span>
                 <input
                   value={form.desc}
                   onChange={(e) => setField('desc', e.target.value)}
-                  placeholder="Ce que fait le projet, en une phrase"
+                  placeholder={t('Ce que fait le projet, en une phrase')}
                   required
                 />
               </label>
@@ -279,12 +278,12 @@ export default function Projects({ win }) {
                   rows="3"
                   value={form.long}
                   onChange={(e) => setField('long', e.target.value)}
-                  placeholder="Contexte, architecture, résultats…"
+                  placeholder={t('Contexte, architecture, résultats…')}
                 />
               </label>
 
               <label className="field">
-                <span>Fonctionnalités (une par ligne)</span>
+                <span>{t('Fonctionnalités (une par ligne)')}</span>
                 <textarea
                   rows="3"
                   value={form.features}
@@ -295,7 +294,7 @@ export default function Projects({ win }) {
 
               <div className="pj-modal-row">
                 <label className="field">
-                  <span>Site (URL)</span>
+                  <span>{t('Site (URL)')}</span>
                   <input
                     type="url"
                     value={form.site}
@@ -304,7 +303,7 @@ export default function Projects({ win }) {
                   />
                 </label>
                 <label className="field">
-                  <span>Dépôt GitHub (URL)</span>
+                  <span>{t('Dépôt GitHub (URL)')}</span>
                   <input
                     type="url"
                     value={form.repo}
@@ -320,8 +319,7 @@ export default function Projects({ win }) {
                 Annuler
               </button>
               <button type="submit" className="btn btn-sm btn-primary">
-                <Icon name="plus" /> Ajouter le projet
-              </button>
+                <Icon name="plus" />{t('Ajouter le projet')}</button>
             </footer>
           </form>
         </div>

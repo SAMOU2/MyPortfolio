@@ -372,3 +372,13 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 MEGHARBA SAMOU — étudiant en génie logiciel, Cybersécurité · Blockchain · OSINT
 Tazmalt / Béjaïa, Algérie · [samoumegharba76@gmail.com](mailto:samoumegharba76@gmail.com)
 [samoumegharba.com](https://samoumegharba.com) · [samoumegharba.vercel.app](https://samoumegharba.vercel.app) · [github.com/SAMOU2](https://github.com/SAMOU2)
+
+### Langue : tout le bureau, pas seulement les menus
+
+Le choix français / anglais (Paramètres → Langue) couvre **l'ensemble de l'interface et des contenus** :
+menus du panneau, barre du bas, infobulles, calendrier, écran d'extinction, terminal, moniteur système,
+réseau, médiathèque, éditeur, assistant, mais aussi les **textes éditoriaux** rendus par `t()` — catégories
+et descriptions des 14 projets, fonctionnalités, parcours et diplômes, bio, sous-titre du profil. La
+convention reste la même : **le texte français sert de clé**, l'anglais est dans `src/os/i18n.js` ; un
+texte sans traduction retombe proprement sur le français. Seuls restent tels quels les documents
+(le PDF du CV), les noms propres, les noms de technologies et les exemples de formulaires.

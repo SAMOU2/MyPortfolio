@@ -12,8 +12,10 @@ import {
   useConnectionTest,
   useSystemInfo
 } from '../os/sysinfo.js';
+import { useLang } from '../os/i18n.js';
 
 export default function SystemApp({ win }) {
+  const { t } = useLang();
   const os = useOS();
   /* le mode d'énergie choisi dans le centre de contrôle change réellement
      la fréquence de lecture des mesures du serveur */
@@ -79,7 +81,7 @@ export default function SystemApp({ win }) {
         <div className="stat-card">
           <span className="stat-ico"><Icon name="book" /></span>
           <b>{stats.years}</b>
-          <span>Années d’étude</span>
+          <span>{t('Années d’étude')}</span>
         </div>
         <div className="stat-card">
           <span className="stat-ico"><Icon name="github" /></span>
@@ -89,13 +91,13 @@ export default function SystemApp({ win }) {
         <div className="stat-card">
           <span className="stat-ico"><Icon name="clock" /></span>
           <b>{daysSince(profile.startDate)}</b>
-          <span>Jours d’expérience</span>
+          <span>{t('Jours d’expérience')}</span>
         </div>
       </div>
 
       <div className="sys-grid">
         <section className="sys-panel">
-          <h3><Icon name="cpu" /> Ressources mesurées</h3>
+          <h3><Icon name="cpu" />{t('Ressources mesurées')}</h3>
           <div className="meters">
             <div className="meter">
               <div className="meter-head"><span>Processeur</span><b>{cpuPercent} %</b></div>
@@ -133,7 +135,7 @@ export default function SystemApp({ win }) {
         </section>
 
         <section className="sys-panel">
-          <h3><Icon name="palette" /> Technologies utilisées</h3>
+          <h3><Icon name="palette" />{t('Technologies utilisées')}</h3>
           <div className="donut-wrap">
             <Donut data={techChart} size={196} thickness={24} />
             <ul className="donut-legend">
@@ -149,7 +151,7 @@ export default function SystemApp({ win }) {
         </section>
 
         <section className="sys-panel">
-          <h3><Icon name="monitor" /> Informations système</h3>
+          <h3><Icon name="monitor" />{t('Informations système')}</h3>
           <dl className="sys-info">
             <div>
               <dt>Serveur (hôte)</dt>
@@ -170,9 +172,9 @@ export default function SystemApp({ win }) {
             </div>
             <div><dt>Passerelle</dt><dd>{host && host.network.gateway ? host.network.gateway : '—'}</dd></div>
             <div><dt>DNS</dt><dd>{host && host.network.dns.length ? host.network.dns.join(' · ') : '—'}</dd></div>
-            <div><dt>Node du serveur</dt><dd>{host ? host.host.node : '—'}</dd></div>
-            <div><dt>Uptime serveur</dt><dd>{uptime}</dd></div>
-            <div><dt>Messages reçus</dt><dd>{api?.messages ?? '—'}</dd></div>
+            <div><dt>{t('Node du serveur')}</dt><dd>{host ? host.host.node : '—'}</dd></div>
+            <div><dt>{t('Uptime serveur')}</dt><dd>{uptime}</dd></div>
+            <div><dt>{t('Messages reçus')}</dt><dd>{api?.messages ?? '—'}</dd></div>
           </dl>
           <div className="sys-actions">
             <button
@@ -182,8 +184,7 @@ export default function SystemApp({ win }) {
                 run();
               }}
             >
-              <Icon name="refresh" /> Actualiser les mesures
-            </button>
+              <Icon name="refresh" />{t('Actualiser les mesures')}</button>
           </div>
         </section>
 
@@ -215,11 +216,11 @@ export default function SystemApp({ win }) {
               <dd>{client && client.cores ? client.cores : 'non exposés'}</dd>
             </div>
             <div>
-              <dt>Mémoire (navigateur)</dt>
+              <dt>{t('Mémoire (navigateur)')}</dt>
               <dd>{client && client.memoryGB ? `≈ ${client.memoryGB} Gio` : 'non exposée'}</dd>
             </div>
             <div>
-              <dt>Fuseau horaire</dt>
+              <dt>{t('Fuseau horaire')}</dt>
               <dd>{client && client.timezone ? client.timezone : '—'}</dd>
             </div>
             <div>
@@ -230,26 +231,26 @@ export default function SystemApp({ win }) {
         </section>
 
         <section className="sys-panel">
-          <h3><Icon name="shield" /> État de la session</h3>
+          <h3><Icon name="shield" />{t('État de la session')}</h3>
           <div className="sys-health">
             <div className={'health-row' + (host ? ' ok' : '')}>
               <Icon name={host ? 'check' : 'warning'} />
-              <span>Mesures système</span>
+              <span>{t('Mesures système')}</span>
               <b>{host ? 'disponibles' : hostError ? 'indisponibles' : '…'}</b>
             </div>
             <div className={'health-row' + (api?.status === 'online' ? ' ok' : '')}>
               <Icon name={api?.status === 'online' ? 'check' : 'warning'} />
-              <span>API du portfolio</span>
+              <span>{t('API du portfolio')}</span>
               <b>{api?.status === 'online' ? 'en ligne' : 'hors ligne'}</b>
             </div>
             <div className={'health-row' + (test && test.reachable ? ' ok' : '')}>
               <Icon name={test && test.reachable ? 'check' : 'warning'} />
-              <span>Connexions sortantes</span>
+              <span>{t('Connexions sortantes')}</span>
               <b>{test ? `${test.reachable}/${test.total}` : '—'}</b>
             </div>
             <div className={'health-row' + (host && host.network.interface ? ' ok' : '')}>
               <Icon name={host && host.network.interface ? 'check' : 'warning'} />
-              <span>Interface réseau</span>
+              <span>{t('Interface réseau')}</span>
               <b>{host && host.network.interface ? host.network.interface : 'aucune'}</b>
             </div>
           </div>
