@@ -1732,16 +1732,31 @@ try {
   log('\n22d. Page 404');
   const page404 = fs.readFileSync('public/404.html', 'utf8');
   check(/<title>404<\/title>/.test(page404), 'page 404 réduite au mot « 404 »');
-  check(page404.includes('/assets/404-sharingan.gif'), 'page 404 : GIF animé à droite');
+  check(
+    page404.includes('/assets/404-marche-sur-place.gif'),
+    'page 404 : le nouveau GIF (marche sur la Lune)'
+  );
+  check(
+    !page404.includes('404-sharingan'),
+    'page 404 : plus aucune référence au GIF du Sharingan'
+  );
   check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
   check(
     !/Retour au bureau|Voir les projets|Télécharger le CV|<footer|<a /.test(page404),
     'page 404 : ni boutons, ni liens, ni pied de page'
   );
-  const gif = fs.readFileSync('public/assets/404-sharingan.gif');
+  const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
-  check(gif.readUInt16LE(6) === 220 && gif.readUInt16LE(8) === 220, `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`);
-  check(gif.length > 200000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
+  check(
+    gif.readUInt16LE(6) === 947 && gif.readUInt16LE(8) === 705,
+    `illustration 404 : ${gif.readUInt16LE(6)}×${gif.readUInt16LE(8)}`
+  );
+  check(gif.length > 100000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
+  check(gif.includes(Buffer.from('NETSCAPE2.0')), 'illustration 404 : boucle infinie déclarée');
+  check(
+    /--bg: #1c3557/.test(page404) && /object-fit|width: 100%/.test(page404),
+    'page 404 : fond assorti aux bords de l’illustration'
+  );
   const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
   check(
     viteSrc.includes("name: 'samou-404'") && viteSrc.includes('statusCode = 404'),

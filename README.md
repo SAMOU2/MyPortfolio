@@ -332,8 +332,11 @@ ligne** dans `src/os/data.js`.
 Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome et casse la mise en page)
 et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
-- **Page 404** : `public/404.html` — **juste le mot « 404 »** et le **GIF animé** du Sharingan
-  (`public/assets/404-sharingan.gif`, 220 px, ~900 Ko), sans bouton, lien ni pied de page. Elle est
+- **Page 404** : `public/404.html` — **juste l'illustration animée** « marche sur la Lune »
+  (`public/assets/404-marche-sur-place.gif`, 947 × 705, 96 images, ~340 Ko, boucle infinie), qui
+  contient déjà le « 404 », son message et son bouton dessiné ; la page n'ajoute **aucun** texte,
+  bouton, lien ni pied de page (le mot « 404 » reste dans le `<title>` et pour les lecteurs d'écran),
+  et son fond reprend la couleur des bords du GIF (`#1c3557`) pour se fondre dedans. Elle est
   servie avec un vrai code HTTP 404 pour toute adresse inconnue : le bureau vit sur `/`, tout le
   reste est une page introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
