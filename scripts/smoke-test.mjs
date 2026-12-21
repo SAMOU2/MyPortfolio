@@ -4,7 +4,8 @@
 import { spawn } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { parseDuckDuckGo } from '../server/search.js';
+import { parseDuckDuckGo, parseDuckDuckGoLite } from '../server/search.js';
+import { ensureGifLoopBytes } from '../src/os/gif.js';
 import fs from 'node:fs';
 
 const bundle = await esbuild.build({
@@ -715,6 +716,10 @@ try {
     'résumé de la recherche'
   );
   check(
+    /via DuckDuckGo/.test(browser.querySelector('.bw-results-count').textContent),
+    'moteur affiché sous le résumé'
+  );
+  check(
     (browser.querySelector('.bw-result .bw-result-host') || {}).textContent === 'github.com',
     'domaine affiché pour chaque résultat'
   );
@@ -751,7 +756,41 @@ try {
     check(parsed[0].title === 'Ghidra & SRE', 'analyse DDG : entités HTML décodées');
     check(parsed[0].host === 'ghidra-sre.org', 'analyse DDG : domaine extrait');
     check(/framework Ghidra/.test(parsed[0].snippet), 'analyse DDG : extrait nettoyé');
+
+    /* point d'entrée « lite » : celui qui répond réellement depuis un serveur */
+    const lite = `<tr><td valign="top">1.&nbsp;</td><td><a rel="nofollow" href="https://github.com/NationalSecurityAgency/ghidra" class='result-link'>GitHub - ghidra</a></td></tr>
+    <tr><td>&nbsp;</td><td class='result-snippet'>Framework de rétro-ingénierie.</td></tr>
+    <tr><td valign="top">2.&nbsp;</td><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FGhidra" class='result-link'>Ghidra - Wikipedia</a></td></tr>
+    <tr><td>&nbsp;</td><td class='result-snippet'>Outil libre.</td></tr>`;
+    const liteResults = parseDuckDuckGoLite(lite);
+    check(liteResults.length === 2, 'analyse DDG lite : deux résultats');
+    check(liteResults[0].host === 'github.com', 'analyse DDG lite : domaine');
+    check(liteResults[0].snippet.includes('rétro-ingénierie'), 'analyse DDG lite : extrait');
+    check(liteResults[1].url === 'https://en.wikipedia.org/wiki/Ghidra', 'analyse DDG lite : lien uddg');
   }
+
+  /* GIF sans bloc de boucle : réparé pour que l'animation ne se fige pas */
+  {
+    const minimal = Uint8Array.from([
+      0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
+      0x2c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+      0x02, 0x02, 0x44, 0x01, 0x00, 0x3b
+    ]);
+    const fixed = ensureGifLoopBytes(minimal);
+    check(fixed.length === minimal.length + 19, 'GIF : bloc de boucle inséré (19 octets)');
+    check(Buffer.from(fixed).includes(Buffer.from('NETSCAPE2.0')), 'GIF : boucle NETSCAPE2.0 présente');
+    check(fixed[4] === 0x39 && fixed[5] === 0x61, 'GIF : entête passé en GIF89a');
+    check(fixed[fixed.length - 1] === 0x3b, 'GIF : fin de fichier intacte');
+    check(ensureGifLoopBytes(fixed) === fixed, 'GIF : boucle jamais ajoutée deux fois');
+    const oeuf = fs.readFileSync('public/assets/assistant-orb.gif');
+    check(ensureGifLoopBytes(new Uint8Array(oeuf)).length === oeuf.length, 'GIF déjà bouclé : inchangé');
+  }
+
+  const mediaSrc2 = fs.readFileSync('src/os/media.js', 'utf8');
+  check(mediaSrc2.includes('ensureGifLoopBytes'), 'import d’un GIF : boucle vérifiée avant envoi');
+  const desktopSrc = fs.readFileSync('src/components/Desktop.jsx', 'utf8');
+  check(/animWall[\s\S]{0,600}?wp-anim/.test(desktopSrc), 'fond GIF : affiché une seule fois (pas de copie floue)');
 
   log('\n8b. Navigateur : plus rien de simulé');
   check(!browser.querySelector('.site-nav, .ext-card, .proj-hero, .live-grid'), 'ni pages, ni fiches simulées');

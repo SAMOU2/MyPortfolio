@@ -1,8 +1,12 @@
 /* ==========================================================================
-   Recherche web réelle — DuckDuckGo (version HTML, sans JavaScript).
+   Recherche web réelle — DuckDuckGo (versions sans JavaScript).
    Le navigateur de l'OS affiche les résultats dans sa propre fenêtre : une
    recherche n'ouvre donc plus d'onglet. Seul le clic sur un résultat ouvre la
    page réelle (un site ne peut pas être affiché dans un cadre).
+
+   Deux points d'entrée sont essayés dans l'ordre : « lite » (le plus tolérant
+   aux adresses de centres de données) puis « html ». Un dernier analyseur
+   générique rattrape un éventuel changement de balisage.
    ========================================================================== */
 
 const UA =
@@ -17,8 +21,7 @@ const ENTITIES = {
   nbsp: ' ',
   '#39': "'",
   '#x27': "'",
-  '#x2f': '/',
-  '#x2F': '/'
+  '#x2f': '/'
 };
 
 /* balises et entités retirées : le texte doit être lisible tel quel */
@@ -38,7 +41,7 @@ export function cleanText(html) {
     .trim();
 }
 
-/* DuckDuckGo masque les liens derrière « /l/?uddg=… » */
+/* DuckDuckGo masque parfois les liens derrière « /l/?uddg=… » */
 function unwrapLink(href) {
   const raw = String(href || '').trim();
   if (!raw) return '';
@@ -58,6 +61,46 @@ function unwrapLink(href) {
   }
 }
 
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+/* ------------------------------------------------------------------ lite */
+/* <td><a rel="nofollow" href="…" class='result-link'>Titre</a></td>
+   <td class='result-snippet'>Extrait…</td> */
+export function parseDuckDuckGoLite(html, limit = 12) {
+  const source = String(html || '');
+  const links = [];
+  const linkRe = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = linkRe.exec(source))) {
+    if (!/result-link/i.test(m[1])) continue;
+    const url = unwrapLink((m[1].match(/href=['"]([^'"]+)['"]/i) || [])[1]);
+    const title = cleanText(m[2]);
+    if (url && title) links.push({ url, title });
+  }
+  if (!links.length) return parseGenericLinks(source, limit);
+
+  const snippets = [];
+  const snipRe = /<(?:td|div|span)\b[^>]*class=['"][^'"]*result-snippet[^'"]*['"][^>]*>([\s\S]*?)<\/(?:td|div|span)>/gi;
+  let s;
+  while ((s = snipRe.exec(source))) snippets.push(cleanText(s[1]));
+
+  const out = [];
+  const seen = new Set();
+  links.forEach((link, i) => {
+    if (out.length >= limit || seen.has(link.url)) return;
+    seen.add(link.url);
+    out.push({ url: link.url, title: link.title, host: hostOf(link.url), snippet: snippets[i] || '' });
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------------ html */
 export function parseDuckDuckGo(html, limit = 12) {
   const blocks = String(html || '')
     .split(/<div[^>]*class="[^"]*result__body[^"]*"/i)
@@ -73,25 +116,49 @@ export function parseDuckDuckGo(html, limit = 12) {
     if (!title) continue;
     const snippet = block.match(/<a\b[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
     seen.add(url);
-    let host = '';
-    try {
-      host = new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      host = '';
-    }
-    out.push({ url, title, host, snippet: snippet ? cleanText(snippet[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snippet ? cleanText(snippet[1]) : '' });
     if (out.length >= limit) break;
+  }
+  return out.length ? out : parseGenericLinks(html, limit);
+}
+
+/* dernier recours : tous les liens externes lisibles de la page de résultats */
+export function parseGenericLinks(html, limit = 12) {
+  const source = String(html || '');
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b([^>]*href=['"]([^'"]+)['"][^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(source)) && out.length < limit) {
+    const url = unwrapLink(m[2]);
+    const title = cleanText(m[3]);
+    if (!url || !title || title.length < 12 || seen.has(url)) continue;
+    if (/duckduckgo\.com\/(settings|about|privacy|feedback|params|y\.js)/i.test(url)) continue;
+    seen.add(url);
+    out.push({ url, title, host: hostOf(url), snippet: '' });
   }
   return out;
 }
 
-export async function searchWeb(query, { limit = 12, timeout = 8000 } = {}) {
-  const q = String(query || '').trim();
-  if (!q) return { ok: false, error: 'Requête vide.', results: [] };
+/* --------------------------------------------------------------- requête */
+const ENGINES = [
+  {
+    name: 'DuckDuckGo Lite',
+    url: (q) => 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q),
+    parse: parseDuckDuckGoLite
+  },
+  {
+    name: 'DuckDuckGo',
+    url: (q) => 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q),
+    parse: parseDuckDuckGo
+  }
+];
+
+async function fetchEngine(engine, query, limit, timeout) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), {
+    const res = await fetch(engine.url(query), {
       signal: ctrl.signal,
       headers: {
         'user-agent': UA,
@@ -100,20 +167,30 @@ export async function searchWeb(query, { limit = 12, timeout = 8000 } = {}) {
       }
     });
     const html = await res.text();
-    const results = parseDuckDuckGo(html, limit);
-    if (!results.length) {
-      return { ok: false, error: 'Le moteur n’a renvoyé aucun résultat.', results: [] };
-    }
-    return { ok: true, results };
+    const results = engine.parse(html, limit);
+    return { ok: res.ok && results.length > 0, status: res.status, results };
   } catch (err) {
-    const aborted = err && (err.name === 'AbortError' || /abort/i.test(err.message || ''));
-    return {
-      ok: false,
-      error: aborted ? 'Le moteur n’a pas répondu à temps.' : 'Moteur de recherche injoignable.',
-      detail: err && err.message,
-      results: []
-    };
+    return { ok: false, status: 0, results: [], error: err && err.message };
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function searchWeb(query, { limit = 12, timeout = 7000 } = {}) {
+  const q = String(query || '').trim();
+  if (!q) return { ok: false, error: 'Requête vide.', results: [] };
+  const tried = [];
+  for (const engine of ENGINES) {
+    const triedResult = await fetchEngine(engine, q, limit, timeout);
+    if (triedResult.ok) {
+      return { ok: true, source: engine.name, results: triedResult.results };
+    }
+    tried.push(`${engine.name} (${triedResult.status || 'réseau'})`);
+  }
+  return {
+    ok: false,
+    error: 'Le moteur n’a renvoyé aucun résultat.',
+    detail: `Essayé : ${tried.join(', ')}`,
+    results: []
+  };
 }

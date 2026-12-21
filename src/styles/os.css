@@ -588,6 +588,7 @@ kbd {
   overflow: hidden;
   background: #05080a;
 }
+.wallpaper-fit.wp-anim { background: radial-gradient(120% 120% at 50% 40%, #0a0714, #030208 75%); }
 .wallpaper-fit .wp-bg {
   position: absolute;
   inset: 0;
@@ -1780,6 +1781,7 @@ kbd {
 .bw-results { display: flex; flex-direction: column; gap: 10px; }
 .bw-results-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bw-results-count { font-size: 11.5px; color: #8ea3ab; overflow-wrap: anywhere; }
+.bw-results-src { color: #7f939b; }
 .bw-results-close {
   display: inline-flex; align-items: center; gap: 6px; flex: none;
   height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer;

@@ -288,6 +288,7 @@ EN['Rechercher'] = 'Search';
 EN['Recherche de « {q} »…'] = 'Searching for “{q}”…';
 EN['{n} résultats pour « {q} »'] = '{n} results for “{q}”';
 EN['Aucun résultat pour « {q} ».'] = 'No result for “{q}”.';
+EN['via {s}'] = 'via {s}';
 EN['Raccourcis'] = 'Shortcuts';
 EN['Réessayer'] = 'Try again';
 EN['Résultats affichés ici, sans ouvrir d’onglet — un clic ouvre la page réelle.'] =

@@ -91,13 +91,19 @@ export default function Browser({ win }) {
   const runSearch = async (q) => {
     const token = reqRef.current + 1;
     reqRef.current = token;
-    setSearch({ q, loading: true, error: null, results: [] });
+    setSearch({ q, loading: true, error: null, results: [], source: null });
     try {
       const res = await fetch('/api/search?q=' + encodeURIComponent(q));
       const data = await res.json().catch(() => ({}));
       if (reqRef.current !== token) return;
       if (!data || !data.ok) throw new Error((data && data.error) || 'Recherche indisponible.');
-      setSearch({ q, loading: false, error: null, results: Array.isArray(data.results) ? data.results : [] });
+      setSearch({
+        q,
+        loading: false,
+        error: null,
+        source: data.source || 'DuckDuckGo',
+        results: Array.isArray(data.results) ? data.results : []
+      });
     } catch (err) {
       if (reqRef.current !== token) return;
       setSearch({ q, loading: false, error: err.message || 'Recherche indisponible.', results: [] });
@@ -156,6 +162,9 @@ export default function Browser({ win }) {
                       n: search.results.length,
                       q: search.q
                     })}
+                {!search.loading && !search.error && search.source && (
+                  <span className="bw-results-src"> · {t('via {s}', { s: search.source })}</span>
+                )}
               </span>
               <button className="bw-results-close" onClick={() => setSearch(null)}>
                 <Icon name="back" /> {t('Raccourcis')}

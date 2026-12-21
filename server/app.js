@@ -204,15 +204,28 @@ api.get('/search', async (req, res) => {
   const key = q.toLowerCase();
   const hit = searchCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
-    return res.json({ ok: true, query: q, source: 'DuckDuckGo', cached: true, count: hit.results.length, results: hit.results });
+    return res.json({
+      ok: true,
+      query: q,
+      source: hit.source || 'DuckDuckGo',
+      cached: true,
+      count: hit.results.length,
+      results: hit.results
+    });
   }
   const found = await searchWeb(q);
   if (!found.ok) {
     return res.status(502).json({ ok: false, query: q, error: found.error, detail: found.detail, results: [] });
   }
   if (searchCache.size > 120) searchCache.delete(searchCache.keys().next().value);
-  searchCache.set(key, { at: Date.now(), results: found.results });
-  res.json({ ok: true, query: q, source: 'DuckDuckGo', count: found.results.length, results: found.results });
+  searchCache.set(key, { at: Date.now(), source: found.source, results: found.results });
+  res.json({
+    ok: true,
+    query: q,
+    source: found.source || 'DuckDuckGo',
+    count: found.results.length,
+    results: found.results
+  });
 });
 
 /* ------------------------------------------------------- médiathèque */
