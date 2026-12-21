@@ -276,8 +276,14 @@ app.use('/uploads', express.static(uploadDir, { index: false, maxAge: '1h' }));
 const hasBuild = fs.existsSync(path.join(distDir, 'index.html'));
 if (hasBuild) {
   app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+  const spa = path.join(distDir, 'index.html');
+  const notFound = path.join(distDir, '404.html');
+  app.get('/', (req, res) => res.sendFile(spa));
+  /* toute autre adresse : vraie page 404 (le bureau vit sur « / ») */
   app.get('*', (req, res) => {
-    res.sendFile(path.join(distDir, 'index.html'));
+    res.status(404);
+    if (fs.existsSync(notFound)) res.sendFile(notFound);
+    else res.sendFile(spa);
   });
 } else {
   app.get('*', (req, res) => {
