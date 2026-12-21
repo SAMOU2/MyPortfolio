@@ -186,7 +186,10 @@ export default function BottomPanel() {
                 setCtx({ x: e.clientX, y: e.clientY, win: w });
               }}
               onClick={() => {
-                if (os.focusedId === w.id && !w.minimized) os.minimizeWindow(w.id);
+                /* pendant une réduction en cours, un clic restaure : jamais deux
+                   demandes concurrentes sur la même fenêtre */
+                const busy = os.genieRunning ? os.genieRunning(w.id) : false;
+                if (os.focusedId === w.id && !w.minimized && !busy) os.minimizeWindow(w.id);
                 else {
                   os.restoreWindow(w.id);
                   os.focusWindow(w.id);

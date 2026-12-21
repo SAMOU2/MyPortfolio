@@ -9,7 +9,7 @@ import React, {
   useState
 } from 'react';
 import { initialNotifications, themes, wallpapers, projects as baseProjects } from './data.js';
-import { closeAllowed, minimizeAllowed, runOut } from './genie.js';
+import { closeAllowed, genieRunning, minimizeAllowed, runOut } from './genie.js';
 
 const OSContext = createContext(null);
 export const useOS = () => useContext(OSContext);
@@ -32,9 +32,10 @@ const DEFAULT_PREFS = {
   nightLight: false,
   dnd: false,
   events: [],
-  /* animation « génie » des fenêtres (module « MacOS Minimize Animation ») */
+  /* animation de réduction des fenêtres */
   genie: true,
-  genieMs: 450,
+  genieMs: 300,
+  genieV: 2,
   genieClose: true,
   genieDir: 'up',
   v: 7
@@ -55,13 +56,25 @@ const normalizeWallpaper = (id, customWalls) => {
   return known ? id : DEFAULT_WALLPAPER;
 };
 
+/* 450 ms était l'ancienne durée par défaut : on la ramène une seule fois à
+   300 ms, sans toucher au reste des réglages (thème, fond, etc.). */
+const GENIE_VERSION = 2;
+function migrateGenie(p) {
+  if (!p || p.genieV === GENIE_VERSION) return p;
+  return {
+    ...p,
+    genieMs: Number(p.genieMs) === 450 ? DEFAULT_PREFS.genieMs : p.genieMs,
+    genieV: GENIE_VERSION
+  };
+}
+
 function loadPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
     const saved = JSON.parse(raw);
     if (saved.v !== PREFS_VERSION) {
-      return {
+      return migrateGenie({
         ...DEFAULT_PREFS,
         ...saved,
         theme: 'echo',
@@ -71,9 +84,9 @@ function loadPrefs() {
         ),
         customWalls: Array.isArray(saved.customWalls) ? saved.customWalls : [],
         v: PREFS_VERSION
-      };
+      });
     }
-    return { ...DEFAULT_PREFS, ...saved };
+    return migrateGenie({ ...DEFAULT_PREFS, ...saved });
   } catch {
     return { ...DEFAULT_PREFS };
   }
@@ -439,6 +452,7 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     focusWindow,
     minimizeWindow,
     restoreWindow,
+    genieRunning,
     toggleMaximize,
     moveWindow,
     setWindowTitle,
