@@ -15,6 +15,7 @@ import {
   runOut
 } from '../src/os/genie.js';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const bundle = await esbuild.build({
   entryPoints: ['src/main.jsx'],
@@ -53,6 +54,8 @@ const stubs = `
   };
   document.execCommand = () => true;
   window.__media = [];
+  /* certifications : le serveur simulé garde la liste, comme le vrai index JSON */
+  window.__certs = [];
   /* la corbeille est simulée comme le vrai serveur : suppression = déplacement */
   window.__trash = [];
   window.fetch = (url, opts) => {
@@ -107,6 +110,31 @@ const stubs = `
       };
       window.__media.push(item);
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, item, folder: item.folder }) });
+    }
+    if (u.startsWith('/api/certifications')) {
+      if (method === 'POST') {
+        const name = decodeURIComponent((u.split('name=')[1] || 'certificat.pdf').split('&')[0].split('+').join(' '));
+        const title = decodeURIComponent((u.split('&title=')[1] || name).split('&')[0].split('+').join(' '));
+        const item = {
+          id: 'cert-' + (window.__certs.length + 1),
+          title,
+          name,
+          kind: 'pdf',
+          mime: 'application/pdf',
+          size: (opts && opts.body && opts.body.size) || 2048,
+          at: new Date().toISOString(),
+          file: 'certificat.pdf',
+          url: '/uploads/certifications/certificat.pdf'
+        };
+        window.__certs.unshift(item);
+        return json({ ok: true, item, count: window.__certs.length });
+      }
+      if (method === 'DELETE') {
+        const id = u.split('/').pop();
+        window.__certs = window.__certs.filter((c) => c.id !== id);
+        return json({ ok: true, count: window.__certs.length });
+      }
+      return json({ ok: true, count: window.__certs.length, items: window.__certs.slice() });
     }
     if (u.startsWith('/api/system')) {
       return Promise.resolve({
@@ -332,6 +360,63 @@ const checkServer = async () => {
     const purged = await call('/api/trash/' + uploaded.item.id, 'DELETE');
     check(purged.status === 200, 'corbeille : effacement définitif');
     check((await call('/api/trash', 'GET')).body.count === 0, 'corbeille : index vidé');
+
+    /* certifications : le fichier est vraiment écrit sur le disque et relu */
+    const pdf = Buffer.concat([
+      Buffer.from('%PDF-1.4\n'),
+      Buffer.from('%Certificat de test — clean-up après le test\n'),
+      Buffer.from('%%EOF')
+    ]);
+    const certPost = await fetch(
+      `http://127.0.0.1:${port}/api/certifications?name=certificat-smoke.pdf&title=Certificat%20Smoke`,
+      { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: pdf }
+    ).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+    check(
+      certPost.status === 200 && certPost.body.item?.title === 'Certificat Smoke',
+      'certifications : import accepté par le serveur'
+    );
+    const certItem = certPost.body.item || {};
+    const certDisk = path.join('server', 'uploads', 'certifications', String(certItem.file || ''));
+    check(fs.existsSync(certDisk), 'certifications : le fichier existe sur le disque');
+    let certIndex = [];
+    try {
+      certIndex = JSON.parse(fs.readFileSync(path.join('server', 'data', 'certifications.json'), 'utf8'));
+    } catch {
+      certIndex = [];
+    }
+    check(
+      Array.isArray(certIndex) && certIndex.some((c) => c.id === certItem.id),
+      'certifications : entrée écrite dans data/certifications.json'
+    );
+    const certUrl = await fetch(`http://127.0.0.1:${port}${certItem.url}`);
+    const certBytes = Buffer.from(await certUrl.arrayBuffer());
+    check(
+      certUrl.status === 200 && certBytes.length === pdf.length && certBytes.equals(pdf),
+      'certifications : le fichier est resservi à l’identique'
+    );
+    const certList = await get('/api/certifications');
+    check(
+      certList.body.items.some((c) => c.id === certItem.id),
+      'certifications : listé par /api/certifications'
+    );
+    const notCert = await fetch(`http://127.0.0.1:${port}/api/certifications?name=faux.txt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: Buffer.from('ceci n’est pas un certificat')
+    });
+    check(notCert.status === 415, 'certifications : un fichier non PDF/image est refusé');
+    const certDel = await call('/api/certifications/' + certItem.id, 'DELETE');
+    check(certDel.status === 200, 'certifications : suppression acceptée');
+    check(!fs.existsSync(certDisk), 'certifications : fichier effacé du disque');
+    check(
+      !(await get('/api/certifications')).body.items.some((c) => c.id === certItem.id),
+      'certifications : entrée retirée de l’index'
+    );
+    const stFinal = await get('/api/status');
+    check(
+      typeof stFinal.body.certifications === 'number',
+      'certifications : compteur exposé par /api/status'
+    );
   } finally {
     child.kill('SIGKILL');
   }
@@ -1142,6 +1227,40 @@ try {
       'suppression enregistrée'
     );
   }
+
+  log('\n11b. Certifications (import enregistré)');
+  const certSection = projectsWin.querySelector('.cert');
+  check(!!certSection, 'section « Certifications » sous la grille des projets');
+  check(!!certSection?.querySelector('.cert-add input[type="file"]'), 'bouton d’import de certificat');
+  check((certSection?.textContent || '').includes('Aucun certificat'), 'état vide explicite');
+  const certInput = certSection.querySelector('.cert-add input[type="file"]');
+  const pdfBytes = new Uint8Array([
+    0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0x25, 0x45, 0x4f, 0x46
+  ]);
+  Object.defineProperty(certInput, 'files', {
+    value: [new window.File([pdfBytes], 'AWS_Cloud_Practitioner.pdf', { type: 'application/pdf' })],
+    configurable: true
+  });
+  certInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(320);
+  check(window.__certs.length === 1, 'certificat envoyé au serveur');
+  const certCard = projectsWin.querySelector('.cert-card');
+  check(
+    !!certCard && certCard.textContent.includes('AWS Cloud Practitioner'),
+    'certificat listé avec un titre lisible'
+  );
+  check(!!projectsWin.querySelector('.cert-thumb.pdf'), 'vignette PDF dans la liste');
+  click(projectsWin.querySelector('.cert-open'));
+  await wait(160);
+  check(!!$('.cert-view') && !!$('.cert-frame'), 'aperçu du certificat dans le bureau');
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(160);
+  check(!$('.cert-view'), 'Échap referme l’aperçu');
+  window.confirm = () => true;
+  click(projectsWin.querySelector('.cert-del'));
+  await wait(260);
+  check(window.__certs.length === 0, 'suppression enregistrée côté serveur');
+  check(!projectsWin.querySelector('.cert-card'), 'carte retirée de la liste');
 
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');
