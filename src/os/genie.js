@@ -192,6 +192,59 @@ export const cancelOut = cancelAnim;
    la barre s'en sert pour restaurer au lieu de réduire une seconde fois) */
 export const genieRunning = (id) => active.has(id);
 
+/* La fenêtre est-elle vraiment masquée (ou détruite) ? */
+function isGone(el) {
+  if (!el || !el.isConnected) return true;
+  try {
+    const view = el.ownerDocument && el.ownerDocument.defaultView;
+    return !!view && view.getComputedStyle(el).display === 'none';
+  } catch {
+    return false;
+  }
+}
+
+/* Animations déjà terminées mais encore en remplissage, en attente du masquage
+   effectif de leur fenêtre (id → { anim, el }). */
+const released = new Map();
+
+/* Laisse le remplissage de l'animation (dernière image : rétrécie et
+   transparente) jusqu'à ce que la fenêtre soit réellement masquée, PUIS retire
+   l'animation. L'annuler dès la fin du mouvement rendrait la fenêtre en grand
+   le temps que React applique l'état — c'est ce qui faisait clignoter la
+   fenêtre un dixième de seconde après la réduction. */
+function releaseWhenHidden(id, el, anim) {
+  released.set(id, { anim, el });
+  let tries = 0;
+  const step = () => {
+    if (isGone(el) || tries++ > 120) {
+      if (released.get(id) && released.get(id).anim === anim) released.delete(id);
+      try {
+        anim.cancel();
+      } catch {
+        /* déjà retirée */
+      }
+      return;
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(step);
+    else setTimeout(step, 16);
+  };
+  step();
+}
+
+/* Un nouveau mouvement sur la même fenêtre : on retire d'abord le remplissage
+   en attente, sinon il reviendrait s'appliquer à la fin du suivant (fenêtre
+   redevenue invisible). */
+function cancelReleased(id) {
+  const entry = released.get(id);
+  if (!entry) return;
+  released.delete(id);
+  try {
+    entry.anim.cancel();
+  } catch {
+    /* déjà retirée */
+  }
+}
+
 function track(id, anim, kind, onFinish) {
   active.set(id, { anim, kind });
   const drop = () => {
@@ -211,16 +264,20 @@ export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
   const done = typeof onDone === 'function' ? onDone : () => {};
   const allowed = mode === 'close' ? closeAllowed(prefs) : minimizeAllowed(prefs);
 
-  /* Une sortie est déjà en vol (double clic) : on l'annule et on applique
-     l'action immédiatement, pour ne jamais rester à mi-chemin. */
+  /* Une sortie est déjà en vol (double clic) : on applique l'action tout de
+     suite, en laissant l'animation finir de remplir son rôle (la fenêtre est
+     déjà devenue invisible) au lieu de la retirer d'un coup. */
   const current = active.get(id);
   if (current) {
-    const wasOut = current.kind === 'out';
-    cancelAnim(id);
-    if (wasOut) {
+    if (current.kind === 'out') {
+      const el = windowElement(id);
+      active.delete(id);
       done();
+      if (el) releaseWhenHidden(id, el, current.anim);
       return false;
     }
+    /* une restauration en vol : on l'annule, une sortie repart juste après */
+    cancelAnim(id);
   }
   if (!allowed) {
     done();
@@ -232,7 +289,8 @@ export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
     done();
     return false;
   }
-  /* l'annulation ci-dessus est prise en compte avant de mesurer */
+  /* remplissage en attente retiré, puis mise à jour forcée avant de mesurer */
+  cancelReleased(id);
   void el.offsetWidth;
   const from = elementRect(el);
   /* fenêtre déjà masquée (bouton d'une fenêtre réduite) : rien à animer */
@@ -248,10 +306,13 @@ export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
     return false;
   }
   track(id, anim, 'out', () => {
-    /* la transformation est retirée avant l'action : la fenêtre retrouve sa
-       place et sa taille exactes (déplacée ou agrandie, peu importe) */
-    anim.cancel();
+    /* 1. l'action d'abord (masquer / fermer) ; 2. l'animation n'est retirée
+       qu'une fois la fenêtre réellement masquée : la fenêtre garde sa
+       dernière image (rétrécie, transparente) et ne réapparaît jamais en grand.
+       Une fois retirée, elle retrouve sa place et sa taille exactes (déplacée
+       ou agrandie, peu importe). */
     done();
+    releaseWhenHidden(id, el, anim);
   });
   return true;
 }
@@ -260,6 +321,7 @@ export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
    l'animation inverse ; une animation en cours est d'abord annulée. */
 export function genieIn(id, { prefs } = {}) {
   cancelAnim(id);
+  cancelReleased(id);
   const el = windowElement(id);
   if (!el) return null;
   void el.offsetWidth;

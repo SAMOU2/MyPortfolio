@@ -6,7 +6,14 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
-import { GENIE_RANGE, genieBox, genieDuration, genieFrames, reverseFrames } from '../src/os/genie.js';
+import {
+  GENIE_RANGE,
+  genieBox,
+  genieDuration,
+  genieFrames,
+  reverseFrames,
+  runOut
+} from '../src/os/genie.js';
 import fs from 'node:fs';
 
 const bundle = await esbuild.build({
@@ -2097,6 +2104,74 @@ try {
       }
     }
   }
+
+  log('\n22l. Réduction : la fenêtre ne revient jamais en grand avant d’être masquée');
+
+  /* Une fenêtre de test hors application : on vérifie l'ORDRE des opérations —
+     l'action (masquer) d'abord, l'animation retirée seulement ensuite. */
+  const probe = doc.createElement('section');
+  probe.className = 'win test-win';
+  probe.dataset.winId = 'zz-probe';
+  probe.style.display = 'flex';
+  doc.body.appendChild(probe);
+  probe.getBoundingClientRect = () => ({
+    x: 120, y: 90, width: 520, height: 360, left: 120, top: 90, right: 640, bottom: 450
+  });
+
+  const events = [];
+  let displayAtCancel = null;
+  const fake = {
+    listeners: {},
+    cancelled: false,
+    addEventListener(type, fn) {
+      (this.listeners[type] = this.listeners[type] || []).push(fn);
+    },
+    cancel() {
+      this.cancelled = true;
+      displayAtCancel = probe.style.display;
+      events.push('cancel');
+      (this.listeners.cancel || []).forEach((fn) => fn());
+    },
+    finish() {
+      (this.listeners.finish || []).forEach((fn) => fn());
+    }
+  };
+  /* le module importé ici lit les globales de Node : on lui donne celles de jsdom */
+  const savedGlobals = { window: globalThis.window, document: globalThis.document, Element: globalThis.Element };
+  globalThis.window = window;
+  globalThis.document = doc;
+  globalThis.Element = window.Element;
+  const realAnimate = window.Element.prototype.animate;
+  window.Element.prototype.animate = () => fake;
+
+  const started = runOut('zz-probe', {
+    prefs: { genie: true, animations: true, genieMs: 300 },
+    mode: 'minimize',
+    /* React n'applique l'état qu'au rendu suivant : on simule 2 images de retard */
+    onDone: () => {
+      events.push('done');
+      setTimeout(() => {
+        probe.style.display = 'none';
+      }, 40);
+    }
+  });
+  check(started === true, 'réduction animée lancée (simulation)');
+  fake.finish();
+  check(events[0] === 'done', 'l’action est appliquée avant de retirer l’animation');
+  await wait(20);
+  check(
+    !fake.cancelled && probe.style.display !== 'none',
+    'animation maintenue tant que la fenêtre est encore visible (aucun retour en grand)'
+  );
+  await wait(140);
+  check(fake.cancelled, 'animation retirée après coup');
+  check(displayAtCancel === 'none', 'animation retirée seulement une fois la fenêtre masquée');
+
+  window.Element.prototype.animate = realAnimate;
+  globalThis.window = savedGlobals.window;
+  globalThis.document = savedGlobals.document;
+  globalThis.Element = savedGlobals.Element;
+  probe.remove();
 
 } catch (e) {
   failures.push('exception: ' + e.message);
