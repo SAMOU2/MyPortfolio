@@ -6,6 +6,25 @@
    • Aucun repli « en mémoire » : si l'enregistrement échoue, on le dit.
    ========================================================================== */
 
+/* Certificats LIVRÉS AVEC LE SITE : ce sont des fichiers du dépôt
+   (public/certifications/), donc visibles par tous les visiteurs, y compris
+   sur un hébergeur sans disque persistant (Vercel). Pour en ajouter un :
+   déposer le fichier dans public/certifications/ et l'inscrire ici. */
+export const BUILTIN_CERTIFICATIONS = [
+  {
+    id: 'builtin-credly',
+    title: 'Certifications (Credly)',
+    name: 'certifications-credly.pdf',
+    kind: 'pdf',
+    mime: 'application/pdf',
+    size: 8217490,
+    at: '2026-12-21T00:00:00.000Z',
+    file: 'certifications-credly.pdf',
+    url: '/certifications/certifications-credly.pdf',
+    bundled: true
+  }
+];
+
 export const CERT_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 export const CERT_MAX = 25 * 1024 * 1024;
 
