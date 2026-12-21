@@ -337,6 +337,25 @@ try {
   check(!!$('.bash-term') && !!$('.boot'), 'démarrage en console (bash)');
   check(!$('.grub') && $$('.grub-entry').length === 0, 'aucun menu GRUB');
   check(fs.existsSync('public/assets/sharingan.png'), 'logo Sharingan disponible');
+  check(
+    ['', '-192', '-180', '-64', '-32'].every((suffix) =>
+      fs.existsSync('public/assets/samuel-circle' + suffix + '.png')
+    ),
+    'icône du site : photo ronde en 512 / 192 / 180 / 64 / 32'
+  );
+  const indexHtml = fs.readFileSync('index.html', 'utf8');
+  check(
+    /rel="icon"[^>]*samuel-circle-32\.png/.test(indexHtml) &&
+      /apple-touch-icon[^>]*samuel-circle-180\.png/.test(indexHtml) &&
+      !/sharingan/.test(indexHtml),
+    'favicon et icône d’accueil : la photo remplace le Sharingan'
+  );
+  check(
+    !/sharingan\.png/.test(fs.readFileSync('src/apps/About.jsx', 'utf8')) &&
+      !/sharingan\.png/.test(fs.readFileSync('src/components/PowerScreen.jsx', 'utf8')) &&
+      !/sharingan\.png/.test(fs.readFileSync('src/components/TopPanel.jsx', 'utf8')),
+    'À propos, écran d’extinction et barre du haut : photo ronde'
+  );
   check(fs.existsSync('public/assets/wallpaper-sharingan.jpg'), 'fond Sharingan disponible');
   await wait(1300);
   const bootLog = $('.bash-body')?.textContent || '';
@@ -420,7 +439,10 @@ try {
     (doc.documentElement.style.getPropertyValue('--accent') || '').toLowerCase().includes('#22d3ee'),
     'accent cyan ParrotOS 7.5'
   );
-  check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('sharingan'), 'logo Sharingan dans le panneau');
+  check(
+    (doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('samuel-circle'),
+    'barre du haut : la photo ronde remplace le Sharingan'
+  );
   check(($('.panel-session')?.textContent || '').trim() === 'Amine', 'panneau : nom saisi à la connexion');
   check(!/smoke-host|@/.test($('.panel-session')?.textContent || ''), 'panneau : plus d’identifiant technique du serveur');
   const deskText = doc.querySelector('.desktop')?.textContent || '';
@@ -1395,8 +1417,43 @@ try {
   await wait(160);
 
   log('\n21. Centre de contrôle, calendrier et terminal réels');
-  const ccBtn = $('.tray-btn.cc-btn');
-  check(!!ccBtn, 'bouton Centre de contrôle dans le panneau');
+  /* l'icône soleil ouvre la luminosité seule ; la pastille d'énergie ouvre le
+     centre de contrôle complet */
+  const brightBtn = $('.tray-btn.bright-btn');
+  check(!!brightBtn && brightBtn.title === 'Luminosité', 'icône soleil : bouton « Luminosité »');
+  if (brightBtn) {
+    click(brightBtn);
+    await wait(140);
+    const bright = $('.bright-drop');
+    check(!!bright, 'panneau de luminosité ouvert');
+    const brightText = bright ? bright.textContent : '';
+    check(/Veilleuse/.test(brightText), 'panneau de luminosité : réglage de veilleuse');
+    check(!!(bright && bright.querySelector('input[type="range"]')), 'panneau de luminosité : curseur présent');
+    check(!$('.cc-drop'), 'le panneau de luminosité n’ouvre pas tout le centre de contrôle');
+    if (bright) {
+      const slider = bright.querySelector('input[type="range"]');
+      setValue(slider, '55');
+      await wait(140);
+      const dim = doc.documentElement.style.getPropertyValue('--screen-dim');
+      check(Math.abs(Number(dim) - 0.55) < 0.02, 'le curseur change réellement la luminosité du bureau');
+      setValue(slider, '100');
+      await wait(120);
+    }
+    const toCc = [...(bright ? bright.querySelectorAll('.drop-row') : [])].find((r) =>
+      /Centre de contrôle/.test(r.textContent)
+    );
+    check(!!toCc, 'lien vers le centre de contrôle depuis la luminosité');
+    click(brightBtn);
+    await wait(100);
+  }
+
+  const batteryTile = $('.tray-battery.cc-btn');
+  check(!!batteryTile, 'bouton Centre de contrôle dans le panneau (pastille d’énergie)');
+  check(
+    !!(batteryTile && !batteryTile.querySelector('[data-icon="power"]')),
+    'pastille d’énergie sans icône d’extinction (tiret seul sans batterie)'
+  );
+  const ccBtn = batteryTile;
   click(ccBtn);
   await wait(140);
   const cc = $('.cc-drop');

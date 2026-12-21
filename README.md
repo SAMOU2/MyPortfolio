@@ -12,9 +12,9 @@ navigateur qui affiche le site.
 - **Frontend React 18 + Vite**, **backend Express** (API + service des fichiers compilés).
 - **Zéro CDN** : icônes SVG maison, polices système, images locales — l'expérience fonctionne hors ligne.
 - Repères visuels repris de Parrot GNU/Linux : panneau translucide avec pager 1–4, contrôles de
-  fenêtre à droite, fonds sombres ; identité visuelle remplacée par un **Sharingan** rouge (logo,
-  favicon) et fonds d'écran ParrotOS / Neon / Aurore (les anciens fonds Sharingan·Rinnegan ont
-  été retirés de la galerie).
+  fenêtre à droite, fonds sombres ; **identité visuelle : la photo de Samuel, cadrée en cercle**
+  (favicon 32/180/192/512, barre du haut, fenêtre À propos, écran d'extinction) et fonds d'écran
+  ParrotOS / Neon / Aurore (les anciens fonds Sharingan·Rinnegan ont été retirés de la galerie).
 
 ---
 
@@ -37,6 +37,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | --- | --- |
 | **Démarrage** | Console **bash plein écran** (pas de fenêtre) : ligne noyau, puis `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
 | **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout. Vient ensuite un **écran de chargement minimal** (`src/components/Skeleton.jsx`, 900 ms) : un anneau qui tourne aux couleurs du thème et la ligne « Chargement de l'interface… » — aucun bloc gris — avant que l'interface réelle n'apparaisse. |
+| **Barre du haut** | L'**icône soleil** ouvre un panneau **Luminosité** seul (curseur 20–100 % appliqué au bureau via `--screen-dim`, réglage de la veilleuse, lien vers le centre de contrôle) ; la **pastille d'énergie** ouvre le centre de contrôle complet et, quand aucune batterie n'est exposée, n'affiche qu'un **tiret** — plus d'icône d'extinction à côté du vrai bouton Éteindre. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. Les **deux barres sont transparentes** (fond d'écran visible dessous, aucun trait de séparation, texte ombré pour rester lisible) ; la **zone de notification** et la **pastille mémoire · uptime** sont également invisibles au repos et n'apparaissent qu'au survol, au focus ou quand un de leurs menus est ouvert. |
 
 - **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
