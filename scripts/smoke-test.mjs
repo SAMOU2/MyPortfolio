@@ -337,6 +337,13 @@ try {
   await wait(1400);
   check(!!$('.greeting'), 'animation « Bonjour »');
   check(($('.greeting')?.textContent || '').includes('Amine'), 'prénom affiché dans l’accueil');
+  check(!$('.greeting-sub'), 'accueil : aucune mention « session prête »');
+  check(
+    ($('.greeting-text')?.textContent || '').trim().startsWith('Bonjour, Amine'),
+    'accueil : « Bonjour, <prénom> » écrit en clair (aucune lettre masquée)'
+  );
+  check(!$('.greet-char'), 'accueil : plus de lettres animées invisibles');
+  check(!$('.win.app-browser .bw-note'), 'navigateur : note retirée');
   await wait(1900);
   check(!!$('.desktop'), 'bureau affiché');
   check(!$('.greeting'), 'accueil refermé');
@@ -690,7 +697,7 @@ try {
 
   log('\n8b. Navigateur : plus rien de simulé');
   check(!browser.querySelector('.site-nav, .ext-card, .proj-hero, .live-grid'), 'ni pages, ni fiches simulées');
-  check(((browser.querySelector('.bw-note') || {}).textContent || '').includes('onglet'), 'note honnête sur l’ouverture réelle');
+  check(!browser.querySelector('.bw-note, .bw-title'), 'ni titre ni note dans le navigateur');
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');
