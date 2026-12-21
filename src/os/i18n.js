@@ -283,6 +283,16 @@ export function t(text, vars) {
   return translate(current, text, vars);
 }
 
+/* --- navigateur : résultats de recherche dans la fenêtre --- */
+EN['Rechercher'] = 'Search';
+EN['Recherche de « {q} »…'] = 'Searching for “{q}”…';
+EN['{n} résultats pour « {q} »'] = '{n} results for “{q}”';
+EN['Aucun résultat pour « {q} ».'] = 'No result for “{q}”.';
+EN['Raccourcis'] = 'Shortcuts';
+EN['Réessayer'] = 'Try again';
+EN['Résultats affichés ici, sans ouvrir d’onglet — un clic ouvre la page réelle.'] =
+  'Results shown here, no tab opened — a click opens the real page.';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }
