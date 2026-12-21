@@ -253,8 +253,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
   de charge** façon moniteur de système de Kali/XFCE (22 barres, vert < 60 %, orange < 85 %,
   rouge au-delà), la mémoire vive utilisée et la durée de marche. Relevé toutes les **6 s**
   sur `/api/system`. Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur
-  passe en rouge « hors ligne ». L'uptime s'efface sous 1100 px (le graphe reste) et le
-  compteur entier sous 760 px pour laisser la place à l'heure.
+  passe en rouge « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur,
+  l'heure et la corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste
+  visible, 14 barres de 2 px toujours nettes) ; seul le chiffre s'efface sous 330 px.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.
