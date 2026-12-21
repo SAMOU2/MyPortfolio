@@ -1306,11 +1306,12 @@ try {
     return null;
   };
   const photo = jpegSize(fs.readFileSync('public/assets/samuel.jpg'));
-  /* la photo d'origine de Samuel (480 × 480) — pas une autre image */
+  /* la photo complète fournie (1083 × 1254, portrait) — aucun recadrage carré */
   check(
-    !!photo && photo.w === 480 && photo.h === 480,
-    `photo de profil d'origine conservée (${photo?.w}×${photo?.h})`
+    !!photo && photo.w === 1083 && photo.h === 1254,
+    `photo de profil complète (${photo?.w}×${photo?.h})`
   );
+  check(!!photo && photo.h > photo.w, 'photo de profil en portrait (non recadrée)');
   check(
     /\.wel-avatar img \{[^}]*object-fit: contain/.test(css),
     'Bienvenue affiche la photo entière (aucun rognage)'
@@ -1390,7 +1391,12 @@ try {
   log('\n22f. État du système (barre du bas)');
   const bpSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
   check(bpSrc.includes("className={'bottom-state'"), 'compteur mémoire + uptime dans la barre du bas');
-  check(bpSrc.includes('useSystemInfo(30000)'), 'compteur rafraîchi toutes les 30 s');
+  check(bpSrc.includes('useSystemInfo(6000)'), 'compteur rafraîchi toutes les 6 s');
+  check(bpSrc.includes('className="bs-spark"'), 'mini-graphe de charge dans le compteur');
+  check(bpSrc.includes('levelColor(') && bpSrc.includes("'#d9584a'"), 'graphe : paliers vert / orange / rouge');
+  check(bpSrc.includes('SPARK_BARS'), 'fenêtre glissante de relevés');
+  check(/\.bottom-state \.bs-spark \{[\s\S]{0,200}?align-items: flex-end/.test(css), 'barres alignées sur la base du graphe');
+  check(/\.bs-bar\.off \{[^}]*background/.test(css), 'relevés manquants affichés en creux');
   check(bpSrc.includes("os.openApp('system')"), 'un clic ouvre le moniteur système');
   check(bpSrc.includes('shortUptime('), 'durée lisible (j / h / min)');
   check(/\.bottom-state \{[\s\S]{0,500}?font-variant-numeric: tabular-nums/.test(css), 'chiffres à largeur fixe');
@@ -1399,6 +1405,9 @@ try {
   const stateBtn = $('.bottom-state');
   check(!!stateBtn, 'compteur présent dans le bureau rendu');
   check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
+  const spark = stateBtn && stateBtn.querySelector('.bs-spark');
+  check(Boolean(spark), 'graphe rendu dans le compteur');
+  check(Boolean(spark && spark.querySelectorAll('i').length === 22), '22 barres dans le graphe');
 
   log('\n22g. Corbeille vide');
   const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');

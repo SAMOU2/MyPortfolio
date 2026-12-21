@@ -249,10 +249,15 @@ scripts/smoke-test.mjs   test de fumée jsdom
   Express. Si l'API n'est pas joignable, l'interface le dit au lieu d'inventer des chiffres.
 - Le test de connexions n'accepte que les cinq cibles connues (pas de sonde arbitraire) et
   met ses résultats en cache 3 s.
-- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : mémoire vive
-  utilisée et durée de marche (`/api/system`, rafraîchi toutes les 30 s). Un clic ouvre le
-  moniteur système ; si l'API ne répond pas, le compteur passe en rouge « hors ligne ».
-  L'uptime s'efface sous 1100 px et le compteur entier sous 760 px pour laisser la place à l'heure.
+- La **barre du bas** affiche un compteur d'état compact, juste avant l'heure : un **mini-graphe
+  de charge** façon moniteur de système de Kali/XFCE (22 barres, vert < 60 %, orange < 85 %,
+  rouge au-delà), la mémoire vive utilisée et la durée de marche. Relevé toutes les **6 s**
+  sur `/api/system`. Un clic ouvre le moniteur système ; si l'API ne répond pas, le compteur
+  passe en rouge « hors ligne ». L'uptime s'efface sous 1100 px (le graphe reste) et le
+  compteur entier sous 760 px pour laisser la place à l'heure.
+- **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
+  (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
+  sans recadrage carré ni vignette circulaire.
 - La console de démarrage décrit **la machine du visiteur** (système, navigateur, écran, langues,
   fuseau horaire, cœurs, réseau) lue via les API du navigateur — chaque visiteur voit sa propre
   configuration, pas celle du serveur.
