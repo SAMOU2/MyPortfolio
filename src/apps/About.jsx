@@ -9,15 +9,15 @@ export default function About({ win }) {
   const { data: host } = useSystemInfo();
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'À propos de Samuel OS');
+    os.setWindowTitle(win.id, 'À propos de Samou Megharba');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div className="about">
       <aside className="about-side">
-        <img src="/assets/sharingan.png" alt="Logo Samuel OS" className="about-logo" />
-        <h2>Samuel OS</h2>
+        <img src="/assets/sharingan.png" alt="Logo Samou Megharba" className="about-logo" />
+        <h2>Samou Megharba</h2>
         <div className="about-side-actions">
           <button className="btn btn-sm" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
             <Icon name="terminal" /> Terminal
@@ -32,7 +32,7 @@ export default function About({ win }) {
         <header className="about-head">
           <h1>Un portfolio, présenté comme un système d’exploitation.</h1>
           <p>
-            Bienvenue sur <b>Samuel OS</b> : une mise en scène interactive du portfolio de{' '}
+            Bienvenue : voici une mise en scène interactive du portfolio de{' '}
             <b>{profile.fullName}</b>. Le démarrage, le bureau, le terminal et les applications
             sont entièrement navigables, directement dans le navigateur.
           </p>

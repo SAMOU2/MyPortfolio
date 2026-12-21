@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Samuel OS — sondes système réelles
+   Samou Megharba — sondes système réelles
    Tout est mesuré sur la machine qui héberge le serveur :
    commandes bash en liste blanche (aucune saisie utilisateur) + API Node.
    ========================================================================== */

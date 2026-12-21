@@ -98,7 +98,7 @@ const terminalMenus = (os, win) => [
     label: 'Aide',
     items: [
       { label: 'Commandes disponibles', run: () => window.dispatchEvent(new CustomEvent('samuel:term-help', { detail: { id: win.id } })) },
-      { label: 'À propos de Samuel OS', run: () => os.openApp('about') }
+      { label: 'À propos de Samou Megharba', run: () => os.openApp('about') }
     ]
   }
 ];

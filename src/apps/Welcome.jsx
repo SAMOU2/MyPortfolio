@@ -23,7 +23,7 @@ export default function Welcome({ win }) {
   const os = useOS();
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'Bienvenue dans Samuel OS');
+    os.setWindowTitle(win.id, 'Bienvenue');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

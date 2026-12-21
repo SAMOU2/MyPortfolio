@@ -161,7 +161,7 @@ export default function TopPanel() {
         setCtx({ x: e.clientX, y: e.clientY });
       }}
     >
-      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu Samuel OS" aria-label="Menu principal">
+      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title="Menu principal" aria-label="Menu principal">
         <img src="/assets/sharingan.png" alt="" />
       </button>
 
@@ -400,7 +400,7 @@ export default function TopPanel() {
             <Icon name="terminal" /> <span>Terminal</span>
           </button>
           <button className="drop-row" onClick={() => openApp('about')}>
-            <Icon name="info" /> <span>À propos de Samuel OS</span>
+            <Icon name="info" /> <span>À propos de Samou Megharba</span>
           </button>
           <div className="app-menu-sep" />
           <button className="drop-row" onClick={() => { setPanel(null); os.lock(); }}>
@@ -502,7 +502,7 @@ export default function TopPanel() {
             <span>Écouter le volume</span>
           </button>
           <p className="vol-note">
-            S’applique réellement aux médias lus dans Samuel OS (Lecteur multimédia).
+            S’applique réellement aux médias lus dans le bureau (Lecteur multimédia).
           </p>
         </div>
       )}

@@ -1,4 +1,4 @@
-# Samuel OS — le portfolio de MEGHARBA SAMOU, en Parrot GNU/Linux
+# Samou Megharba — portfolio présenté comme un système d'exploitation
 
 Le portfolio n'est plus une page qui défile : c'est un **système d'exploitation simulé**
 qui démarre, demande une session, puis laisse explorer le parcours, les projets et le CV

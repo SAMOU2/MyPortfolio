@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Samuel OS — serveur Express
+   Samou Megharba — serveur Express
    • API du portfolio  (profil, projets, compétences, contact, statut)
    • Sert l'application React compilée par Vite (dist/)
    ========================================================================== */
@@ -285,9 +285,9 @@ if (hasBuild) {
       .status(200)
       .type('html')
       .send(`<!doctype html><html lang="fr"><meta charset="utf-8">
-        <title>Samuel OS — API prête</title>
+        <title>Samou Megharba — API prête</title>
         <body style="font-family:system-ui;background:#08111a;color:#e6f1f5;padding:40px;line-height:1.6">
-        <h1>API Samuel OS en ligne</h1>
+        <h1>API Samou Megharba en ligne</h1>
         <p>Le build React n’a pas encore été généré.</p>
         <pre style="background:#101b24;padding:16px;border-radius:8px">npm run build   # compile le frontend
 npm start       # sert le site + l'API</pre>
@@ -300,7 +300,7 @@ const PORT = Number(process.env.PORT) || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
-  console.log(`\n👁  Samuel OS — serveur local`);
+  console.log(`\n👁  Samou Megharba — serveur local`);
   console.log(`    http://${HOST}:${PORT}  ${hasBuild ? '(interface compilée)' : '(API seule — lancez npm run build)'}`);
   console.log(
     `    API : /api/health · /api/profile · /api/projects · /api/status · /api/system · /api/network · /api/media\n`
