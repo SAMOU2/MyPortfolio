@@ -10,6 +10,7 @@ import {
   powerPollMs
 } from '../os/sysinfo.js';
 import { listDir } from '../os/data.js';
+import { getUserName } from '../os/session.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -38,6 +39,13 @@ export default function TopPanel() {
   const muted = Boolean(os.prefs.muted);
   const setVolume = (v) => os.setPrefs({ volume: Math.max(0, Math.min(100, Number(v))), muted: false });
   const setMuted = (next) => os.setPrefs({ muted: typeof next === 'function' ? next(muted) : next });
+
+  /* nom affiché : celui saisi à la connexion, sinon un libellé neutre */
+  const sessionUser = getUserName() || 'Invité';
+  /* le sélecteur ne liste que les bureaux réellement utilisés (plus celui affiché) */
+  const wsList = [...new Set([os.workspace, ...os.windows.map((w) => Number(w.ws) || 1)])].sort(
+    (a, b) => a - b
+  );
 
   const battery = host && host.power ? host.power.battery : null;
   const ac = host && host.power ? host.power.ac : null;
@@ -181,16 +189,13 @@ export default function TopPanel() {
       </nav>
 
       <div className="panel-title">
-        {host && host.host && (
-          <span className="panel-session">
-            {host.host.user}@{host.host.hostname}
-          </span>
-        )}
+        {/* le nom saisi à la connexion remplace l'identifiant technique du serveur */}
+        <span className="panel-session">{sessionUser}</span>
       </div>
 
       <div className="panel-tray">
         <div className="ws-pager" aria-label="Espaces de travail">
-          {[1, 2, 3, 4].map((n) => (
+          {wsList.map((n) => (
             <button
               key={n}
               className={'ws-btn' + (os.workspace === n ? ' active' : '')}
@@ -201,6 +206,16 @@ export default function TopPanel() {
               {os.windows.some((w) => w.ws === n) && <i className="ws-dot" />}
             </button>
           ))}
+          {wsList.length < 9 && (
+            <button
+              className="ws-btn ws-add"
+              onClick={() => os.setWorkspace(wsList[wsList.length - 1] + 1)}
+              title={'Nouvel espace de travail ' + (wsList[wsList.length - 1] + 1)}
+              aria-label="Nouvel espace de travail"
+            >
+              +
+            </button>
+          )}
         </div>
 
         <div className="tray-pill">

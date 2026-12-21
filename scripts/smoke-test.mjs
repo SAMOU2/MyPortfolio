@@ -275,7 +275,11 @@ try {
   );
   check(!$('.eyes-wall'), 'plus de fond « yeux animés »');
   check($$('img[src*="parrot"]').length === 0 && !/perroquet/i.test(doc.body.textContent), 'aucun perroquet à l’écran');
-  check($$('.ws-pager .ws-btn').length === 4, 'pager 1-4 dans le panneau haut');
+  const wsNums = $$('.ws-pager .ws-btn')
+    .map((b) => b.textContent.trim())
+    .filter((t) => /^\d+$/.test(t));
+  check(wsNums.join(',') === '1', 'pager : seuls les bureaux occupés sont numérotés');
+  check(!!$('.ws-pager .ws-add'), 'bouton « + » pour créer un bureau');
   check(!$('.panel.bottom .ws-list'), 'pager retiré de la barre du bas');
   await wait(1500);
   const releaseToast = [...doc.querySelectorAll('.toast')].map((t) => t.textContent).join(' ');
@@ -288,8 +292,8 @@ try {
     'accent cyan ParrotOS 7.5'
   );
   check((doc.querySelector('.brand-btn img')?.getAttribute('src') || '').includes('sharingan'), 'logo Sharingan dans le panneau');
-  check(/user@smoke-host/.test($('.panel-session')?.textContent || ''), 'panneau : hôte réel au lieu de samuel@parrot');
-  check(!/parrot/i.test($('.panel-session')?.textContent || ''), 'plus aucun faux identifiant dans le panneau');
+  check(($('.panel-session')?.textContent || '').trim() === 'Amine', 'panneau : nom saisi à la connexion');
+  check(!/smoke-host|@/.test($('.panel-session')?.textContent || ''), 'panneau : plus d’identifiant technique du serveur');
   const deskText = doc.querySelector('.desktop')?.textContent || '';
   check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
   check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
@@ -387,8 +391,8 @@ try {
   check(!!input, 'invite du terminal');
   await wait(400);
   check(
-    /user@smoke-host/.test((term.querySelector('.tp-user') || {}).textContent || ''),
-    'invite du terminal = identifiant réel, plus de samuel@parrot'
+    ((term.querySelector('.tp-user') || {}).textContent || '').trim() === 'Amine',
+    'invite du terminal = nom de la session'
   );
   setValue(input, 'help');
   key(input, 'Enter');
@@ -570,10 +574,14 @@ try {
   log('\n8. Navigateur & pages du site');
   const browser = $('.win.app-browser');
   check(browser.textContent.includes('MEGHARBA SAMOU'), 'page d’accueil du site');
-  const liveTab = [...browser.querySelectorAll('.br-tab')].find((t) => t.textContent.includes('Live Research'));
+  check(
+    !browser.querySelector('.br-tabbar, .br-toolbar, .br-url, .br-status'),
+    'navigateur sans onglets ni barre d’adresse'
+  );
+  const liveTab = [...browser.querySelectorAll('.site-nav button')].find((t) => t.textContent.includes('Live Research'));
   click(liveTab);
   await wait(140);
-  check(browser.textContent.includes('Live Research'), 'onglet Live Research');
+  check(browser.textContent.includes('Live Research'), 'page Live Research');
   const projectsTab = [...browser.querySelectorAll('.site-nav button')].find((b) => b.textContent === 'Projets');
   click(projectsTab);
   await wait(160);
@@ -587,58 +595,15 @@ try {
   await wait(140);
   check(browser.textContent.includes('Contactez-moi'), 'page contact du site');
 
-  log('\n8b. Nouvel onglet du navigateur');
-  click(browser.querySelector('.br-newtab'));
-  await wait(180);
-  check(!!browser.querySelector('.newtab-search'), 'page nouvel onglet');
+  log('\n8b. Navigateur : plus de faux Chrome');
   check(
-    browser.querySelectorAll('.newtab-tile, .newtab-recent, .newtab-ext').length === 0,
-    'nouvel onglet réduit à la recherche'
+    !browser.querySelector('.newtab-search, .newtab-brand, .newtab-foot, .newtab-result'),
+    'page « nouvel onglet » retirée'
   );
-  check(
-    /samoumegharba\.com/.test(browser.querySelector('.newtab-brand')?.textContent || ''),
-    'nom de domaine samoumegharba.com affiché sur le nouvel onglet'
-  );
-  check(
-    !/samou2\.github\.io/.test(browser.querySelector('.newtab-foot')?.textContent || ''),
-    'ancien domaine retiré du pied de page'
-  );
-  check(browser.querySelectorAll('.newtab-chip').length === 0, 'pas de liste de projets dupliquée');
-  check(!!browser.querySelector('.br-url input'), 'barre d’adresse éditable');
-  const ntSearch = browser.querySelector('.newtab-search input');
-  setValue(ntSearch, 'naruto');
-  await wait(120);
-  check(!!browser.querySelector('.newtab-web'), 'recherche web proposée dans le nouvel onglet');
-  setValue(ntSearch, 'gtb');
-  await wait(120);
-  /* le champ ne doit pas être remonté quand le navigateur se re-rend :
-     sinon la saisie perd le focus à chaque frappe */
-  setValue(browser.querySelector('.br-url input'), 'recherche');
-  await wait(120);
-  check(doc.contains(ntSearch) && ntSearch.value === 'gtb', 'champ de recherche stable (pas de remontage)');
-  check(browser.querySelectorAll('.newtab-result').length >= 1, 'recherche du nouvel onglet');
-  click(browser.querySelector('.newtab-result'));
+  const backHome = [...browser.querySelectorAll('.site-nav button')].find((b2) => b2.textContent === 'Accueil');
+  click(backHome);
   await wait(160);
-  check(!!browser.querySelector('.proj-hero'), 'résultat ouvre la fiche projet');
-
-  /* le domaine réel du portfolio est reconnu dans la barre d'adresse */
-  setValue(browser.querySelector('.br-url input'), 'samoumegharba.com');
-  browser
-    .querySelector('.br-url')
-    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await wait(200);
-  check(
-    /samoumegharba\.com/.test(browser.querySelector('.br-url input')?.value || ''),
-    'barre d’adresse sur le nom de domaine'
-  );
-  check(!!browser.querySelector('.site-bar .site-nav'), 'accueil du site ouvert depuis le domaine');
-  /* l'ancienne adresse déployée reste reconnue */
-  setValue(browser.querySelector('.br-url input'), 'samoumegharba.vercel.app');
-  browser
-    .querySelector('.br-url')
-    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await wait(200);
-  check(!!browser.querySelector('.site-bar .site-nav'), 'adresse .vercel.app toujours reconnue');
+  check(!!browser.querySelector('.site-hero'), 'retour à l’accueil du site');
 
   log('\n9. Contact');
   const contact = $('.win.app-contact');
@@ -932,10 +897,14 @@ try {
   check(!$('.win.app-projects'), 'fenêtre fermée');
 
   log('\n15. Espaces de travail');
-  const ws2 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '2');
-  click(ws2);
-  await wait(100);
+  click($('.ws-pager .ws-add'));
+  await wait(120);
   check($$('.win').length === 0, 'bureau 2 vide');
+  check((($('.ws-btn.active') || {}).textContent || '').trim() === '2', 'bureau 2 créé par le bouton +');
+  check(
+    $$('.ws-pager .ws-btn').map((b) => b.textContent.trim()).join(',') === '1,2,+',
+    'pager : 1 et 2 une fois le second bureau créé'
+  );
   const ws1 = [...doc.querySelectorAll('.ws-btn')].find((b) => b.textContent.trim() === '1');
   click(ws1);
   await wait(100);

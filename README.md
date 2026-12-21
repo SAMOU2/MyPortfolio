@@ -81,7 +81,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV) + **recherche et navigation réelles** : la barre d'adresse accepte une URL ou un mot-clé, et tout part dans un vrai onglet (DuckDuckGo, sites externes). |
+| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV), **sans faux Chrome** : ni onglets, ni barre d'adresse — la page occupe toute la fenêtre et se parcourt avec le menu du site. Les liens externes s'ouvrent dans un vrai onglet. |
 | **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, le site vitrine, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
@@ -258,6 +258,10 @@ scripts/smoke-test.mjs   test de fumée jsdom
   « hors ligne ». L'uptime s'efface sous 1100 px ; sous 760 px le compteur, l'heure et la
   corbeille se resserrent pour tenir **sur une seule ligne** (le graphe reste visible) ;
   seul le chiffre s'efface sous 330 px.
+- **Identité affichée** : le panneau haut et l'invite du terminal montrent le **nom saisi à la
+  connexion**, jamais `utilisateur@hôte` du serveur ; le terminal n'affiche plus le nom d'hôte.
+- **Bureaux** : le sélecteur ne numérote que les bureaux **occupés** (plus celui affiché), et un
+  bouton **+** crée le suivant (jusqu'à 9).
 - **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
   flottante** (`public/assets/assistant-orb.png`) est ancrée au **bord droit**, à **25 % de la hauteur**,
   avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
@@ -290,10 +294,10 @@ scripts/smoke-test.mjs   test de fumée jsdom
 
 ### Nom de domaine
 
-Le nom de domaine affiché dans le navigateur (`samoumegharba.com`) vient de `profile.domain`, et
-l'adresse réellement déployée — utilisée par le bouton « Ouvrir », par la sonde réseau et par la
-documentation — de `profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une
-ligne** dans `src/os/data.js`.
+Le nom de domaine (`samoumegharba.com`) vient de `profile.domain`, et l'adresse réellement
+déployée — utilisée par les liens externes, la sonde réseau et la documentation — de
+`profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une ligne** dans
+`src/os/data.js`.
 
 ### Téléphones : paliers calés sur les formats réels
 
@@ -321,7 +325,8 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
   (`server/data/messages.jsonl`, ignoré par Git).
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
-  le verrouillage, les fenêtres, les espaces de travail, le nouvel onglet, l'import d'un
+  le verrouillage, les fenêtres, les espaces de travail (numérotés à la demande), le navigateur
+  sans onglets, l'import d'un
   média, les menus contextuels, l'import/suppression/restauration d'un fond d'écran, le recalage des
   fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans
