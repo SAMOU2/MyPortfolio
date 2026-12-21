@@ -41,9 +41,31 @@ export function cleanText(html) {
     .trim();
 }
 
+/* Bing renvoie « /ck/a?…&u=a1<base64url de l'URL réelle> » */
+function decodeBingLink(raw) {
+  if (!/bing\.com\/ck\//i.test(raw)) return '';
+  try {
+    const url = new URL(raw);
+    const target = url.searchParams.get('u') || '';
+    if (!target.startsWith('a1')) return '';
+    const b64 = target.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const decoded = Buffer.from(padded, 'base64').toString('utf8');
+    return /^https?:\/\//i.test(decoded) ? decoded : '';
+  } catch {
+    return '';
+  }
+}
+
 /* DuckDuckGo masque parfois les liens derrière « /l/?uddg=… » */
 function unwrapLink(href) {
-  const raw = String(href || '').trim();
+  /* les attributs HTML échappent les « & » : on les rétablit avant de lire */
+  const raw = String(href || '').trim().replace(/&amp;/g, '&');
+  const bing = decodeBingLink(raw);
+  if (bing) return bing;
+  /* redirection Bing illisible : on préfère ignorer le résultat que d'envoyer
+     le visiteur sur une URL de suivi */
+  if (/bing\.com\/ck\//i.test(raw)) return '';
   if (!raw) return '';
   const abs = raw.startsWith('//') ? 'https:' + raw : raw;
   if (!/^https?:/i.test(abs)) return '';
@@ -131,7 +153,7 @@ export function parseDuckDuckGo(html, limit = 12) {
     if (!title) continue;
     const snippet = block.match(/<a\b[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snippet ? cleanText(snippet[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snippet ? cleanText(snippet[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);
@@ -152,10 +174,40 @@ export function parseBing(html, limit = 12) {
       block.match(/<p[^>]*class="[^"]*b_lineclamp[^"]*"[^>]*>([\s\S]*?)<\/p>/i) ||
       block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);
+}
+
+/* ------------------------------------------------------------- bing (RSS) */
+/* https://www.bing.com/search?format=rss&q=… renvoie un flux XML propre,
+   beaucoup moins filtré que la page HTML depuis un centre de données. */
+export function parseRss(xml, limit = 12) {
+  const items = String(xml || '').split(/<item[\s>]/i).slice(1);
+  const pick = (block, tag) => {
+    const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
+    return m ? m[1] : '';
+  };
+  const strip = (v) =>
+    String(v || '')
+      .replace(/^<!\[CDATA\[/, '')
+      .replace(/\]\]>$/, '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  const out = [];
+  const seen = new Set();
+  for (const block of items) {
+    const url = unwrapLink(strip(pick(block, 'link')).trim());
+    const title = cleanText(strip(pick(block, 'title')));
+    if (!url || !title || seen.has(url)) continue;
+    const snippet = cleanText(strip(pick(block, 'description'))).slice(0, 260);
+    seen.add(url);
+    out.push({ url, title, host: hostOf(url), snippet });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 /* ----------------------------------------------------------------- yahoo */
@@ -172,7 +224,7 @@ export function parseYahoo(html, limit = 12) {
     if (!url || !title || seen.has(url)) continue;
     const snip = block.match(/<div[^>]*class="[^"]*compText[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
     seen.add(url);
-    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]).slice(0, 260) : '' });
     if (out.length >= limit) break;
   }
   return out.length ? out : parseGenericLinks(html, limit);
@@ -199,26 +251,40 @@ export function parseGenericLinks(html, limit = 12) {
 /* --------------------------------------------------------------- requête */
 /* du plus tolérant au moins tolérant : les centres de données se font souvent
    refuser par les moteurs, on essaie donc plusieurs points d'entrée */
+const FORM = { 'content-type': 'application/x-www-form-urlencoded' };
 const ENGINES = [
   {
+    /* POST : la version POST est bien moins filtrée que le GET depuis une IP
+       de centre de données (le GET répond 202 « anomaly ») */
+    name: 'DuckDuckGo',
+    method: 'POST',
+    url: () => 'https://html.duckduckgo.com/html/',
+    headers: FORM,
+    body: (q) => 'q=' + encodeURIComponent(q) + '&kl=fr-fr',
+    parse: parseDuckDuckGo
+  },
+  {
+    name: 'Bing RSS',
+    url: (q) => 'https://www.bing.com/search?format=rss&q=' + encodeURIComponent(q),
+    parse: parseRss
+  },
+  {
     name: 'DuckDuckGo Lite',
-    url: (q) => 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q),
+    method: 'POST',
+    url: () => 'https://lite.duckduckgo.com/lite/',
+    headers: FORM,
+    body: (q) => 'q=' + encodeURIComponent(q) + '&kl=fr-fr',
     parse: parseDuckDuckGoLite
   },
   {
-    name: 'Bing',
-    url: (q) => 'https://www.bing.com/search?q=' + encodeURIComponent(q) + '&setlang=fr',
-    parse: parseBing
-  },
-  {
     name: 'Yahoo',
-    url: (q) => 'https://search.yahoo.com/search?p=' + encodeURIComponent(q),
+    url: (q) => 'https://fr.search.yahoo.com/search?p=' + encodeURIComponent(q),
     parse: parseYahoo
   },
   {
-    name: 'DuckDuckGo',
-    url: (q) => 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q),
-    parse: parseDuckDuckGo
+    name: 'Bing',
+    url: (q) => 'https://www.bing.com/search?q=' + encodeURIComponent(q),
+    parse: parseBing
   }
 ];
 
@@ -228,11 +294,14 @@ async function fetchEngine(engine, query, limit, timeout) {
   try {
     const res = await fetch(engine.url(query), {
       signal: ctrl.signal,
+      method: engine.method || 'GET',
       headers: {
         'user-agent': UA,
-        accept: 'text/html,application/xhtml+xml',
-        'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8'
-      }
+        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8',
+        ...(engine.headers || {})
+      },
+      ...(engine.body ? { body: engine.body(query) } : {})
     });
     const html = await res.text();
     const results = engine.parse(html, limit);
@@ -244,7 +313,7 @@ async function fetchEngine(engine, query, limit, timeout) {
   }
 }
 
-export async function searchWeb(query, { limit = 12, timeout = 6000, budget = 24000 } = {}) {
+export async function searchWeb(query, { limit = 12, timeout = 8000, budget = 25000 } = {}) {
   const q = String(query || '').trim();
   if (!q) return { ok: false, error: 'Requête vide.', results: [] };
   const startedAt = Date.now();
@@ -258,7 +327,7 @@ export async function searchWeb(query, { limit = 12, timeout = 6000, budget = 24
     if (triedResult.ok) {
       return { ok: true, source: engine.name, results: triedResult.results };
     }
-    tried.push(`${engine.name} (${triedResult.status || 'réseau'})`);
+    tried.push(`${engine.name} (${triedResult.status || 'injoignable'})`);
   }
   return {
     ok: false,
