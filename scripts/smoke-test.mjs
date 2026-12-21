@@ -1305,7 +1305,11 @@ try {
     return null;
   };
   const photo = jpegSize(fs.readFileSync('public/assets/samuel.jpg'));
-  check(!!photo && photo.h > photo.w, `photo de profil en portrait complet (${photo?.w}×${photo?.h})`);
+  /* la photo d'origine de Samuel (480 × 480) — pas une autre image */
+  check(
+    !!photo && photo.w === 480 && photo.h === 480,
+    `photo de profil d'origine conservée (${photo?.w}×${photo?.h})`
+  );
   check(
     /\.wel-avatar img \{[^}]*object-fit: contain/.test(css),
     'Bienvenue affiche la photo entière (aucun rognage)'
