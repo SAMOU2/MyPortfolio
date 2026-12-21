@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo } from '../server/search.js';
+import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
 import fs from 'node:fs';
 
@@ -387,14 +387,14 @@ try {
   );
   check(!$('.greet-char'), 'accueil : plus de lettres animées invisibles');
   check(!$('.win.app-browser .bw-note'), 'navigateur : note retirée');
-  check(await waitFor(() => !!$('.skeleton'), 4000), 'écran squelette après l’accueil');
-  check(!$('.desktop'), 'le bureau attend la fin du squelette');
+  check(await waitFor(() => !!$('.skeleton'), 4000), 'écran de chargement après l’accueil');
+  check(!$('.desktop'), 'le bureau attend la fin du chargement');
   check(
-    !!$('.skeleton .sk-win') && $$('.skeleton .sk-icon').length === 9,
-    'squelette : forme du bureau (barres, icônes, fenêtre)'
+    !!$('.skeleton .sk-ring') && !$('.skeleton .sk-icon') && !$('.skeleton .sk-win'),
+    'chargement minimal : un anneau, aucun bloc gris'
   );
   check(await waitFor(() => !!$('.desktop'), 5000), 'bureau affiché');
-  check(!$('.skeleton'), 'squelette refermé');
+  check(!$('.skeleton'), 'chargement refermé');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
   check(
@@ -835,6 +835,13 @@ try {
     const yahoo = `<div class="dd algo algo-sr"><h3 class="title"><a href="https://r.search.yahoo.com/_ylt=x/RU=https%3a%2f%2fexample.com%2fpage/RK=2">Exemple de page</a></h3><div class="compText aAbs"><p>Un extrait lisible.</p></div></div>`;
     const yahooResults = parseYahoo(yahoo);
     check(yahooResults.length === 1 && yahooResults[0].url === 'https://example.com/page', 'analyse Yahoo : lien RU décodé');
+
+    /* Bing en RSS : flux XML, bien moins filtré qu'une page HTML */
+    const rss = `<?xml version="1.0"?><rss><channel><item><title>Ghidra &amp; co</title><link>https://ghidra-sre.org/</link><description><![CDATA[Le framework <b>Ghidra</b>.]]></description></item><item><title>GitHub</title><link>https://github.com/NationalSecurityAgency/ghidra</link><description>Dépôt officiel</description></item></channel></rss>`;
+    const rssResults = parseRss(rss);
+    check(rssResults.length === 2, 'analyse Bing RSS : deux résultats');
+    check(rssResults[0].host === 'ghidra-sre.org' && rssResults[0].title === 'Ghidra & co', 'analyse Bing RSS : titre et domaine');
+    check(/framework Ghidra/.test(rssResults[0].snippet), 'analyse Bing RSS : CDATA nettoyée');
   }
 
   /* GIF sans bloc de boucle : réparé pour que l'animation ne se fige pas */
@@ -855,6 +862,12 @@ try {
     check(ensureGifLoopBytes(new Uint8Array(oeuf)).length === oeuf.length, 'GIF déjà bouclé : inchangé');
   }
 
+  {
+    /* la requête DuckDuckGo part en POST : le GET renvoie 202 « anomaly » */
+    const searchSrc = fs.readFileSync('server/search.js', 'utf8');
+    check(/name: 'DuckDuckGo',[\s\S]{0,160}?method: 'POST'/.test(searchSrc), 'recherche : DuckDuckGo interrogé en POST');
+    check(/format=rss/.test(searchSrc), 'recherche : Bing RSS essayé');
+  }
   const mediaSrc2 = fs.readFileSync('src/os/media.js', 'utf8');
   check(mediaSrc2.includes('ensureGifLoopBytes'), 'import d’un GIF : boucle vérifiée avant envoi');
   const desktopSrc = fs.readFileSync('src/components/Desktop.jsx', 'utf8');
