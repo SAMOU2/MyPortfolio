@@ -413,6 +413,12 @@ try {
     !!$('.skeleton .sk-ring') && !$('.skeleton .sk-icon') && !$('.skeleton .sk-win'),
     'chargement minimal : un anneau, aucun bloc gris'
   );
+  check(
+    !$('.skeleton .sk-label') &&
+      !/Chargement de l’interface/.test($('.skeleton')?.textContent || '') &&
+      !($('.skeleton')?.textContent || '').trim(),
+    'chargement silencieux : aucun mot à l’écran'
+  );
   check(await waitFor(() => !!$('.desktop'), 5000), 'bureau affiché');
   check(!$('.skeleton'), 'chargement refermé');
   check(!$('.greeting'), 'accueil refermé');

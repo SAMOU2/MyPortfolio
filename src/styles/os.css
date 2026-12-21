@@ -2678,17 +2678,8 @@ kbd {
   animation: skSpin 0.9s linear infinite;
 }
 @keyframes skSpin { to { transform: rotate(360deg); } }
-.sk-label {
-  font-size: 11.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #8ea3ab;
-  animation: skFade 1.6s ease-in-out infinite;
-}
-@keyframes skFade { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .sk-ring { animation: none; border-top-color: rgba(255, 255, 255, 0.12); border-left-color: var(--accent); }
-  .sk-label { animation: none; opacity: 0.85; }
 }
 
 /* ==========================================================================
