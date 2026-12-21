@@ -24,8 +24,7 @@ export default function ImageViewer({ win }) {
         <span className="ed-spacer" />
         <span className="iv-size">{title}</span>
         <button className="btn btn-sm" onClick={() => os.openExternal(src)}>
-          <Icon name="external" /> Ouvrir
-        </button>
+          <Icon name="external" />{t('Ouvrir')}</button>
       </div>
       <div className="iv-stage">
         <img

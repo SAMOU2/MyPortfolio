@@ -58,7 +58,7 @@ export default function Contact({ win }) {
           <li>
             <span className="ct-ico"><Icon name="mail" /></span>
             <div>
-              <b>E-mail</b>
+              <b>{t('E-mail')}</b>
               <a href={'mailto:' + profile.email}>{profile.email}</a>
               <small>{profile.email2}</small>
             </div>
@@ -113,13 +113,12 @@ export default function Contact({ win }) {
         {state === 'sent' ? (
           <div className="ct-success">
             <span className="ct-success-ico"><Icon name="check" /></span>
-            <h3>Message envoyé</h3>
+            <h3>{t('Message envoyé')}</h3>
             <p>{sent}</p>
             <div className="ct-success-actions">
               <button className="btn btn-primary" onClick={() => setState('idle')}>{t('Nouveau message')}</button>
               <a className="btn btn-ghost" href={'mailto:' + profile.email}>
-                <Icon name="mail" /> Écrire un e-mail
-              </a>
+                <Icon name="mail" />{t('Écrire un e-mail')}</a>
             </div>
             <small>{t('Le message a été transmis au service de Samou Megharba.')}</small>
           </div>
@@ -140,7 +139,7 @@ export default function Contact({ win }) {
               />
             </label>
             <label className="field">
-              <span>E-mail</span>
+              <span>{t('E-mail')}</span>
               <input
                 type="email"
                 value={form.email}

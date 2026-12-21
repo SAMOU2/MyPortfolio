@@ -172,7 +172,7 @@ export default function TopPanel() {
         setCtx({ x: e.clientX, y: e.clientY });
       }}
     >
-      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title={t('Menu principal')} aria-label="Menu principal">
+      <button className="brand-btn" onClick={(e) => toggle('apps', e)} title={t('Menu principal')} aria-label={t('Menu principal')}>
         <img src="/assets/samuel-circle-64.png" alt="" />
       </button>
 
@@ -239,7 +239,7 @@ export default function TopPanel() {
           </button>
           <button
             className={'tray-btn' + (panel === 'vol' ? ' active' : '')}
-            title="Volume"
+            title={t('Volume')}
             onClick={(e) => toggle('vol', e)}
           >
             <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
@@ -443,10 +443,10 @@ export default function TopPanel() {
             <Icon name="clock" /> <span>Suspendre</span>
           </button>
           <button className="drop-row" onClick={() => { setPanel(null); os.restart(); }}>
-            <Icon name="restart" /> <span>Redémarrer</span>
+            <Icon name="restart" /> <span>{t('Redémarrer')}</span>
           </button>
           <button className="drop-row danger" onClick={() => { setPanel(null); os.powerOff(); }}>
-            <Icon name="power" /> <span>Éteindre</span>
+            <Icon name="power" /> <span>{t('Éteindre')}</span>
           </button>
         </div>
       )}
@@ -454,7 +454,7 @@ export default function TopPanel() {
       {panel === 'notif' && (
         <div className="panel-drop tray-drop notif-drop">
           <div className="drop-head">
-            <strong>Notifications</strong>
+            <strong>{t('Notifications')}</strong>
             <button className="link-btn" onClick={os.clearNotifications}>{t('Tout effacer')}</button>
           </div>
           <div className="notif-list">
@@ -523,7 +523,7 @@ export default function TopPanel() {
             value={muted ? 0 : volume}
             style={{ '--val': muted ? 0 : volume }}
             onChange={(e) => setVolume(e.target.value)}
-            aria-label="Volume"
+            aria-label={t('Volume')}
           />
           <button className="drop-row" onClick={() => setMuted((m) => !m)}>
             <Icon name={muted ? 'volume' : 'mute'} />
@@ -629,21 +629,21 @@ export default function TopPanel() {
                 <Icon name="eye" />
               </span>
               <span className="cc-txt">
-                <b>Veilleuse</b>
+                <b>{t('Veilleuse')}</b>
                 <small>{os.prefs.nightLight ? 'Activée' : 'Désactivée'}</small>
               </span>
             </button>
           </div>
 
           <div className="cc-quick">
-            <button className="cc-quick-btn" onClick={() => openApp('terminal')} title="Ouvrir le terminal">
+            <button className="cc-quick-btn" onClick={() => openApp('terminal')} title={t('Ouvrir le terminal')}>
               <Icon name="terminal" />
               <span>Terminal</span>
             </button>
             <button
               className="cc-quick-btn"
               onClick={() => openApp('files', { path: '/home/samuel' })}
-              title="Ouvrir les fichiers"
+              title={t('Ouvrir les fichiers')}
             >
               <Icon name="folder" />
               <span>Fichiers</span>
@@ -672,7 +672,7 @@ export default function TopPanel() {
                 value={os.prefs.brightness ?? 100}
                 style={{ '--val': os.prefs.brightness ?? 100 }}
                 onChange={(e) => os.setPrefs({ brightness: Number(e.target.value) })}
-                aria-label="Luminosité"
+                aria-label={t('Luminosité')}
               />
             </div>
           </div>
@@ -691,7 +691,7 @@ export default function TopPanel() {
                 value={muted ? 0 : volume}
                 style={{ '--val': muted ? 0 : volume }}
                 onChange={(e) => setVolume(e.target.value)}
-                aria-label="Volume"
+                aria-label={t('Volume')}
               />
             </div>
             <div className="cc-dev">
@@ -732,7 +732,7 @@ export default function TopPanel() {
                   onClick={() => os.setPrefs({ powerMode: m.id })}
                   aria-pressed={powerMode === m.id}
                 >
-                  {m.label}
+                  {t(m.label)}
                 </button>
               ))}
             </div>
@@ -745,11 +745,9 @@ export default function TopPanel() {
             <button className="btn btn-sm btn-ghost" onClick={() => openApp('settings')}>
               <Icon name="gear" />{t('Plus de réglages')}</button>
             <button className="btn btn-sm btn-ghost" onClick={() => { setPanel(null); os.lock(); }}>
-              <Icon name="lock" /> Verrouiller
-            </button>
+              <Icon name="lock" />{t('Verrouiller')}</button>
             <button className="btn btn-sm btn-ghost" onClick={() => { setPanel(null); os.powerOff(); }}>
-              <Icon name="power" /> Éteindre
-            </button>
+              <Icon name="power" />{t('Éteindre')}</button>
           </div>
         </div>
       )}
@@ -757,16 +755,16 @@ export default function TopPanel() {
       {panel === 'power' && (
         <div className="panel-drop tray-drop power-drop">
           <button className="drop-row" onClick={() => { setPanel(null); os.lock(); }}>
-            <Icon name="lock" /> <span>Verrouiller</span>
+            <Icon name="lock" /> <span>{t('Verrouiller')}</span>
           </button>
           <button className="drop-row" onClick={() => { setPanel(null); os.sleep(); }}>
             <Icon name="clock" /> <span>Suspendre</span>
           </button>
           <button className="drop-row" onClick={() => { setPanel(null); os.restart(); }}>
-            <Icon name="restart" /> <span>Redémarrer</span>
+            <Icon name="restart" /> <span>{t('Redémarrer')}</span>
           </button>
           <button className="drop-row danger" onClick={() => { setPanel(null); os.powerOff(); }}>
-            <Icon name="power" /> <span>Éteindre</span>
+            <Icon name="power" /> <span>{t('Éteindre')}</span>
           </button>
         </div>
       )}

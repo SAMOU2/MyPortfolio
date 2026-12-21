@@ -231,8 +231,7 @@ export default function Media({ win }) {
                 dans <b>Vidéos</b>, <b>Musique</b> ou <b>Images</b>.
               </p>
               <button className="btn btn-primary" onClick={() => inputRef.current?.click()}>
-                <Icon name="upload" /> Importer un média
-              </button>
+                <Icon name="upload" />{t('Importer un média')}</button>
             </div>
           ) : current.kind === 'video' ? (
             <video
@@ -296,8 +295,7 @@ export default function Media({ win }) {
                     : 'Le format ou le codec n’est pas pris en charge. Essayez MP4 (H.264), WebM, MP3, OGG ou WAV.'}
                 </span>
                 <button className="btn btn-sm btn-ghost" onClick={() => setAttempt((a) => a + 1)}>
-                  <Icon name="refresh" /> Réessayer
-                </button>
+                  <Icon name="refresh" />{t('Réessayer')}</button>
               </div>
             </div>
           )}
@@ -331,7 +329,7 @@ export default function Media({ win }) {
                       </small>
                     </span>
                   </button>
-                  <button className="media-item-del" onClick={() => remove(item)} title="Supprimer">
+                  <button className="media-item-del" onClick={() => remove(item)} title={t('Supprimer')}>
                     <Icon name="trash" />
                   </button>
                 </li>

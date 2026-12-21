@@ -67,7 +67,7 @@ export default function SystemApp({ win }) {
         <div className="sys-title">
           <span className="sys-ico"><Icon name="chart" /></span>
           <div>
-            <h2>Moniteur système</h2>
+            <h2>{t('Moniteur système')}</h2>
           </div>
         </div>
       </header>
@@ -100,7 +100,7 @@ export default function SystemApp({ win }) {
           <h3><Icon name="cpu" />{t('Ressources mesurées')}</h3>
           <div className="meters">
             <div className="meter">
-              <div className="meter-head"><span>Processeur</span><b>{cpuPercent} %</b></div>
+              <div className="meter-head"><span>{t('Processeur')}</span><b>{cpuPercent} %</b></div>
               <div className="meter-bar"><i style={{ width: cpuPercent + '%' }} /></div>
               <small>
                 {host ? `${host.cpu.model} · ${coreCount} cœurs · charge ${host.cpu.load.join(' / ')}` : hostError || '—'}
@@ -154,13 +154,13 @@ export default function SystemApp({ win }) {
           <h3><Icon name="monitor" />{t('Informations système')}</h3>
           <dl className="sys-info">
             <div>
-              <dt>Serveur (hôte)</dt>
+              <dt>{t('Serveur (hôte)')}</dt>
               <dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd>
             </div>
             <div><dt>Système</dt><dd>{host ? host.host.distro : '—'}</dd></div>
-            <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
+            <div><dt>{t('Noyau')}</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
             <div><dt>Shell</dt><dd>{host ? host.host.shell : '—'}</dd></div>
-            <div><dt>Processeur</dt><dd>{host ? host.cpu.model : '—'}</dd></div>
+            <div><dt>{t('Processeur')}</dt><dd>{host ? host.cpu.model : '—'}</dd></div>
             <div><dt>Mémoire</dt><dd>{host ? `${bytes(host.memory.total)} · ${coreCount} cœurs` : '—'}</dd></div>
             <div>
               <dt>Réseau</dt>
@@ -189,10 +189,10 @@ export default function SystemApp({ win }) {
         </section>
 
         <section className="sys-panel">
-          <h3><Icon name="user" /> Votre machine (visiteur)</h3>
+          <h3><Icon name="user" />{t('Votre machine (visiteur)')}</h3>
           <dl className="sys-info">
             <div>
-              <dt>Utilisateur</dt>
+              <dt>{t('Utilisateur')}</dt>
               <dd>{visitor || '—'}</dd>
             </div>
             <div>
@@ -204,7 +204,7 @@ export default function SystemApp({ win }) {
               <dd>{client ? [client.browser, client.browserVersion].filter(Boolean).join(' ') || '—' : '—'}</dd>
             </div>
             <div>
-              <dt>Écran</dt>
+              <dt>{t('Écran')}</dt>
               <dd>
                 {client && client.screen
                   ? `${client.screen.width}×${client.screen.height} px · densité ${client.screen.dpr}`
@@ -212,7 +212,7 @@ export default function SystemApp({ win }) {
               </dd>
             </div>
             <div>
-              <dt>Cœurs logiques</dt>
+              <dt>{t('Cœurs logiques')}</dt>
               <dd>{client && client.cores ? client.cores : 'non exposés'}</dd>
             </div>
             <div>
@@ -224,7 +224,7 @@ export default function SystemApp({ win }) {
               <dd>{client && client.timezone ? client.timezone : '—'}</dd>
             </div>
             <div>
-              <dt>Langues</dt>
+              <dt>{t('Langues')}</dt>
               <dd>{client && client.languages.length ? client.languages.join(' · ') : '—'}</dd>
             </div>
           </dl>
@@ -256,8 +256,7 @@ export default function SystemApp({ win }) {
           </div>
           <div className="sys-actions">
             <button className="btn btn-sm btn-primary" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
-              <Icon name="terminal" /> Ouvrir le terminal
-            </button>
+              <Icon name="terminal" />{t('Ouvrir le terminal')}</button>
             <button className="btn btn-sm btn-ghost" onClick={() => os.openApp('network')}>
               <Icon name="network" /> Réseau
             </button>

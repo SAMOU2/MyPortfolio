@@ -184,8 +184,8 @@ export default function Window({ win }) {
         <div className="win-extra">
         </div>
         <div className="win-ctls">
-          <button className="ctl min" title="Réduire" onClick={() => os.minimizeWindow(win.id)} />
-          <button className="ctl max" title="Agrandir" onClick={() => os.toggleMaximize(win.id)} />
+          <button className="ctl min" title={t('Réduire')} onClick={() => os.minimizeWindow(win.id)} />
+          <button className="ctl max" title={t('Agrandir')} onClick={() => os.toggleMaximize(win.id)} />
           <button className="ctl close" title={t('Fermer')} onClick={() => os.closeWindow(win.id)} />
         </div>
       </header>
@@ -198,7 +198,7 @@ export default function Window({ win }) {
                 className={'win-menu-item' + (menuIndex === i ? ' open' : '')}
                 onClick={() => setMenuIndex(menuIndex === i ? null : i)}
               >
-                {m.label}
+                {t(m.label)}
               </button>
               {menuIndex === i && (
                 <div className="app-menu">
@@ -212,7 +212,7 @@ export default function Window({ win }) {
                         disabled={item.disabled}
                         onClick={() => runItem(item)}
                       >
-                        <span>{item.label}</span>
+                        <span>{t(item.label)}</span>
                         {item.shortcut && <kbd>{item.shortcut}</kbd>}
                       </button>
                     )

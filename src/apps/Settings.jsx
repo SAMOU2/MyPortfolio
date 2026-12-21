@@ -137,7 +137,7 @@ export default function Settings({ win }) {
         {section === 'appearance' && (
           <>
             <header className="set-head">
-              <h2>Thème global</h2>
+              <h2>{t('Thème global')}</h2>
               <p>{t('Choisissez l’apparence du bureau. Le thème s’applique immédiatement.')}</p>
             </header>
             <div className="theme-grid">
@@ -188,7 +188,7 @@ export default function Settings({ win }) {
         {section === 'wallpaper' && (
           <>
             <header className="set-head">
-              <h2>Fond d’écran</h2>
+              <h2>{t('Fond d’écran')}</h2>
               <p>{t('Sélectionnez un fond pour le bureau, ou importez votre propre image.')}</p>
             </header>
 
@@ -282,14 +282,14 @@ export default function Settings({ win }) {
             )}
 
             <div className="set-block">
-              <h3>Couleurs d’accent</h3>
+              <h3>{t('Couleurs d’accent')}</h3>
               <div className="set-row">
-                <span className="set-key">Accent principal</span>
+                <span className="set-key">{t('Accent principal')}</span>
                 <span className="swatch" style={{ background: 'var(--accent)' }} />
                 <span className="set-val">var(--accent)</span>
               </div>
               <div className="set-row">
-                <span className="set-key">Accent secondaire</span>
+                <span className="set-key">{t('Accent secondaire')}</span>
                 <span className="swatch" style={{ background: 'var(--accent-2)' }} />
                 <span className="set-val">var(--accent-2)</span>
               </div>
@@ -314,7 +314,7 @@ export default function Settings({ win }) {
               </div>
               <div className="set-row toggle">
                 <span>
-                  <b>Animations</b>
+                  <b>{t('Animations')}</b>
                   <small>{t('Transitions des fenêtres et effets visuels')}</small>
                 </span>
                 <Toggle on={prefs.animations} onClick={() => setPrefs({ animations: !prefs.animations })} />
@@ -468,16 +468,16 @@ export default function Settings({ win }) {
         {section === 'about' && (
           <>
             <header className="set-head">
-              <h2>À propos</h2>
+              <h2>{t('À propos')}</h2>
               <p>{t('Informations sur la session et sur ce portfolio.')}</p>
             </header>
             <div className="set-block">
               <dl className="sys-info">
                 <div><dt>Distribution</dt><dd>{host ? host.host.distro : '—'}</dd></div>
-                <div><dt>Noyau</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
-                <div><dt>Hôte</dt><dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd></div>
+                <div><dt>{t('Noyau')}</dt><dd>{host ? `${host.host.kernel} · ${host.host.arch}` : '—'}</dd></div>
+                <div><dt>{t('Hôte')}</dt><dd>{host ? `${host.host.user}@${host.host.hostname}` : '—'}</dd></div>
                 <div><dt>Shell</dt><dd>{host ? host.host.shell : '—'}</dd></div>
-                <div><dt>Processeur</dt><dd>{host ? `${host.cpu.model} (${host.cpu.cores})` : '—'}</dd></div>
+                <div><dt>{t('Processeur')}</dt><dd>{host ? `${host.cpu.model} (${host.cpu.cores})` : '—'}</dd></div>
                 <div><dt>Mémoire</dt><dd>{host ? `${bytes(host.memory.used)} / ${bytes(host.memory.total)}` : '—'}</dd></div>
                 <div><dt>Disque</dt><dd>{host ? `${bytes(host.disk.used)} / ${bytes(host.disk.total)}` : '—'}</dd></div>
               </dl>

@@ -155,7 +155,7 @@ export default function CalendarDrop({ onClose }) {
               type="time"
               value={eventForm.time}
               onChange={(e) => setEventForm((f) => ({ ...f, time: e.target.value }))}
-              aria-label="Heure"
+              aria-label={t('Heure')}
             />
             <button className="btn btn-sm" type="submit">Ajouter</button>
           </form>

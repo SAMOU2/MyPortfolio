@@ -110,8 +110,7 @@ export default function Network({ win }) {
                 {h.ok ? h.ms + ' ms' : testing ? '…' : 'échec'}
               </span>
               <button className="btn btn-sm btn-ghost" onClick={() => os.openExternal(h.url)}>
-                <Icon name="external" /> Ouvrir
-              </button>
+                <Icon name="external" />{t('Ouvrir')}</button>
             </div>
           ))}
           {!results.length && (
@@ -164,8 +163,7 @@ export default function Network({ win }) {
               <Icon name="mail" /> {profile.email}
             </button>
             <button className="link-btn" onClick={() => os.openApp('contact')}>
-              <Icon name="contact" /> Formulaire de contact
-            </button>
+              <Icon name="contact" />{t('Formulaire de contact')}</button>
             <button className="link-btn" onClick={() => os.openApp('terminal', { cwd: '/home/samuel' })}>
               <Icon name="terminal" />{t('Terminal réseau (ip, ping, nmap)')}</button>
           </div>

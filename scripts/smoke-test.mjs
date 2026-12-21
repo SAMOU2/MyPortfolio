@@ -2057,7 +2057,7 @@ try {
   const sysSrc = fs.readFileSync('src/apps/System.jsx', 'utf8');
   check(sysSrc.includes('Votre machine (visiteur)'), 'moniteur : section de la machine du visiteur');
   check(sysSrc.includes('getClient()'), 'moniteur : lecture réelle du navigateur');
-  check(sysSrc.includes('getUserName()') && sysSrc.includes('<dt>Utilisateur</dt>'), 'moniteur : nom saisi à la connexion');
+  check(sysSrc.includes('getUserName()') && (sysSrc.includes('<dt>{t(\'Utilisateur\')}</dt>') || sysSrc.includes('<dt>Utilisateur</dt>')), 'moniteur : nom saisi à la connexion');
   const panelSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
   check(!panelSrc.includes('user-tag'), 'étiquette samuel@parrot retirée');
   const topSrc = fs.readFileSync('src/components/TopPanel.jsx', 'utf8');
