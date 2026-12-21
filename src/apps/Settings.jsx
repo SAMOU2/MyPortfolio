@@ -362,16 +362,16 @@ export default function Settings({ win }) {
             <header className="set-head">
               <h2>{t('Animations')}</h2>
               <p>
-                {t('Effet « génie » des fenêtres, repris du module MacOS Minimize Animation : la fenêtre s’étire vers la barre inférieure puis s’y effondre.')}
+                {t('Réduction animée : la fenêtre entière rétrécit vers son bouton de la barre inférieure, avec un léger fondu, puis revient en place à la restauration.')}
               </p>
             </header>
             <div className="set-block">
               <h3>{t('Réduction et restauration')}</h3>
               <div className="set-row toggle">
                 <span>
-                  <b>{t('Animation « génie »')}</b>
+                  <b>{t('Réduction animée')}</b>
                   <small>
-                    {t('Réduire une fenêtre la fait glisser et se comprimer vers son bouton de la barre inférieure ; la restaurer rejoue l’inverse.')}
+                    {t('Réduire une fenêtre la fait rétrécir vers son bouton de la barre inférieure, sans jamais la découper ; la restaurer rejoue l’inverse.')}
                   </small>
                 </span>
                 <Toggle

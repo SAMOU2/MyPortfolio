@@ -305,12 +305,12 @@ EN['secteur'] = 'AC';
 
 /* --- animations des fenêtres (« génie ») --- */
 EN['Animations'] = 'Animations';
-EN['Effet « génie » des fenêtres, repris du module MacOS Minimize Animation : la fenêtre s’étire vers la barre inférieure puis s’y effondre.'] =
-  'Window “genie” effect, taken from the MacOS Minimize Animation module: the window stretches down to the bottom bar and collapses into it.';
+EN['Réduction animée : la fenêtre entière rétrécit vers son bouton de la barre inférieure, avec un léger fondu, puis revient en place à la restauration.'] =
+  'Animated minimise: the whole window shrinks toward its bottom-bar button with a light fade, then returns to its place when restored.';
 EN['Réduction et restauration'] = 'Minimise and restore';
-EN['Animation « génie »'] = '“Genie” animation';
-EN['Réduire une fenêtre la fait glisser et se comprimer vers son bouton de la barre inférieure ; la restaurer rejoue l’inverse.'] =
-  'Minimising a window slides and squeezes it into its bottom-bar button; restoring plays it backwards.';
+EN['Réduction animée'] = 'Animated minimise';
+EN['Réduire une fenêtre la fait rétrécir vers son bouton de la barre inférieure, sans jamais la découper ; la restaurer rejoue l’inverse.'] =
+  'Minimising a window shrinks it toward its bottom-bar button, never clipping it; restoring plays it backwards.';
 EN['Durée'] = 'Duration';
 EN['Temps de la réduction et de la restauration.'] = 'Time taken by the minimise and the restore.';
 EN['Fermeture'] = 'Close';

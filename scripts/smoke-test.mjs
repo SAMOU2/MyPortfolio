@@ -1214,6 +1214,28 @@ try {
   click(task);
   await wait(120);
   check(!target.className.includes('minimized'), 'fenêtre restaurée');
+
+  /* Clics rapides réduire/restaurer : aucun état bloqué, géométrie intacte. */
+  const geomOf = () =>
+    `${target.style.left}|${target.style.top}|${target.style.width}|${target.style.height}`;
+  const geomBefore = geomOf();
+  const taskBtn = () =>
+    [...doc.querySelectorAll('.task')].find((b) => b.textContent.trim().startsWith('Projets'));
+  for (let i = 0; i < 5; i++) {
+    click(target.querySelector('.ctl.min'));
+    await wait(30);
+    click(taskBtn());
+    await wait(30);
+  }
+  await wait(400);
+  check(
+    !target.className.includes('minimized'),
+    'clics rapides réduire/restaurer : fenêtre restaurée, pas bloquée'
+  );
+  check(
+    !target.style.transform && geomOf() === geomBefore,
+    'clics rapides : position et taille inchangées (aucune transformation résiduelle)'
+  );
   click(target.querySelector('.ctl.max'));
   await wait(80);
   check(target.className.includes('max'), 'fenêtre agrandie');
@@ -1971,38 +1993,71 @@ try {
     }
   }
 
-  log('\n22k. Animation « génie » (module MacOS Minimize Animation)');
+  log('\n22k. Réduction des fenêtres (animation)');
 
-  /* Géométrie pure : la fenêtre s'étire vers la barre, puis s'y effondre. */
+  /* Géométrie pure : la fenêtre ENTIÈRE rétrécit vers son bouton, à l'échelle. */
   const gFrom = { x: 120, y: 80, w: 720, h: 480 };
   const gTo = { x: 600, y: 690, w: 40, h: 30 };
   const frames = genieFrames(gFrom, gTo);
-  check(frames.length >= 12 && frames[0].offset === 0, 'génie : images-clés générées');
+  check(frames.length >= 12 && frames[0].offset === 0, 'fenêtres : images-clés générées');
   check(
     /translate3d\(0px, 0px, 0\) scale\(1, 1\)/.test(frames[0].transform),
-    'génie : première image = fenêtre entière'
+    'fenêtres : première image = fenêtre entière, place exacte'
   );
   check(
     frames.every((f, i) => i === 0 || f.offset > frames[i - 1].offset),
-    'génie : progression strictement croissante'
+    'fenêtres : progression strictement croissante'
   );
-  check(frames.every((f) => /^polygon\(/.test(f.clipPath)), 'génie : silhouette en entonnoir');
+  /* Aucun découpage : ni clip-path, ni masque, sur AUCUNE image. */
+  check(
+    frames.every(
+      (f) =>
+        f.clipPath === undefined &&
+        f.mask === undefined &&
+        f.maskImage === undefined &&
+        f.webkitMaskImage === undefined &&
+        f.clipPath === undefined
+    ),
+    'fenêtres : aucun clip-path ni masque (fenêtre jamais tronquée)'
+  );
+  check(
+    frames.every((f) => !/clip|polygon|inset/i.test(String(f.transform))),
+    'fenêtres : la transformation seule décrit le mouvement'
+  );
+
+  const parseFrame = (f) => {
+    const m = /translate3d\(([-\d.]+)px, ([-\d.]+)px, 0\) scale\(([\d.]+), ([\d.]+)\)/.exec(
+      f.transform
+    );
+    return m ? m.slice(1).map(Number) : null;
+  };
+  const lastT = parseFrame(frames[frames.length - 1]);
   const gLast = frames[frames.length - 1];
-  const gScale = Number(/scale\(([\d.]+),/.exec(gLast.transform)[1]);
-  check(gLast.offset === 1 && gLast.opacity === 0, 'génie : la fenêtre s’éteint dans son bouton');
-  check(gScale > 0 && gScale < 0.1, 'génie : largeur écrasée à la taille du bouton');
-  const gMid = genieBox(gFrom, gTo, 0.15);
-  check(gMid.h > gFrom.h && gMid.y === gFrom.y, 'génie : étirement vers la barre avant l’effondrement');
+  const lastCx = gFrom.x + lastT[0] + (gFrom.w * lastT[2]) / 2;
+  const lastCy = gFrom.y + lastT[1] + (gFrom.h * lastT[3]) / 2;
+  check(
+    Math.abs(lastCx - (gTo.x + gTo.w / 2)) < 1 && Math.abs(lastCy - (gTo.y + gTo.h / 2)) < 1,
+    'fenêtres : la fenêtre finit centrée sur son bouton'
+  );
+  check(lastT[2] === lastT[3], 'fenêtres : rétrécissement homothétique (contenu non écrasé)');
+  check(gLast.opacity === 0 && frames[0].opacity === 1, 'fenêtres : fondu léger en fin de course');
+
+  const gMid = genieBox(gFrom, gTo, 0.5);
+  check(
+    gMid.w < gFrom.w && gMid.h < gFrom.h && Math.abs(gMid.w / gMid.h - gFrom.w / gFrom.h) < 0.01,
+    'fenêtres : la fenêtre rétrécit en gardant ses proportions'
+  );
   const gBack = reverseFrames(frames);
   check(
     gBack[0].offset === 0 && gBack[0].transform === gLast.transform,
-    'génie : restauration = réduction inversée'
+    'fenêtres : restauration = réduction inversée'
   );
   check(
     genieDuration({ genieMs: 5000 }) === GENIE_RANGE.max &&
       genieDuration({ genieMs: 10 }) === GENIE_RANGE.min &&
-      genieDuration({}) === GENIE_RANGE.default,
-    'génie : durée bornée (150 – 1200 ms)'
+      genieDuration({}) === 300 &&
+      genieDuration({ genieMs: 300 }) === 300,
+    'fenêtres : durée bornée 150 – 1200 ms, 300 ms par défaut'
   );
 
   /* Réglages : la section existe et pilote vraiment les préférences. */
@@ -2021,9 +2076,9 @@ try {
         'direction de fermeture : quatre bords'
       );
       const genieSwitch = [...setWin2.querySelectorAll('.set-row.toggle')].find((r) =>
-        /Animation « génie »/.test(r.textContent)
+        /Réduction animée/.test(r.textContent)
       );
-      check(!!genieSwitch, 'interrupteur « Animation génie »');
+      check(!!genieSwitch, 'interrupteur « Réduction animée »');
       if (genieSwitch) {
         click(genieSwitch.querySelector('.switch-row'));
         await wait(120);

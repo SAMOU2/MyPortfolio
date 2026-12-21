@@ -1,33 +1,32 @@
 /* ==========================================================================
-   Animation « génie » des fenêtres.
+   Animation de réduction des fenêtres.
 
-   Porté du module Windhawk « MacOS Minimize Animation » d'Abdullah Masood :
-   la fenêtre s'étire vers le bas jusqu'à son bouton de la barre inférieure,
-   puis s'y effondre en se pinçant ; la restauration joue exactement l'inverse.
+   Réduire une fenêtre la fait rétrécir vers son bouton de la barre inférieure,
+   en gardant la fenêtre ENTIÈRE visible (aucun découpage, aucun masque) ; un
+   léger fondu termine la course. La restauration rejoue exactement l'inverse.
 
-   Le module d'origine est un crochet C++ (DWM, Direct2D, fenêtres fantômes)
-   qui n'a aucun équivalent dans un navigateur. On en reprend donc la
-   géométrie — la courbe du « lampadaire » de CalculateLampVertexMacOS, la
-   découpe 0,3 / 0,7 du temps, le fondu des derniers 18 % et le réglage de
-   durée (450 ms par défaut, borné entre 50 et 2000 ms) — et on la trace avec
-   les transformations CSS et l'API Web Animations, sur l'élément `.win`
-   lui-même : aucune image intermédiaire à capturer.
+   Tout passe par une simple transformation `translate + scale` sur l'élément
+   `.win` (origine en haut à gauche), entre le rectangle réel de la fenêtre et
+   celui de son bouton dans la barre : le contenu suit la fenêtre au lieu d'être
+   tronqué, et rien n'est écrit dans `left/top/width/height`, donc la position
+   et la taille de la fenêtre sont intactes à la fin (y compris déplacée ou
+   agrandie).
    ========================================================================== */
 
-/* Bornes du module d'origine (duration_ms : 50 … 2000). On reste sous la
-   seconde pour ne jamais retarder l'action de l'utilisateur. */
-export const GENIE_RANGE = { min: 150, max: 1200, step: 50, default: 450 };
+/* Durée réglable ; 300 ms par défaut (assez court pour ne pas retarder
+   l'action, assez long pour être lisible). */
+export const GENIE_RANGE = { min: 150, max: 1200, step: 50, default: 300 };
 
-/* Part du temps passée à descendre vers la cible (`split` du module). */
-const SPLIT = 0.3;
-/* Nombre d'images-clés : assez pour que la courbe soit lisse, assez peu pour
-   ne pas saturer le fil de composition. */
-const STEPS = 18;
+/* Image-clés : une toutes les ~16 ms à 300 ms, assez pour une courbe lisse. */
+const STEPS = 20;
+
+/* Part du trajet pendant laquelle la fenêtre reste pleinement opaque ; elle
+   s'éteint ensuite jusqu'à disparaître dans son bouton. */
+const FADE_FROM = 0.65;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const easeOut = (t) => 1 - (1 - t) * (1 - t);
 /* Nombre arrondi : un transform court se compare mieux image par image. */
 const num = (v, d = 3) => Number(v.toFixed(d));
 
@@ -52,8 +51,7 @@ export function animationsAllowed(prefs) {
   return typeof Element.prototype.animate === 'function';
 }
 
-/* `genie` = réduction/restauration, `genieClose` = fermeture (optionnelle,
-   comme le réglage « close animation » du module). */
+/* `genie` = réduction/restauration, `genieClose` = fermeture (optionnelle). */
 export const minimizeAllowed = (prefs) => !!prefs && prefs.genie !== false && animationsAllowed(prefs);
 export const closeAllowed = (prefs) => !!prefs && prefs.genieClose !== false && animationsAllowed(prefs);
 
@@ -65,9 +63,8 @@ export const elementRect = (el) => toRect(el.getBoundingClientRect());
 export const windowElement = (id) =>
   typeof document === 'undefined' ? null : document.querySelector(`.win[data-win-id="${id}"]`);
 
-/* La cible d'une réduction : le bouton de la fenêtre dans la barre inférieure
-   (l'équivalent du bouton de la barre des tâches que le module localise par
-   UI Automation) ; à défaut, le centre de la barre. */
+/* La cible d'une réduction : le bouton de la fenêtre dans la barre inférieure ;
+   à défaut, le centre de la barre. */
 export function dockRect(id) {
   const vw = typeof window === 'undefined' ? 1280 : window.innerWidth;
   const vh = typeof window === 'undefined' ? 720 : window.innerHeight;
@@ -82,8 +79,7 @@ export function dockRect(id) {
   return { x: vw / 2 - 18, y: vh - 40, w: 36, h: 28 };
 }
 
-/* Fermeture : un bord de l'écran, au choix (réglage « close direction » du
-   module, « up » par défaut). */
+/* Fermeture : un bord de l'écran, au choix (« up » par défaut). */
 export function edgeRect(dir) {
   const vw = typeof window === 'undefined' ? 1280 : window.innerWidth;
   const vh = typeof window === 'undefined' ? 720 : window.innerHeight;
@@ -96,75 +92,53 @@ export function edgeRect(dir) {
 }
 
 /* --------------------------------------------------------------------------
-   Géométrie d'une image : où se trouve la fenêtre à l'instant p (0 → 1).
+   Rectangle de la fenêtre à l'instant p (0 → 1).
 
-   Phase 1 (0 → 0,3) : le haut ne bouge pas, le bas descend jusqu'à la cible et
-                       la largeur se pince légèrement.
-   Phase 2 (0,3 → 1) : le haut la suit, la boîte se réduit à la taille de la
-                       cible, avec le balancement latéral du « lampadaire ».
+   Rétrécissement HOMOTHÉTIQUE : la largeur et la hauteur gardent leur rapport,
+   donc le contenu n'est ni écrasé ni grossi dans un sens seulement. Le centre
+   glisse de celui de la fenêtre vers celui du bouton, et l'échelle finale est
+   celle qui fait tenir la fenêtre dans le bouton.
    -------------------------------------------------------------------------- */
 export function genieBox(from, to, p) {
-  const k = Math.min(1, p / SPLIT);
-  const j = p <= SPLIT ? 0 : (p - SPLIT) / (1 - SPLIT);
-  const ke = easeOut(k);
-  const je = smooth(j);
-
-  const fromBottom = from.y + from.h;
-  const bottomNow = lerp(fromBottom, to.y + to.h, ke);
-  const topNow = lerp(from.y, to.y, je);
-  const hNow = Math.max(1, bottomNow - topNow);
-  const wNow = Math.max(1, lerp(lerp(from.w, from.w * 0.86, ke), to.w, je));
-
-  const fromCx = from.x + from.w / 2;
-  const toCx = to.x + to.w / 2;
-  /* Le balancement du module : amplitude liée à la distance à parcourir. */
-  const sway = Math.sin(p * Math.PI) * ((fromCx - toCx) / 14) * ke;
-  const cxNow = lerp(fromCx, toCx, je) + sway;
-
-  return { x: cxNow - wNow / 2, y: topNow, w: wNow, h: hNow };
+  const e = smooth(clamp(p, 0, 1));
+  /* échelle finale : la fenêtre tient dans le bouton, jamais agrandie */
+  const endScale = clamp(
+    Math.min(to.w / Math.max(1, from.w), to.h / Math.max(1, from.h)),
+    0.02,
+    1
+  );
+  const scale = lerp(1, endScale, e);
+  const w = from.w * scale;
+  const h = from.h * scale;
+  const cx = lerp(from.x + from.w / 2, to.x + to.w / 2, e);
+  const cy = lerp(from.y + from.h / 2, to.y + to.h / 2, e);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
-/* Silhouette en entonnoir : les coins du haut gardent la largeur de la
-   fenêtre, les bords se resserrent jusqu'au col de la cible. */
-function genieClip(from, to, p, box) {
-  const blend = smooth(Math.min(1, p / 0.6));
-  const neck = clamp(to.w / Math.max(1, box.w), 0.05, 0.62);
-  const center = clamp((to.x + to.w / 2 - box.x) / Math.max(1, box.w), 0.08, 0.92);
-  const left = lerp(0, center - neck / 2, blend);
-  const right = lerp(1, center + neck / 2, blend);
-
-  const pts = [];
-  const SEG = 6;
-  for (let s = 0; s <= SEG; s++) {
-    const t = s / SEG;
-    pts.push(`${num(lerp(0, left * 100, Math.pow(t, 1.9)), 2)}% ${num(t * 100, 2)}%`);
-  }
-  for (let s = 0; s <= SEG; s++) {
-    const t = 1 - s / SEG;
-    pts.push(`${num(lerp(100, right * 100, Math.pow(t, 1.9)), 2)}% ${num(t * 100, 2)}%`);
-  }
-  return `polygon(${pts.join(', ')})`;
+/* Opacité : pleine pendant la majeure partie du trajet, puis léger fondu
+   jusqu'à disparaître dans le bouton. */
+function genieOpacity(p) {
+  if (p <= FADE_FROM) return 1;
+  return num(Math.max(0, 1 - (p - FADE_FROM) / (1 - FADE_FROM)), 3);
 }
 
 /* Images-clés de la réduction : de la fenêtre entière (p = 0) à la cible
-   écrasée (p = 1). */
+   (p = 1). Aucun `clip-path`, aucun masque : seule la transformation change,
+   donc la fenêtre reste entière du début à la fin. */
 export function genieFrames(from, to, steps = STEPS) {
   const frames = [];
   for (let i = 0; i <= steps; i++) {
     const p = num(i / steps, 4);
     const box = genieBox(from, to, p);
-    /* Les 18 % finaux s'éteignent : la fenêtre n'est plus qu'un reflet dans
-       son bouton (bande de fondu du moteur « classique »). */
-    const opacity = p > 0.82 ? num(Math.max(0, (1 - p) / 0.18), 3) : 1;
+    const scale = num(box.w / Math.max(1, from.w), 5);
     frames.push({
       offset: p,
       /* origine en haut à gauche : la boîte calculée est en coordonnées écran */
       transformOrigin: '0 0',
       transform:
         `translate3d(${num(box.x - from.x)}px, ${num(box.y - from.y)}px, 0) ` +
-        `scale(${num(box.w / Math.max(1, from.w), 5)}, ${num(box.h / Math.max(1, from.h), 5)})`,
-      clipPath: genieClip(from, to, p, box),
-      opacity
+        `scale(${scale}, ${scale})`,
+      opacity: genieOpacity(p)
     });
   }
   return frames;
@@ -189,34 +163,46 @@ function play(el, frames, duration) {
   }
 }
 
-/* Réduction / fermeture : l'animation de sortie, terminée ou annulée par
-   l'appelant (qui masque ensuite la fenêtre). */
-export function genieOut(id, { prefs, mode = 'minimize' } = {}) {
-  const el = windowElement(id);
-  if (!el) return null;
-  const from = elementRect(el);
-  /* fenêtre déjà masquée (bouton d'une fenêtre réduite) : rien à animer */
-  if (from.w < 2 || from.h < 2) return null;
-  const to = mode === 'close' ? edgeRect(prefs && prefs.genieDir) : dockRect(id);
-  return play(el, genieFrames(from, to), genieDuration(prefs));
-}
+/* --------------------------------------------------------------------------
+   Une seule animation vivante par fenêtre (réduction OU restauration).
 
-/* Sorties en vol, une par fenêtre : réduire puis restaurer aussitôt ne doit pas
-   laisser la réduction s'appliquer après coup. */
-const running = new Map();
+   Des clics rapides sur réduire/restaurer ne peuvent donc pas laisser la
+   fenêtre coincée : la nouvelle demande annule la précédente, l'élément
+   retrouve son style naturel (l'annulation retire le `fill`), et l'état React
+   est toujours mis à jour — soit après l'animation, soit tout de suite.
+   -------------------------------------------------------------------------- */
+const active = new Map(); // id → { anim, kind: 'out' | 'in' }
 
-/* Annule la sortie en cours d'une fenêtre SANS exécuter son action (utilisé
-   quand l'utilisateur restaure la fenêtre avant la fin de l'animation). */
-export function cancelOut(id) {
-  const anim = running.get(id);
-  if (!anim) return false;
-  running.delete(id);
+export function cancelAnim(id) {
+  const entry = active.get(id);
+  if (!entry) return false;
+  active.delete(id);
   try {
-    anim.cancel();
+    entry.anim.cancel();
   } catch {
     /* déjà terminée */
   }
   return true;
+}
+
+/* Compatibilité : annule la sortie en cours sans exécuter son action. */
+export const cancelOut = cancelAnim;
+
+/* Une animation est-elle en vol pour cette fenêtre ? (le clic sur le bouton de
+   la barre s'en sert pour restaurer au lieu de réduire une seconde fois) */
+export const genieRunning = (id) => active.has(id);
+
+function track(id, anim, kind, onFinish) {
+  active.set(id, { anim, kind });
+  const drop = () => {
+    if (active.get(id) && active.get(id).anim === anim) active.delete(id);
+  };
+  anim.addEventListener('finish', () => {
+    drop();
+    if (typeof onFinish === 'function') onFinish();
+  });
+  anim.addEventListener('cancel', drop);
+  return anim;
 }
 
 /* Joue la sortie puis exécute `onDone` (masquer / fermer). Renvoie false quand
@@ -224,32 +210,74 @@ export function cancelOut(id) {
 export function runOut(id, { prefs, mode = 'minimize', onDone } = {}) {
   const done = typeof onDone === 'function' ? onDone : () => {};
   const allowed = mode === 'close' ? closeAllowed(prefs) : minimizeAllowed(prefs);
-  if (!allowed || running.has(id)) {
+
+  /* Une sortie est déjà en vol (double clic) : on l'annule et on applique
+     l'action immédiatement, pour ne jamais rester à mi-chemin. */
+  const current = active.get(id);
+  if (current) {
+    const wasOut = current.kind === 'out';
+    cancelAnim(id);
+    if (wasOut) {
+      done();
+      return false;
+    }
+  }
+  if (!allowed) {
     done();
     return false;
   }
-  const anim = genieOut(id, { prefs, mode });
+
+  const el = windowElement(id);
+  if (!el) {
+    done();
+    return false;
+  }
+  /* l'annulation ci-dessus est prise en compte avant de mesurer */
+  void el.offsetWidth;
+  const from = elementRect(el);
+  /* fenêtre déjà masquée (bouton d'une fenêtre réduite) : rien à animer */
+  if (from.w < 2 || from.h < 2) {
+    done();
+    return false;
+  }
+
+  const to = mode === 'close' ? edgeRect(prefs && prefs.genieDir) : dockRect(id);
+  const anim = play(el, genieFrames(from, to), genieDuration(prefs));
   if (!anim) {
     done();
     return false;
   }
-  running.set(id, anim);
-  anim.addEventListener('finish', () => {
-    running.delete(id);
+  track(id, anim, 'out', () => {
+    /* la transformation est retirée avant l'action : la fenêtre retrouve sa
+       place et sa taille exactes (déplacée ou agrandie, peu importe) */
     anim.cancel();
     done();
   });
-  anim.addEventListener('cancel', () => running.delete(id));
   return true;
 }
 
-/* Restauration : à appeler une fois la fenêtre redevenue visible. */
+/* Restauration : à appeler une fois la fenêtre redevenue visible. Joue
+   l'animation inverse ; une animation en cours est d'abord annulée. */
 export function genieIn(id, { prefs } = {}) {
-  cancelOut(id);
+  cancelAnim(id);
+  const el = windowElement(id);
+  if (!el) return null;
+  void el.offsetWidth;
+  const from = elementRect(el);
+  if (from.w < 2 || from.h < 2) return null;
+  const frames = reverseFrames(genieFrames(from, dockRect(id)));
+  const anim = play(el, frames, genieDuration(prefs));
+  if (!anim) return null;
+  track(id, anim, 'in', () => anim.cancel());
+  return anim;
+}
+
+/* Sortie « nue » : utilisée par les tests et les appels directs éventuels. */
+export function genieOut(id, { prefs, mode = 'minimize' } = {}) {
   const el = windowElement(id);
   if (!el) return null;
   const from = elementRect(el);
   if (from.w < 2 || from.h < 2) return null;
-  const frames = reverseFrames(genieFrames(from, dockRect(id)));
-  return play(el, frames, genieDuration(prefs));
+  const to = mode === 'close' ? edgeRect(prefs && prefs.genieDir) : dockRect(id);
+  return play(el, genieFrames(from, to), genieDuration(prefs));
 }
