@@ -450,6 +450,19 @@ try {
     'onglet du navigateur : « Samou Megharba »'
   );
   check(!/Samuel OS/.test($('.win.app-about')?.textContent || ''), 'plus de « Samuel OS » dans À propos');
+  {
+    const aboutWin = $('.win.app-about');
+    const aboutText = aboutWin ? aboutWin.textContent : '';
+    check(!aboutWin?.querySelector('.about-head'), 'À propos : en-tête « Un portfolio… » retiré');
+    check(!/Crédits/.test(aboutText) && !/Parrot Security/.test(aboutText), 'À propos : bloc Crédits retiré');
+    check(!aboutWin?.querySelector('.about-legal'), 'À propos : mention légale retirée');
+  }
+  {
+    const setWin = $('.win.app-settings');
+    check(!setWin?.querySelector('.set-foot'), 'Paramètres : pied de page retiré');
+    check(!/Détails actuels/.test(setWin?.textContent || ''), 'Paramètres : bouton « Détails actuels » retiré');
+    check(!/réglages sont enregistrés/.test(setWin?.textContent || ''), 'Paramètres : plus de mention de stockage');
+  }
   check(
     !/Samuel OS/.test(doc.querySelector('.panel.top')?.textContent || '') && doc.querySelector('.brand-btn'),
     'panneau supérieur sans « Samuel OS »'
@@ -1466,6 +1479,16 @@ try {
     check(!!win, `fenêtre rendue en ${w}×${h} (${name})`);
   }
   check(/:root \{[^}]*--panel-top: calc\(32px \+ env\(safe-area-inset-top/.test(css), 'encoche iOS prise en compte (zones sûres)');
+  check(
+    /\.panel \{[\s\S]{0,400}?background: transparent/.test(css) &&
+      /\.panel \{[\s\S]{0,400}?backdrop-filter: none/.test(css),
+    'barres du haut et du bas transparentes'
+  );
+  check(
+    /\.panel\.top \{[\s\S]{0,120}?border-bottom: none/.test(css) &&
+      /\.panel\.bottom \{[\s\S]{0,160}?border-top: none/.test(css),
+    'barres transparentes : plus de traits de séparation'
+  );
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
   check(/clamp\(18px, 6\.2vw, 23px\)/.test(css), 'titres fluides avec clamp()');

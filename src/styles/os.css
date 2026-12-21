@@ -626,23 +626,25 @@ kbd {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--panel-bg);
-  border-color: var(--panel-border);
-  backdrop-filter: blur(14px) saturate(1.1);
+  /* barres du haut et du bas transparentes : le fond d'écran passe dessous */
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
   color: #dfe9ee;
   font-size: 12px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 .panel.top {
   top: 0;
   height: var(--panel-top);
   padding: 0 8px;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: none;
 }
 .panel.bottom {
   bottom: 0;
   height: var(--panel-bottom);
   padding: 0 8px;
-  border-top: 1px solid var(--panel-border);
+  border-top: none;
   gap: 8px;
 }
 .brand-btn {
@@ -1929,7 +1931,6 @@ kbd {
 }
 .lang-card b { font-size: 13.5px; font-weight: 500; }
 .lang-card small { font-size: 10.5px; color: #8ea3ab; }
-.set-note { font-size: 11px; color: #8ea3ab; margin: 14px 0 0; line-height: 1.6; }
 
 .set-nav { display: flex; align-items: center; gap: 9px; background: none; border: none; color: #c9d9df; padding: 8px 10px; border-radius: 6px; font-size: 12px; text-align: left; white-space: nowrap; }
 .set-nav:hover { background: rgba(255, 255, 255, 0.07); }
@@ -1981,7 +1982,6 @@ kbd {
 .wp-card.active { border-color: var(--accent); }
 .wp-prev { display: block; height: 88px; border-radius: 6px; background-size: cover !important; background-position: center !important; border: 1px solid rgba(255, 255, 255, 0.12); }
 .wp-name { font-size: 10.5px; }
-.set-foot { margin-top: 24px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #7f939b; }
 
 /* --------------------------------------------------------------- À PROPOS */
 .about { display: grid; grid-template-columns: 260px 1fr; height: 100%; overflow: auto; }
@@ -1990,8 +1990,6 @@ kbd {
 .about-side h2 { margin: 14px 0 2px; font-size: 19px; font-weight: 500; }
 .about-side-actions { margin-top: auto; display: flex; flex-direction: column; gap: 6px; width: 100%; padding-top: 18px; }
 .about-main { padding: 26px 28px; overflow: auto; }
-.about-head h1 { font-size: 21px; line-height: 1.3; margin: 0 0 10px; font-weight: 500; }
-.about-head p { margin: 0; color: #9fb5bf; font-size: 12px; line-height: 1.75; }
 .about-block { margin-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 16px; }
 .about-block h3 { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 0 0 10px; font-weight: 500; }
 .about-block h3 .ico { width: 16px; height: 16px; color: var(--accent); }
@@ -2002,7 +2000,6 @@ kbd {
 .about-links button { display: flex; align-items: center; gap: 8px; background: none; border: none; color: #5fd3e4; font-size: 11.5px; padding: 4px 0; }
 .about-links button:hover { text-decoration: underline; }
 .about-links .ico { width: 15px; height: 15px; }
-.about-legal { margin-top: 20px; font-size: 9.5px; color: #70848d; line-height: 1.7; }
 
 /* --------------------------------------------------------------------- CV */
 .cv { height: 100%; display: flex; flex-direction: column; background: #0d1319; }
