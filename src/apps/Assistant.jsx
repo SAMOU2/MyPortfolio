@@ -4,6 +4,7 @@ import { useOS } from '../os/os.jsx';
 import { daysSince, education, languages, profile, skills } from '../os/data.js';
 import { bytes, duration } from '../os/sysinfo.js';
 import { getClient } from '../os/client.js';
+import { useLang } from '../os/i18n.js';
 import { getUserName } from '../os/session.js';
 
 const normalize = (s) =>
@@ -273,6 +274,7 @@ export async function answer(input, os) {
 
 export default function Assistant({ win }) {
   const os = useOS();
+  const { t } = useLang();
   const [messages, setMessages] = useState([
     {
       id: 'm0',
@@ -376,11 +378,11 @@ export default function Assistant({ win }) {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Écrivez votre message…"
-          aria-label="Message"
+          placeholder={t('Écrivez votre message…')}
+          aria-label={t('Message')}
         />
         <button type="submit" className="btn btn-primary" disabled={!input.trim()}>
-          <Icon name="forward" /> Envoyer
+          <Icon name="forward" /> {t('Envoyer')}
         </button>
       </form>
     </div>

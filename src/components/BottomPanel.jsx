@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { useTrash } from '../os/media.js';
+import { useLang } from '../os/i18n.js';
 import { useSystemInfo, bytes } from '../os/sysinfo.js';
 import ContextMenu from './ContextMenu.jsx';
 import CalendarDrop from './CalendarDrop.jsx';
@@ -90,6 +91,7 @@ function Sparkline({ values, color }) {
 
 export default function BottomPanel() {
   const os = useOS();
+  const { t } = useLang();
   const [now, setNow] = useState(new Date());
   const [ctx, setCtx] = useState(null);
   const [calOpen, setCalOpen] = useState(false);
@@ -162,13 +164,13 @@ export default function BottomPanel() {
       <button
         className="panel-mini"
         onClick={() => os.minimizeAll(os.workspace)}
-        title="Afficher le bureau"
+        title={t('Afficher le bureau')}
       >
         <Icon name="monitor" />
       </button>
 
       <div className="tasklist">
-        {wins.length === 0 && <span className="tasklist-empty">Aucune fenêtre ouverte</span>}
+        {wins.length === 0 && <span className="tasklist-empty">{t('Aucune fenêtre ouverte')}</span>}
         {wins.map((w) => {
           const meta = os.registry[w.appId];
           return (

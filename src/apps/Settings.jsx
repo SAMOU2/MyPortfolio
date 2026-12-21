@@ -7,11 +7,13 @@ import { bytes, useSystemInfo } from '../os/sysinfo.js';
 const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
 const DEFAULT_WALLPAPER = 'parrot75';
 import { deleteMedia, uploadMedia } from '../os/media.js';
+import { LANGUAGES, useLang } from '../os/i18n.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Apparence', icon: 'palette' },
   { id: 'wallpaper', label: 'Fond d’écran', icon: 'image' },
   { id: 'desktop', label: 'Bureau', icon: 'monitor' },
+  { id: 'language', label: 'Langue', icon: 'globe' },
   { id: 'about', label: 'À propos', icon: 'info' }
 ];
 
@@ -31,6 +33,7 @@ function Toggle({ on, onClick }) {
 export default function Settings({ win }) {
   const os = useOS();
   const { data: host } = useSystemInfo();
+  const { lang, setLang, t } = useLang();
   const { prefs, setPrefs, resetPrefs } = os;
   const [section, setSection] = useState((win && win.args && win.args.section) || 'appearance');
   const [importingWall, setImportingWall] = useState(false);
@@ -108,7 +111,7 @@ export default function Settings({ win }) {
   return (
     <div className="set">
       <aside className="set-side">
-        <div className="set-side-title">Paramètres</div>
+        <div className="set-side-title">{t('Paramètres')}</div>
         {SECTIONS.map((s) => (
           <button
             key={s.id}
@@ -116,7 +119,7 @@ export default function Settings({ win }) {
             onClick={() => setSection(s.id)}
           >
             <Icon name={s.icon} />
-            {s.label}
+            {t(s.label)}
           </button>
         ))}
       </aside>
@@ -327,6 +330,43 @@ export default function Settings({ win }) {
                 <Icon name="refresh" /> Tout réinitialiser
               </button>
             </div>
+          </>
+        )}
+
+        {section === 'language' && (
+          <>
+            <header className="set-head">
+              <h2>{t('Langue de l’interface')}</h2>
+              <p>
+                {t('Choisissez la langue de tout le bureau : menus, applications et messages.')}
+              </p>
+            </header>
+            <div className="lang-grid">
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.id}
+                  className={'lang-card' + (lang === l.id ? ' active' : '')}
+                  onClick={() => {
+                    setLang(l.id);
+                    os.toast(
+                      l.id === 'en' ? 'Language: English' : 'Langue : français',
+                      l.id === 'en'
+                        ? 'The whole desktop is now in English.'
+                        : 'Tout le bureau est de nouveau en français.',
+                      'success'
+                    );
+                  }}
+                  aria-pressed={lang === l.id}
+                >
+                  <span className="lang-flag">{l.flag}</span>
+                  <b>{l.id === 'fr' ? 'Français' : 'English'}</b>
+                  <small>{l.id === 'fr' ? 'Langue d’origine' : 'Interface en anglais'}</small>
+                </button>
+              ))}
+            </div>
+            <p className="set-note">
+              {t('Le contenu éditorial (projets, parcours, coordonnées) reste dans sa langue d’origine.')}
+            </p>
           </>
         )}
 

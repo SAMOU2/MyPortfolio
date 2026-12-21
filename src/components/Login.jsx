@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
+import { useLang } from '../os/i18n.js';
 import { profile } from '../os/data.js';
 import { getUserName, setUserName } from '../os/session.js';
 
@@ -14,6 +15,7 @@ function useClock() {
 
 export default function Login({ onLogin, locked = false, onPowerOff }) {
   const [name, setName] = useState(() => getUserName());
+  const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
   const inputRef = useRef(null);
@@ -61,7 +63,7 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
         <div className="login-avatar">
           <img src={profile.photo} alt={profile.display} />
         </div>
-        <h1>{locked ? 'Session verrouillée' : 'Quel est votre nom ?'}</h1>
+        <h1>{locked ? t('Session verrouillée') : t('Quel est votre nom ?')}</h1>
         {locked ? (
           <div className="login-user">
             {getUserName() || profile.display} <span>@{profile.user}</span>
@@ -78,8 +80,8 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Votre prénom"
-                aria-label="Votre prénom"
+                placeholder={t('Votre prénom')}
+                aria-label={t('Votre prénom')}
                 autoComplete="given-name"
                 maxLength={24}
                 spellCheck="false"
@@ -87,7 +89,7 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
             </label>
           )}
           <button type="submit" className="login-submit" disabled={busy}>
-            {busy ? 'Ouverture de la session…' : locked ? 'Déverrouiller' : 'Entrer'}
+            {busy ? t('Ouverture de la session…') : locked ? t('Déverrouiller') : t('Entrer')}
           </button>
         </form>
 

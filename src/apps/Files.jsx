@@ -22,6 +22,7 @@ import {
   useTrash
 } from '../os/media.js';
 import ContextMenu from '../components/ContextMenu.jsx';
+import { useLang } from '../os/i18n.js';
 import { bytes, useSystemInfo } from '../os/sysinfo.js';
 
 const PLACES = [
@@ -59,6 +60,7 @@ function nodeIcon(node) {
 
 export default function Files({ win }) {
   const os = useOS();
+  const { t } = useLang();
   const { data: host } = useSystemInfo();
   const initial = win.args?.path || '/home/samuel';
   const [path, setPath] = useState(initial);
@@ -302,18 +304,18 @@ export default function Files({ win }) {
               onClick={() => nav(p.path)}
             >
               <span className="fm-place-ico"><Icon name={p.icon} /></span>
-              <span className="fm-place-lbl">{p.label}</span>
+              <span className="fm-place-lbl">{t(p.label)}</span>
             </button>
           ))}
         </div>
         <div className="fm-side-title">Périphériques</div>
         <button className={'fm-place' + (path === '/' ? ' active' : '')} onClick={() => nav('/')}>
           <span className="fm-place-ico"><Icon name="disk" /></span>
-          <span className="fm-place-lbl">Système de fichiers</span>
+          <span className="fm-place-lbl">{t('Système de fichiers')}</span>
         </button>
         <button className={'fm-place' + (path === '/corbeille' ? ' active' : '')} onClick={() => nav('/corbeille')}>
           <span className="fm-place-ico"><Icon name="trash" /></span>
-          <span className="fm-place-lbl">Corbeille</span>
+          <span className="fm-place-lbl">{t('Corbeille')}</span>
         </button>
         {host && host.disk && host.disk.total > 0 && (
           <div className="fm-side-foot">
@@ -351,7 +353,7 @@ export default function Files({ win }) {
           <button className="tb-btn" onClick={() => go(1)} disabled={hi >= history.length - 1} title="Suivant">
             <Icon name="forward" />
           </button>
-          <button className="tb-btn" onClick={() => nav(parentPath(path))} title="Dossier parent">
+          <button className="tb-btn" onClick={() => nav(parentPath(path))} title={t('Dossier parent')}>
             <Icon name="up" />
           </button>
           <button className="tb-btn" onClick={() => nav('/home/samuel')} title="Dossier personnel">
@@ -360,14 +362,14 @@ export default function Files({ win }) {
           <button
             className={'tb-btn' + (showHidden ? ' active' : '')}
             onClick={() => setShowHidden((s) => !s)}
-            title="Afficher les fichiers cachés"
+            title={t('Afficher les fichiers cachés')}
           >
             <Icon name="eye" />
           </button>
           <button
             className={'tb-btn tb-import' + (importing ? ' active' : '')}
             onClick={() => fileRef.current?.click()}
-            title="Importer une image, un son ou une vidéo"
+            title={t('Importer une image, un son ou une vidéo')}
             disabled={importing}
           >
             <Icon name="upload" />
@@ -410,7 +412,7 @@ export default function Files({ win }) {
             <input
               type="search"
               value={filter}
-              placeholder="Rechercher dans ce dossier…"
+              placeholder={t('Rechercher dans ce dossier…')}
               onChange={(e) => setFilter(e.target.value)}
             />
           </label>
@@ -447,12 +449,12 @@ export default function Files({ win }) {
           {items.length === 0 && path === '/corbeille' ? (
             <div className="fm-empty">
               <div className="fm-empty-ico"><Icon name="trash" /></div>
-              <h3>La corbeille est vide</h3>
+              <h3>{t('La corbeille est vide')}</h3>
             </div>
           ) : items.length === 0 ? (
             <div className="fm-empty">
               <div className="fm-empty-ico"><Icon name="folder" /></div>
-              <h3>Ce dossier est vide</h3>
+              <h3>{t('Ce dossier est vide')}</h3>
               <p>Essayez Documents → Projets.</p>
             </div>
           ) : (

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import TopPanel from './TopPanel.jsx';
+import { useLang } from '../os/i18n.js';
 import BottomPanel from './BottomPanel.jsx';
 import DesktopIcons from './DesktopIcons.jsx';
 import Window from './Window.jsx';
@@ -13,6 +14,7 @@ import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
   const os = useOS();
+  const { t } = useLang();
   const [menu, setMenu] = useState(null);
   const [entering, setEntering] = useState(true);
   const { data: host } = useSystemInfo();
@@ -141,39 +143,39 @@ export default function Desktop() {
           onClose={() => setMenu(null)}
           items={[
             {
-              label: 'Ouvrir un terminal ici',
+              label: t('Ouvrir un terminal ici'),
               icon: 'terminal',
               onClick: () => os.openApp('terminal', { cwd: '/home/samuel' })
             },
             {
-              label: 'Ouvrir les fichiers',
+              label: t('Ouvrir les fichiers'),
               icon: 'folder',
               onClick: () => os.openApp('files', { path: '/home/samuel' })
             },
             { sep: true },
             {
-              label: 'Fond d’écran et apparence…',
+              label: t('Fond d’écran et apparence…'),
               icon: 'image',
               onClick: () => os.openApp('settings')
             },
             {
-              label: 'Moniteur système',
+              label: t('Moniteur système'),
               icon: 'chart',
               onClick: () => os.openApp('system')
             },
             { sep: true },
             {
-              label: 'Actualiser le bureau',
+              label: t('Actualiser le bureau'),
               icon: 'refresh',
               onClick: () => window.location.reload()
             },
             {
-              label: 'Verrouiller la session',
+              label: t('Verrouiller la session'),
               icon: 'lock',
               onClick: () => os.lock && os.lock()
             },
             {
-              label: 'À propos de Samou Megharba',
+              label: t('À propos de Samou Megharba'),
               icon: 'info',
               onClick: () => os.openApp('about')
             }

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { useLang } from '../os/i18n.js';
 import { getUserName } from '../os/session.js';
 import { profile } from '../os/data.js';
 
@@ -21,6 +22,7 @@ const SHORTCUTS = [
 
 export default function Welcome({ win }) {
   const os = useOS();
+  const { t } = useLang();
 
   useEffect(() => {
     os.setWindowTitle(win.id, 'Bienvenue');
@@ -43,7 +45,7 @@ export default function Welcome({ win }) {
 
       <div className="wel-body">
         <section className="wel-section">
-          <h2>Bienvenue dans mon portfolio</h2>
+          <h2>{t('Bienvenue dans mon portfolio')}</h2>
           <p>
             Vous ne visitez pas une page : vous démarrez un système. Ce bureau, son terminal et ses
             applications sont une façon différente de présenter mon parcours d’ingénieur en génie
@@ -61,8 +63,8 @@ export default function Welcome({ win }) {
               >
                 <span className="wel-shortcut-ico"><Icon name={s.icon} /></span>
                 <span>
-                  <b>{s.label}</b>
-                  <small>{s.desc}</small>
+                  <b>{t(s.label)}</b>
+                  <small>{t(s.desc)}</small>
                 </span>
                 <Icon name="forward" className="wel-arrow" />
               </button>
@@ -71,13 +73,13 @@ export default function Welcome({ win }) {
         </section>
 
         <section className="wel-section">
-          <h2>Trois façons de commencer</h2>
+          <h2>{t('Trois façons de commencer')}</h2>
           <div className="wel-tips">
-            {TIPS.map((t) => (
-              <div className="wel-tip" key={t.title}>
-                <span className="wel-tip-ico"><Icon name={t.icon} /></span>
-                <b>{t.title}</b>
-                <p>{t.text}</p>
+            {TIPS.map((tip) => (
+              <div className="wel-tip" key={tip.title}>
+                <span className="wel-tip-ico"><Icon name={tip.icon} /></span>
+                <b>{t(tip.title)}</b>
+                <p>{t(tip.text)}</p>
               </div>
             ))}
           </div>
