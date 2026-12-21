@@ -356,6 +356,29 @@ EN['Personnalisez le bureau'] = 'Customise the desktop';
 EN['Clic droit sur le fond ou menu Système → Paramètres : 6 thèmes disponibles.'] =
   'Right-click the background or System menu → Settings: 6 themes available.';
 
+/* --- certifications (fenêtre Projets) --- */
+EN['Certifications'] = 'Certifications';
+EN['Importer'] = 'Import';
+EN['Import…'] = 'Importing…';
+EN['Lecture des certificats enregistrés…'] = 'Reading saved certificates…';
+EN['Certificats indisponibles : {e}'] = 'Certificates unavailable: {e}';
+EN['{n} certificat enregistré sur le serveur — conservé d’une visite à l’autre.'] =
+  '{n} certificate saved on the server — kept between visits.';
+EN['{n} certificats enregistrés sur le serveur — conservés d’une visite à l’autre.'] =
+  '{n} certificates saved on the server — kept between visits.';
+EN['Aucun certificat pour l’instant. « Importer » accepte un PDF ou une image (PNG, JPEG, WebP, 25 Mo maximum) : le fichier est écrit sur le serveur et reste là au rechargement.'] =
+  'No certificate yet. “Import” accepts a PDF or an image (PNG, JPEG, WebP, 25 MB maximum): the file is written on the server and stays there after a reload.';
+EN['Supprimer ce certificat'] = 'Delete this certificate';
+EN['Nouvel onglet'] = 'New tab';
+EN['Certificat enregistré'] = 'Certificate saved';
+EN['{n} fichier écrit sur le serveur.'] = '{n} file written on the server.';
+EN['Import impossible'] = 'Import failed';
+EN['Supprimer « {t} » ? Le fichier sera effacé du serveur.'] =
+  'Delete “{t}”? The file will be erased from the server.';
+EN['Certificat supprimé'] = 'Certificate deleted';
+EN['{t} a été effacé du serveur.'] = '{t} has been erased from the server.';
+EN['Suppression impossible'] = 'Delete failed';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }

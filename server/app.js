@@ -167,7 +167,8 @@ api.get('/status', (req, res) => {
     uptimeSeconds: Math.round(process.uptime()),
     node: process.version,
     messages,
-    projects: projects.length
+    projects: projects.length,
+    certifications: readCerts().length
   });
 });
 
@@ -378,6 +379,112 @@ api.delete('/trash', (req, res) => {
   writeTrash([]);
   console.log(`🧹 Corbeille vidée (${trash.length} élément(s))`);
   res.json({ ok: true, removed: trash.length });
+});
+
+/* ------------------------------------------ certifications (vraies, gardées)
+   Le fichier importé est écrit dans uploads/certifications/ et son entrée dans
+   data/certifications.json : il survit au rechargement, au redémarrage du
+   serveur et se retrouve depuis n'importe quel navigateur. */
+const certDir = path.join(uploadDir, 'certifications');
+try {
+  fs.mkdirSync(certDir, { recursive: true });
+} catch {
+  /* dossier secondaire inaccessible : l'API répondra 500 à l'import */
+}
+const certIndexFile = path.join(dataDir, 'certifications.json');
+const CERT_MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+const CERT_MAX = 25 * 1024 * 1024;
+
+function readCerts() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(certIndexFile, 'utf8'));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCerts(items) {
+  fs.writeFileSync(certIndexFile, JSON.stringify(items, null, 2));
+}
+
+/* Le contenu doit vraiment être un PDF ou une image : on lit sa signature,
+   pas seulement l'extension annoncée. */
+function certSignature(buf) {
+  if (!buf || buf.length < 16) return '';
+  if (buf.slice(0, 5).toString('latin1') === '%PDF-') return 'pdf';
+  if (buf[0] === 0x89 && buf.slice(1, 4).toString('latin1') === 'PNG') return 'png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return '';
+}
+
+api.get('/certifications', (req, res) => {
+  const items = readCerts().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  res.json({ ok: true, count: items.length, items });
+});
+
+api.post('/certifications', express.raw({ type: '*/*', limit: '30mb' }), (req, res) => {
+  if (process.env.VERCEL) {
+    return res.status(501).json({
+      ok: false,
+      error: 'Sur Vercel le disque n’est pas conservé : importez le certificat depuis une instance avec stockage (Render, VPS, local).'
+    });
+  }
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Fichier vide ou absent.' });
+  }
+  if (req.body.length > CERT_MAX) {
+    return res.status(413).json({ ok: false, error: 'Certificat trop volumineux (25 Mo maximum).' });
+  }
+  const kind = certSignature(req.body);
+  if (!kind) {
+    return res.status(415).json({ ok: false, error: 'Seuls les PDF, PNG, JPEG et WebP sont acceptés.' });
+  }
+
+  const name = safeName(req.query.name);
+  const fallback = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  const title = safeName(req.query.title || fallback || 'Certificat');
+  const id = crypto.randomUUID();
+  const diskName = `${id}.${kind}`;
+  try {
+    fs.writeFileSync(path.join(certDir, diskName), req.body);
+  } catch (err) {
+    console.error('Certificat : écriture impossible :', err.message);
+    return res.status(500).json({ ok: false, error: 'Écriture impossible sur le disque.' });
+  }
+
+  const item = {
+    id,
+    title,
+    name,
+    kind,
+    mime: CERT_MIME[kind],
+    size: req.body.length,
+    at: new Date().toISOString(),
+    file: diskName,
+    url: `/uploads/certifications/${diskName}`
+  };
+  const items = readCerts();
+  items.unshift(item);
+  writeCerts(items);
+  console.log(`🎓 Certificat importé : ${title} (${Math.round(item.size / 1024)} Kio)`);
+  res.json({ ok: true, item, count: items.length });
+});
+
+api.delete('/certifications/:id', (req, res) => {
+  const items = readCerts();
+  const index = items.findIndex((c) => c.id === req.params.id);
+  if (index === -1) return res.status(404).json({ ok: false, error: 'Certificat introuvable.' });
+  const [item] = items.splice(index, 1);
+  writeCerts(items);
+  try {
+    fs.unlinkSync(path.join(certDir, item.file));
+  } catch {
+    /* fichier déjà absent : l'entrée est bien retirée */
+  }
+  console.log(`🗑️  Certificat supprimé : ${item.title}`);
+  res.json({ ok: true, removed: item.id, count: items.length });
 });
 
 /* Formulaire de contact : validation + stockage local (JSONL) */

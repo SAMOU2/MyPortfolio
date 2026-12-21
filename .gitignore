@@ -3,6 +3,7 @@ dist/
 .env
 .DS_Store
 server/data/messages.jsonl
+server/data/certifications.json
 npm-debug.log*
 
 server/uploads/
