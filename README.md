@@ -334,9 +334,14 @@ et `text-size-adjust` empêche le redimensionnement automatique du texte. Le tes
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 - **Page 404** : `public/404.html` — **juste l'illustration animée** « marche sur la Lune »
   (`public/assets/404-marche-sur-place.gif`, 947 × 705, 96 images, ~340 Ko, boucle infinie), qui
-  contient déjà le « 404 », son message et son bouton dessiné ; la page n'ajoute **aucun** texte,
-  bouton, lien ni pied de page (le mot « 404 » reste dans le `<title>` et pour les lecteurs d'écran),
-  et son fond reprend la couleur des bords du GIF (`#1c3557`) pour se fondre dedans. Elle est
+  contient déjà le « 404 », son message et son bouton dessiné. Le GIF **remplit toute la fenêtre** :
+  il est mis à l'échelle pour couvrir l'écran (`max(100vw, 100dvh × 947 / 705)` × 1,08, ratio
+  conservé), donc **aucun cadre, aucune marge, aucun coin arrondi** et le fond de page n'est jamais
+  visible. Le bouton dessiné « GO BACK TO EARTH » est **cliquable** : une zone invisible placée
+  exactement dessus (mêmes pourcentages que le dessin, 37,4 % / 66,7 % / 25,2 % / 6 %) ramène au
+  bureau via `<a href="/">`, avec un halo au survol et un contour au clavier. La page n'ajoute
+  **aucun** texte visible ni pied de page (le mot « 404 » reste dans le `<title>` et pour les
+  lecteurs d'écran). Elle est
   servie avec un vrai code HTTP 404 pour toute adresse inconnue : le bureau vit sur `/`, tout le
   reste est une page introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent

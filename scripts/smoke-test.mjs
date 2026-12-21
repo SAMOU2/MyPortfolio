@@ -1771,8 +1771,30 @@ try {
   );
   check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
   check(
-    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer|<a /.test(page404),
-    'page 404 : ni boutons, ni liens, ni pied de page'
+    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer/.test(page404),
+    'page 404 : ni texte ajouté, ni pied de page'
+  );
+  /* le bouton dessiné dans le GIF est rendu cliquable par une zone invisible */
+  check(
+    (page404.match(/<a /g) || []).length === 1 &&
+      page404.includes('href="/"') &&
+      /aria-label="Retour à l’accueil/.test(page404),
+    'page 404 : le bouton dessiné ramène au bureau'
+  );
+  check(
+    /\.art-btn \{[^}]*left: 37\.4%[^}]*top: 66\.7%[^}]*width: 25\.2%[^}]*height: 6%/.test(page404),
+    'page 404 : zone cliquable alignée sur le bouton dessiné'
+  );
+  /* l’illustration couvre toute la fenêtre : aucun cadre, aucune marge */
+  check(
+    /html, body \{ height: 100%; margin: 0; overflow: hidden; \}/.test(page404) &&
+      /aspect-ratio: 947 \/ 705/.test(page404) &&
+      /max\(100vw, calc\(100(?:dvh|vh) \* var\(--ratio-w\) \/ var\(--ratio-h\)\)\)/.test(page404),
+    'page 404 : le GIF remplit toute la fenêtre, sans cadre'
+  );
+  check(
+    !/<figure|border-radius: clamp/.test(page404),
+    'page 404 : plus de cadre autour de l’image'
   );
   const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
@@ -1783,8 +1805,8 @@ try {
   check(gif.length > 100000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   check(gif.includes(Buffer.from('NETSCAPE2.0')), 'illustration 404 : boucle infinie déclarée');
   check(
-    /--bg: #1c3557/.test(page404) && /object-fit|width: 100%/.test(page404),
-    'page 404 : fond assorti aux bords de l’illustration'
+    /--bg: #183354/.test(page404),
+    'page 404 : fond de page de la couleur des bords du GIF'
   );
   const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
   check(
