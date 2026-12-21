@@ -18,6 +18,18 @@ function shortUptime(seconds) {
   return `${minutes} min`;
 }
 
+/* Mini-graphe d'état façon « moniteur de charge » de Kali / XFCE :
+   une barre par relevé, verte puis orange puis rouge selon la pression. */
+const SPARK_BARS = 22;
+
+function levelColor(percent) {
+  const v = Number(percent);
+  if (!Number.isFinite(v)) return '#2b3a41';
+  if (v >= 85) return '#d9584a';
+  if (v >= 60) return '#e8b04b';
+  return '#3ddc84';
+}
+
 export default function BottomPanel() {
   const os = useOS();
   const [now, setNow] = useState(new Date());
@@ -53,10 +65,22 @@ export default function BottomPanel() {
   const wins = os.windows.filter((w) => w.ws === os.workspace);
   const trashCount = listDir('/corbeille').length;
 
-  /* État réel de la machine (mémoire vive + uptime), rafraîchi toutes les 30 s. */
-  const sys = useSystemInfo(30000);
+  /* État réel de la machine, relevé toutes les 6 s pour alimenter le graphe. */
+  const sys = useSystemInfo(6000);
   const mem = sys.data && sys.data.memory ? sys.data.memory : null;
   const up = sys.data && sys.data.host ? sys.data.host.uptime : null;
+
+  const [history, setHistory] = useState([]);
+  useEffect(() => {
+    if (!mem) return;
+    setHistory((prev) => [...prev.slice(-(SPARK_BARS - 1)), mem.percent]);
+  }, [mem]);
+
+  /* fenêtre glissante : les dernières mesures, complétées à gauche par du vide */
+  const bars = Array.from({ length: SPARK_BARS }, (_, i) => {
+    const index = i - (SPARK_BARS - history.length);
+    return index >= 0 ? history[index] : null;
+  });
   const timeStr = now.toLocaleTimeString('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -142,9 +166,22 @@ export default function BottomPanel() {
               ? `Mémoire ${bytes(mem.used)} / ${bytes(mem.total)} (${mem.percent} %) · En marche depuis ${shortUptime(up)} · ${wins.length} fenêtre(s) ouverte(s)`
               : 'Mesures système indisponibles — ouvrir le moniteur'
           }
-          aria-label="État du système : mémoire et uptime"
+          aria-label="État du système : mémoire, charge et uptime (graphe)"
         >
           <Icon name="monitor" />
+          <span className="bs-spark" aria-hidden="true">
+            {bars.map((value, i) => (
+              <i
+                key={i}
+                className={'bs-bar' + (value === null ? ' off' : '')}
+                style={
+                  value === null
+                    ? undefined
+                    : { height: `${Math.max(10, Math.min(100, value))}%`, background: levelColor(value) }
+                }
+              />
+            ))}
+          </span>
           <span className="bs-ram">{mem ? bytes(mem.used, 1) : '—'}</span>
           <span className="bs-sep">·</span>
           <span className="bs-up">{mem ? shortUptime(up) : 'hors ligne'}</span>

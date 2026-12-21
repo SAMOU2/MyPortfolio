@@ -799,6 +799,23 @@ kbd {
 .bottom-state.off .ico,
 .bottom-state.off .bs-up { color: #d9584a; }
 
+/* mini-graphe d'état (façon moniteur de charge Kali / XFCE) */
+.bottom-state .bs-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  width: 46px;
+  height: 14px;
+}
+.bottom-state .bs-spark .bs-bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 1px;
+  background: #3ddc84;
+  transition: height 0.35s ease, background 0.35s ease;
+}
+.bottom-state .bs-spark .bs-bar.off { height: 14%; background: rgba(255, 255, 255, 0.12); }
+
 /* menus du panneau */
 .panel-drop {
   position: fixed;
@@ -3064,6 +3081,9 @@ html {
   .bottom-state .bs-sep,
   .bottom-state .bs-up {
     display: none;
+  }
+  .bottom-state .bs-spark {
+    width: 34px;
   }
 }
 
