@@ -4,7 +4,7 @@ import { useOS } from '../os/os.jsx';
 import { daysSince, education, languages, profile, skills } from '../os/data.js';
 import { bytes, duration } from '../os/sysinfo.js';
 import { getClient } from '../os/client.js';
-import { useLang } from '../os/i18n.js';
+import { getLang, useLang, t as tr } from '../os/i18n.js';
 import { getUserName } from '../os/session.js';
 
 const normalize = (s) =>
@@ -20,6 +20,9 @@ let msgSeq = 0;
    • portfolio  : src/os/data.js (profil, projets, compétences, parcours)
    • visiteur   : src/os/client.js (API du navigateur) + nom saisi à la connexion
    • machine    : /api/system (mesures live du serveur Express)
+   L’assistant suit la langue du bureau : les phrases sont passées à `tr()`
+   (français = clé, anglais dans src/os/i18n.js) et les mots-clés des deux
+   langues sont reconnus.
    ========================================================================== */
 
 const WORD = /[a-z0-9+#]{3,}/g;
@@ -34,10 +37,22 @@ async function liveSystem() {
   }
 }
 
+/* mots outils ignorés par la recherche de projet : « est », « son » ou « who »
+   ne doivent pas faire croire à un nom de projet (faux positifs) */
+const STOPWORDS = new Set([
+  'est', 'son', 'ses', 'que', 'qui', 'quel', 'quelle', 'quels', 'quelles', 'des', 'les',
+  'une', 'pour', 'avec', 'dans', 'sur', 'par', 'plus', 'vous', 'votre', 'moi', 'mon',
+  'ma', 'mes', 'il', 'elle', 'ils', 'elles', 'nous', 'ont', 'aux', 'peux', 'peut',
+  'the', 'and', 'are', 'you', 'your', 'can', 'how', 'what', 'who', 'his', 'her',
+  'has', 'have', 'does', 'did', 'tell', 'give', 'about', 'some', 'any', 'all', 'with'
+]);
+
 /* Recherche générique d'un projet : le nom et l'identifiant pèsent plus lourd
    que la techno ou la catégorie, pour éviter les faux positifs (« java »). */
 function findProject(list, input) {
-  const words = (normalize(input).match(WORD) || []).filter((w) => w.length >= 3);
+  const words = (normalize(input).match(WORD) || []).filter(
+    (w) => w.length >= 3 && !STOPWORDS.has(w)
+  );
   if (!words.length) return null;
   let best = null;
   let bestScore = 0;
@@ -58,27 +73,32 @@ function findProject(list, input) {
 }
 
 const APP_WORDS = {
-  files: ['fichier', 'fichiers', 'dossier', 'dossiers', 'explorateur'],
-  projects: ['projet', 'projets'],
-  cv: ['cv', 'curriculum'],
-  contact: ['contact', 'formulaire'],
-  browser: ['navigateur', 'internet', 'web'],
+  files: ['fichier', 'fichiers', 'dossier', 'dossiers', 'explorateur', 'file', 'files', 'folder', 'explorer'],
+  projects: ['projet', 'projets', 'project', 'projects'],
+  cv: ['cv', 'curriculum', 'resume', 'résumé'],
+  contact: ['contact', 'formulaire', 'form'],
+  browser: ['navigateur', 'internet', 'web', 'browser'],
   terminal: ['terminal', 'console', 'shell'],
-  system: ['moniteur', 'ressources', 'performance'],
+  system: ['moniteur', 'ressources', 'performance', 'monitor', 'resources'],
   network: ['reseau', 'network', 'wifi'],
-  settings: ['parametre', 'parametres', 'reglage', 'reglages', 'fond', 'theme'],
-  media: ['musique', 'media', 'medias', 'video', 'photos'],
-  about: ['a propos', 'apropos'],
-  certifications: ['certification', 'certifications', 'certificat', 'badge'],
-  editor: ['editeur', 'texte'],
-  image: ['visionneuse', 'image']
+  settings: [
+    'parametre',
+    'parametres',
+    'reglage',
+    'reglages',
+    'fond',
+    'theme',
+    'settings',
+    'setting',
+    'wallpaper',
+    'preferences'
+  ],
+  media: ['musique', 'media', 'medias', 'video', 'photos', 'music', 'pictures'],
+  about: ['a propos', 'apropos', 'about'],
+  certifications: ['certification', 'certifications', 'certificat', 'badge', 'certificate'],
+  editor: ['editeur', 'texte', 'editor', 'text'],
+  image: ['visionneuse', 'image', 'viewer']
 };
-
-const SUGGESTIONS = [
-  { label: 'Ses projets', app: 'projects' },
-  { label: 'Ses compétences', prompt: 'Quelles sont ses compétences ?' },
-  { label: 'Le contacter', app: 'contact' }
-];
 
 export async function answer(input, os) {
   const q = normalize(input);
@@ -93,96 +113,285 @@ export async function answer(input, os) {
     });
   const projects = os.projects || [];
   const visitor = (getUserName() || profile.display).trim();
+  const en = getLang() === 'en';
+  const locale = en ? 'en-GB' : 'fr-FR';
+  const OR = en ? ' or ' : ' ou ';
+  /* les suggestions suivent la langue : le libellé et la question envoyée */
+  const suggestions = () => [
+    { label: tr('Ses projets'), app: 'projects' },
+    { label: tr('Ses compétences'), prompt: tr('Quelles sont ses compétences ?') },
+    { label: tr('Le contacter'), app: 'contact' }
+  ];
 
   /* --- politesse ------------------------------------------------------- */
-  if (has('bonjour', 'salut', 'hello', 'hey', 'coucou', 'bonsoir')) {
+  if (
+    has(
+      'bonjour',
+      'salut',
+      'hello',
+      'hey',
+      'hi',
+      'coucou',
+      'bonsoir',
+      'good morning',
+      'good afternoon',
+      'good evening'
+    )
+  ) {
     return {
-      text: `Bonjour ${visitor} 👋 Je peux vous parler des projets de Samou, de ses compétences, de son parcours, de ses coordonnées, ou vous donner les mesures réelles de la machine et de votre propre appareil.`,
-      actions: SUGGESTIONS
+      text: tr(
+        'Bonjour {name} 👋 Je peux vous parler des projets de Samou, de ses compétences, de son parcours, de ses coordonnées, ou vous donner les mesures réelles de la machine et de votre propre appareil.',
+        { name: visitor }
+      ),
+      actions: suggestions()
     };
   }
-  if (has('merci', 'super', 'parfait')) {
-    return { text: 'Avec plaisir. Une autre question sur le portfolio, son parcours ou ses projets ?' };
-  }
-  if (has('aide', 'que sais', 'que peux', 'comment ca marche', 'options')) {
+  if (has('merci', 'super', 'parfait', 'thanks', 'thank you', 'perfect', 'great')) {
     return {
-      text: 'Je réponds à partir des données réelles du site : projets (recherche par nom ou techno), compétences, parcours, langues, coordonnées, mesures du serveur (/api/system), informations de votre appareil (navigateur, écran, cœur, fuseau) et nom saisi à la connexion. Je peux aussi ouvrir une application pour vous.',
-      actions: SUGGESTIONS
+      text: tr(
+        'Avec plaisir. Une autre question sur le portfolio, son parcours ou ses projets ?'
+      )
+    };
+  }
+  if (
+    has(
+      'aide',
+      'que sais',
+      'que peux',
+      'comment ca marche',
+      'options',
+      'help',
+      'what can you',
+      'what do you know',
+      'how does it work'
+    )
+  ) {
+    return {
+      text: tr(
+        'Je réponds à partir des données réelles du site : projets (recherche par nom ou techno), compétences, parcours, langues, coordonnées, mesures du serveur (/api/system), informations de votre appareil (navigateur, écran, cœur, fuseau) et nom saisi à la connexion. Je peux aussi ouvrir une application pour vous.'
+      ),
+      actions: suggestions()
     };
   }
 
   /* --- date et heure de l'appareil ------------------------------------- */
-  if (has('heure', 'quelle heure', 'date', 'aujourd', 'quel jour')) {
+  if (
+    has(
+      'heure',
+      'quelle heure',
+      'date',
+      'aujourd',
+      'quel jour',
+      'time',
+      'what time',
+      'today',
+      'what day'
+    )
+  ) {
     const now = new Date();
     return {
-      text: `Il est ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} le ${now.toLocaleDateString('fr-FR', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      })} — heure de votre appareil.`
+      text: tr('Il est {time} le {date} — heure de votre appareil.', {
+        time: now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+        date: now.toLocaleDateString(locale, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        })
+      })
     };
   }
 
   /* --- ouverture d'une application ------------------------------------- */
-  if (has('ouvre', 'ouvrir', 'lance', 'lancer', 'affiche', 'va sur', 'montre')) {
-    const key = Object.keys(APP_WORDS).find((id) => APP_WORDS[id].some((w) => q.includes(normalize(w))));
+  if (
+    has(
+      'ouvre',
+      'ouvrir',
+      'lance',
+      'lancer',
+      'affiche',
+      'va sur',
+      'montre',
+      'open',
+      'launch',
+      'show',
+      'go to',
+      'display'
+    )
+  ) {
+    const key = Object.keys(APP_WORDS).find((id) =>
+      APP_WORDS[id].some((w) => q.includes(normalize(w)))
+    );
     if (key) {
       os.openApp(key);
-      return { text: `J’ouvre ${os.registry[key] ? os.registry[key].title : key}.` };
+      return {
+        text: tr('J’ouvre {app}.', {
+          app: tr(os.registry[key] ? os.registry[key].title : key)
+        })
+      };
     }
   }
 
   /* --- mesures réelles du serveur -------------------------------------- */
-  if (has('memoire', 'ram', 'cpu', 'processeur', 'charge', 'disque', 'uptime', 'allume', 'serveur', 'systeme', 'mesure')) {
+  if (
+    has(
+      'memoire',
+      'ram',
+      'cpu',
+      'processeur',
+      'charge',
+      'disque',
+      'stockage',
+      'uptime',
+      'allume',
+      'serveur',
+      'systeme',
+      'mesure',
+      'memory',
+      'processor',
+      'disk',
+      'storage',
+      'server',
+      'measure',
+      'load',
+      'system'
+    )
+  ) {
     const sys = await liveSystem();
     if (!sys) {
       return {
-        text: "Les mesures du serveur ne répondent pas pour l’instant : l’API /api/system est injoignable depuis ce navigateur, donc je n’affiche aucun chiffre plutôt que d’en inventer un.",
-        actions: [{ label: 'Moniteur système', app: 'system' }]
+        text: tr(
+          'Les mesures du serveur ne répondent pas pour l’instant : l’API /api/system est injoignable depuis ce navigateur, donc je n’affiche aucun chiffre plutôt que d’en inventer un.'
+        ),
+        actions: [{ label: tr('Moniteur système'), app: 'system' }]
       };
     }
     const bits = [];
     const mem = sys.memory;
     const cpu = sys.cpu;
     const host = sys.host;
-    if (mem && has('memoire', 'ram', 'mesure', 'systeme')) {
-      bits.push(`Mémoire : ${bytes(mem.used)} utilisés sur ${bytes(mem.total)} (${mem.percent} %)`);
+    if (mem && has('memoire', 'ram', 'mesure', 'systeme', 'memory', 'measure', 'system')) {
+      bits.push(
+        tr('Mémoire : {used} utilisés sur {total} ({p} %)', {
+          used: bytes(mem.used),
+          total: bytes(mem.total),
+          p: mem.percent
+        })
+      );
     }
-    if (cpu && has('cpu', 'processeur', 'charge', 'mesure', 'systeme')) {
-      bits.push(`Processeur : ${cpu.model} · ${cpu.cores} cœurs · charge ${cpu.load.join(' / ')}`);
+    if (cpu && has('cpu', 'processeur', 'charge', 'mesure', 'systeme', 'processor', 'load', 'measure', 'system')) {
+      bits.push(
+        tr('Processeur : {model} · {cores} cœurs · charge {load}', {
+          model: cpu.model,
+          cores: cpu.cores,
+          load: cpu.load.join(' / ')
+        })
+      );
     }
-    if (sys.disk && has('disque', 'stockage', 'mesure', 'systeme')) {
-      bits.push(`Disque : ${bytes(sys.disk.used)} sur ${bytes(sys.disk.total)} (${sys.disk.percent} %)`);
+    if (sys.disk && has('disque', 'stockage', 'mesure', 'systeme', 'disk', 'storage', 'measure', 'system')) {
+      bits.push(
+        tr('Disque : {used} sur {total} ({p} %)', {
+          used: bytes(sys.disk.used),
+          total: bytes(sys.disk.total),
+          p: sys.disk.percent
+        })
+      );
     }
-    if (host && has('uptime', 'allume', 'demarre', 'serveur', 'systeme', 'mesure')) {
-      bits.push(`Serveur : ${host.distro} · noyau ${host.kernel} · allumé depuis ${duration(host.uptime)}`);
+    if (host && has('uptime', 'allume', 'demarre', 'serveur', 'systeme', 'mesure', 'server', 'system', 'measure')) {
+      bits.push(
+        tr('Serveur : {distro} · noyau {kernel} · allumé depuis {uptime}', {
+          distro: host.distro,
+          kernel: host.kernel,
+          uptime: duration(host.uptime)
+        })
+      );
     }
     return {
-      text: (bits.length ? bits : [`Machines mesurées : ${host.distro}, ${cpu.cores} cœurs, ${bytes(mem.total)} de mémoire.`]).join('. ') + '.',
-      actions: [{ label: 'Moniteur système', app: 'system' }, { label: 'Voir le réseau', app: 'network' }]
+      text:
+        (bits.length
+          ? bits
+          : [
+              tr('Machines mesurées : {distro}, {cores} cœurs, {total} de mémoire.', {
+                distro: host.distro,
+                cores: cpu.cores,
+                total: bytes(mem.total)
+              })
+            ]
+        ).join('. ') + '.',
+      actions: [
+        { label: tr('Moniteur système'), app: 'system' },
+        { label: tr('Voir le réseau'), app: 'network' }
+      ]
     };
   }
 
   /* --- le visiteur lui-même -------------------------------------------- */
-  if (has('mon nom', 'qui suis', 'utilisateur', 'mon appareil', 'mon navigateur', 'mon ecran', 'ma machine', 'mon systeme', 'mon telephone')) {
+  if (
+    has(
+      'mon nom',
+      'qui suis',
+      'utilisateur',
+      'mon appareil',
+      'mon navigateur',
+      'mon ecran',
+      'ma machine',
+      'mon systeme',
+      'mon telephone',
+      'my name',
+      'who am i',
+      'user',
+      'my device',
+      'my browser',
+      'my screen',
+      'my machine',
+      'my system',
+      'my phone'
+    )
+  ) {
     const client = await getClient().catch(() => null);
     const device = client
-      ? `${client.os}${client.osVersion ? ' ' + client.osVersion : ''} · ${client.browser}${client.browserVersion ? ' ' + client.browserVersion : ''}${client.screen ? ` · écran ${client.screen.width}×${client.screen.height}` : ''}${client.cores ? ` · ${client.cores} cœurs` : ''}${client.timezone ? ` · ${client.timezone}` : ''}`
-      : 'informations indisponibles dans ce navigateur';
+      ? `${client.os}${client.osVersion ? ' ' + client.osVersion : ''} · ${client.browser}${client.browserVersion ? ' ' + client.browserVersion : ''}${client.screen ? ` · ${tr('écran {w}×{h}', { w: client.screen.width, h: client.screen.height })}` : ''}${client.cores ? ` · ${tr('{n} cœurs', { n: client.cores })}` : ''}${client.timezone ? ` · ${client.timezone}` : ''}`
+      : tr('informations indisponibles dans ce navigateur');
     return {
-      text: `Vous êtes connecté sous le nom « ${visitor} ». Votre appareil : ${device}. Ces valeurs sont lues directement dans votre navigateur, pas sur le serveur.`,
-      actions: [{ label: 'Moniteur système', app: 'system' }]
+      text: tr(
+        'Vous êtes connecté sous le nom « {name} ». Votre appareil : {device}. Ces valeurs sont lues directement dans votre navigateur, pas sur le serveur.',
+        { name: visitor, device }
+      ),
+      actions: [{ label: tr('Moniteur système'), app: 'system' }]
     };
   }
 
   /* --- coordonnées ------------------------------------------------------ */
-  if (has('contact', 'mail', 'e-mail', 'email', 'telephone', 'numero', 'joindre', 'linkedin', 'github', 'adresse')) {
+  if (
+    has(
+      'contact',
+      'mail',
+      'e-mail',
+      'email',
+      'telephone',
+      'numero',
+      'joindre',
+      'joignable',
+      'linkedin',
+      'github',
+      'adresse',
+      'phone',
+      'mail',
+      'call',
+      'address',
+      'reach',
+      'reachable'
+    )
+  ) {
+    const mails = [profile.email, profile.email2].filter(Boolean).join(OR);
     return {
-      text: `Vous pouvez joindre Samou par e-mail à ${profile.email}${profile.email2 ? ` ou ${profile.email2}` : ''}, par téléphone au ${profile.phone}. Il est à ${profile.location}. GitHub : ${profile.githubUser}, LinkedIn : samou-megharba.`,
+      text: tr(
+        'Vous pouvez joindre Samou par e-mail à {mail}, par téléphone au {phone}. Il est à {city}. GitHub : {github}, LinkedIn : samou-megharba.',
+        { mail: mails, phone: profile.phone, city: profile.location, github: profile.githubUser }
+      ),
       actions: [
-        { label: 'Formulaire de contact', app: 'contact' },
-        { label: 'Écrire un e-mail', external: 'mailto:' + profile.email },
+        { label: tr('Formulaire de contact'), app: 'contact' },
+        { label: tr('Écrire un e-mail'), external: 'mailto:' + profile.email },
         { label: 'GitHub', external: profile.github }
       ]
     };
@@ -193,17 +402,27 @@ export async function answer(input, os) {
   if (project) {
     const links = project.links || {};
     const actions = [];
-    if (links.site) actions.push({ label: 'Site du projet', external: links.site });
-    if (links.repo) actions.push({ label: 'Dépôt GitHub', external: links.repo });
+    if (links.site) actions.push({ label: tr('Site du projet'), external: links.site });
+    if (links.repo) actions.push({ label: tr('Dépôt GitHub'), external: links.repo });
     if (!actions.length) {
       actions.push({
-        label: `Fiche ${project.short || project.name}`,
+        label: tr('Fiche {name}', { name: tr(project.short || project.name) }),
         app: 'projects',
         args: { project: project.id }
       });
     }
     return {
-      text: `${project.name} — ${project.catLabel}, ${project.stack.join(', ')}. ${project.desc} Version ${project.version}, avancement ${project.progress} %.`,
+      text: tr(
+        '{name} — {cat}, {stack}. {desc} Version {version}, avancement {progress} %.',
+        {
+          name: tr(project.name),
+          cat: tr(project.catLabel),
+          stack: project.stack.join(', '),
+          desc: tr(project.desc),
+          version: project.version,
+          progress: project.progress
+        }
+      ),
       actions
     };
   }
@@ -216,79 +435,194 @@ export async function answer(input, os) {
     const list = projects.filter((p) => (p.stack || []).some((t) => normalize(t) === tech));
     if (list.length) {
       return {
-        text: `Projets en ${tech} : ${list.map((p) => `${p.short || p.name} (${p.catLabel})`).join(', ')}.`,
-        actions: [{ label: 'Tous les projets', app: 'projects' }]
+        text: tr('Projets en {tech} : {list}.', {
+          tech,
+          list: list.map((p) => `${tr(p.short || p.name)} (${tr(p.catLabel)})`).join(', ')
+        }),
+        actions: [{ label: tr('Tous les projets'), app: 'projects' }]
       };
     }
   }
 
   /* --- compétences ------------------------------------------------------ */
-  if (has('competence', 'competences', 'skill', 'techno', 'technologie', 'langage', 'outil', 'maitrise', 'sait faire')) {
+  if (
+    has(
+      'competence',
+      'competences',
+      'skill',
+      'skills',
+      'techno',
+      'technologie',
+      'technology',
+      'langage',
+      'outil',
+      'tools',
+      'maitrise',
+      'sait faire',
+      'know',
+      'stack',
+      'framework'
+    )
+  ) {
     return {
-      text: `Développement : ${skills.dev.join(', ')}. Outils : ${skills.tools.join(', ')}. Il travaille aussi sur la sécurité offensive et défensive (OSINT, analyse réseau, smart contracts Solidity).`,
-      actions: [{ label: 'Ses projets', app: 'projects' }, { label: 'Son CV', app: 'cv' }]
-    };
-  }
-
-  /* --- parcours --------------------------------------------------------- */
-  if (has('etude', 'etudes', 'formation', 'parcours', 'diplome', 'universite', 'bac', 'ecole', 'experience', 'stage')) {
-    const rows = education.map((e) => `${e.title} (${e.place}, ${e.year})`).join(' ; ');
-    return {
-      text: `${profile.fullName} est ${profile.title.toLowerCase()} — ${profile.subtitle}. Parcours : ${rows}. Cela fait ${daysSince(profile.startDate)} jours depuis le début de ses études supérieures.`,
-      actions: [{ label: 'Son CV', app: 'cv' }]
-    };
-  }
-
-  /* --- langues ---------------------------------------------------------- */
-  if (has('langue', 'langues', 'parle-t-il', 'parlez-vous')) {
-    return {
-      text: `Langues : ${languages.map(([name, level]) => `${name} (${level.toLowerCase()})`).join(', ')}.`,
-      actions: [{ label: 'Son CV', app: 'cv' }]
-    };
-  }
-
-  /* --- qui est Samuel --------------------------------------------------- */
-  if (has('qui est', 'samuel', 'samou', 'profil', 'presente', 'biographie', 'bio')) {
-    return {
-      text: `${profile.fullName} — ${profile.title}, ${profile.subtitle}. ${profile.bio}`,
+      text: tr(
+        'Développement : {dev}. Outils : {tools}. Il travaille aussi sur la sécurité offensive et défensive (OSINT, analyse réseau, smart contracts Solidity).',
+        { dev: skills.dev.join(', '), tools: skills.tools.join(', ') }
+      ),
       actions: [
-        { label: 'Ses certifications', app: 'certifications' },
-        { label: 'Ses projets', app: 'projects' }
+        { label: tr('Ses projets'), app: 'projects' },
+        { label: tr('Son CV'), app: 'cv' }
       ]
     };
   }
 
-  if (has('combien', 'nombre de projet', 'tous les projets', 'liste des projets')) {
+  /* --- parcours --------------------------------------------------------- */
+  if (
+    has(
+      'etude',
+      'etudes',
+      'formation',
+      'parcours',
+      'diplome',
+      'universite',
+      'bac',
+      'ecole',
+      'experience',
+      'stage',
+      'study',
+      'studies',
+      'education',
+      'school',
+      'degree',
+      'university',
+      'diploma',
+      'internship',
+      'background',
+      'training'
+    )
+  ) {
+    const rows = education
+      .map((e) => `${tr(e.title)} (${tr(e.place)}, ${e.year})`)
+      .join(' ; ');
     return {
-      text: `Ce portfolio présente ${projects.length} projets : ${projects.map((p) => p.short || p.name).join(', ')}.`,
-      actions: [{ label: 'Tous les projets', app: 'projects' }]
+      text: tr(
+        '{name} est {title} — {subtitle}. Parcours : {rows}. Cela fait {days} jours depuis le début de ses études supérieures.',
+        {
+          name: profile.fullName,
+          title: tr(profile.title).toLowerCase(),
+          subtitle: tr(profile.subtitle),
+          rows,
+          days: daysSince(profile.startDate)
+        }
+      ),
+      actions: [{ label: tr('Son CV'), app: 'cv' }]
+    };
+  }
+
+  /* --- langues ---------------------------------------------------------- */
+  if (
+    has(
+      'langue',
+      'langues',
+      'parle-t-il',
+      'parlez-vous',
+      'language',
+      'languages',
+      'speak',
+      'spoken'
+    )
+  ) {
+    return {
+      text: tr('Langues : {list}.', {
+        list: languages
+          .map(([name, level]) => `${tr(name)} (${tr(level).toLowerCase()})`)
+          .join(', ')
+      }),
+      actions: [{ label: tr('Son CV'), app: 'cv' }]
+    };
+  }
+
+  /* --- qui est Samuel --------------------------------------------------- */
+  if (
+    has(
+      'qui est',
+      'samuel',
+      'samou',
+      'profil',
+      'presente',
+      'biographie',
+      'bio',
+      'who is',
+      'profile',
+      'introduce',
+      'biography'
+    )
+  ) {
+    return {
+      text: tr('{name} — {title}, {subtitle}. {bio}', {
+        name: profile.fullName,
+        title: tr(profile.title),
+        subtitle: tr(profile.subtitle),
+        bio: tr(profile.bio)
+      }),
+      actions: [
+        { label: tr('Ses certifications'), app: 'certifications' },
+        { label: tr('Ses projets'), app: 'projects' }
+      ]
+    };
+  }
+
+  /* « quels sont ses projets ? », « combien de projets ? » : la liste */
+  if (
+    has(
+      'combien',
+      'nombre de projet',
+      'tous les projets',
+      'liste des projets',
+      'projet',
+      'projets',
+      'how many',
+      'all projects',
+      'list of projects',
+      'project',
+      'projects'
+    )
+  ) {
+    return {
+      text: tr('Ce portfolio présente {n} projets : {list}.', {
+        n: projects.length,
+        list: projects.map((p) => tr(p.short || p.name)).join(', ')
+      }),
+      actions: [{ label: tr('Tous les projets'), app: 'projects' }]
     };
   }
 
   /* --- repli honnête ---------------------------------------------------- */
   return {
-    text: `Je n’ai pas de réponse exacte à « ${input.trim()} ». Je réponds uniquement à partir des données réelles du site : projets, compétences, parcours, coordonnées, mesures du serveur et informations de votre navigateur.`,
-    actions: SUGGESTIONS
+    text: tr(
+      'Je n’ai pas de réponse exacte à « {q} ». Je réponds uniquement à partir des données réelles du site : projets, compétences, parcours, coordonnées, mesures du serveur et informations de votre navigateur.',
+      { q: input.trim() }
+    ),
+    actions: suggestions()
   };
 }
+
+const GREETING =
+  'Bonjour 👋 Je suis l’assistant de Samou Megharba. Mes réponses sont calculées à partir des données réelles du portfolio, des mesures du serveur et des informations de votre navigateur. Posez votre question.';
 
 export default function Assistant({ win }) {
   const os = useOS();
   const { t } = useLang();
-  const [messages, setMessages] = useState([
-    {
-      id: 'm0',
-      from: 'bot',
-      text: 'Bonjour 👋 Je suis l’assistant de Samou Megharba. Mes réponses sont calculées à partir des données réelles du portfolio, des mesures du serveur et des informations de votre navigateur. Posez votre question.'
-    }
-  ]);
+  /* le message d’accueil est marqué : il est rendu à la langue courante, donc
+     il change dès qu’on bascule le bureau en anglais */
+  const [messages, setMessages] = useState([{ id: 'm0', from: 'bot', greet: true }]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const endRef = useRef(null);
   const timers = useRef([]);
 
   useEffect(() => {
-    os.setWindowTitle(win.id, 'Assistant Samuel');
+    os.setWindowTitle(win.id, t('Assistant Samuel'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -310,7 +644,7 @@ export default function Assistant({ win }) {
         try {
           reply = await answer(value, os);
         } catch (err) {
-          reply = { text: `Je n’ai pas pu répondre : ${err.message}` };
+          reply = { text: t('Je n’ai pas pu répondre : {msg}', { msg: err.message }) };
         }
         setTyping(false);
         setMessages((m) => [
@@ -332,10 +666,14 @@ export default function Assistant({ win }) {
   return (
     <div className="ai">
       <header className="ai-head">
-        <span className="ai-avatar"><img src="/assets/assistant-orb.png" alt="" /></span>
+        <span className="ai-avatar">
+          <img src="/assets/assistant-orb.png" alt="" />
+        </span>
         <div>
-          <b>Assistant Samuel</b>
-          <span className="ai-online"><i /> données réelles · mesures live</span>
+          <b>{t('Assistant Samuel')}</b>
+          <span className="ai-online">
+            <i /> {t('données réelles · mesures live')}
+          </span>
         </div>
       </header>
 
@@ -343,10 +681,12 @@ export default function Assistant({ win }) {
         {messages.map((m) => (
           <div className={'ai-msg ' + m.from} key={m.id}>
             {m.from === 'bot' && (
-              <span className="ai-mini"><img src="/assets/assistant-orb.png" alt="" /></span>
+              <span className="ai-mini">
+                <img src="/assets/assistant-orb.png" alt="" />
+              </span>
             )}
             <div className="ai-bubble">
-              <p>{m.text}</p>
+              <p>{m.greet ? t(GREETING) : m.text}</p>
               {m.actions && (
                 <div className="ai-actions">
                   {m.actions.map((a, i) => (
@@ -362,8 +702,14 @@ export default function Assistant({ win }) {
         ))}
         {typing && (
           <div className="ai-msg bot">
-            <span className="ai-mini"><img src="/assets/assistant-orb.png" alt="" /></span>
-            <div className="ai-bubble typing"><i /><i /><i /></div>
+            <span className="ai-mini">
+              <img src="/assets/assistant-orb.png" alt="" />
+            </span>
+            <div className="ai-bubble typing">
+              <i />
+              <i />
+              <i />
+            </div>
           </div>
         )}
       </div>

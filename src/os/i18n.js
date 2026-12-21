@@ -361,6 +361,67 @@ EN['Suppression impossible'] = 'Delete failed';
 
 EN['Aucun fichier sélectionné.'] = 'No file selected.';
 
+/* --- assistant : toutes les phrases calculées, dans les deux langues ------ */
+EN['données réelles · mesures live'] = 'real data · live readings';
+EN['Bonjour 👋 Je suis l’assistant de Samou Megharba. Mes réponses sont calculées à partir des données réelles du portfolio, des mesures du serveur et des informations de votre navigateur. Posez votre question.'] =
+  'Hello 👋 I am Samou Megharba’s assistant. My answers are computed from the real data of the portfolio, from the server measurements and from information about your browser. Ask your question.';
+EN['Bonjour {name} 👋 Je peux vous parler des projets de Samou, de ses compétences, de son parcours, de ses coordonnées, ou vous donner les mesures réelles de la machine et de votre propre appareil.'] =
+  'Hello {name} 👋 I can tell you about Samou’s projects, his skills, his background, his contact details, or give you the real measurements of the machine and of your own device.';
+EN['Avec plaisir. Une autre question sur le portfolio, son parcours ou ses projets ?'] =
+  'You’re welcome. Any other question about the portfolio, his background or his projects?';
+EN['Il est {time} le {date} — heure de votre appareil.'] = 'It is {time} on {date} — your device’s time.';
+EN['J’ouvre {app}.'] = 'Opening {app}.';
+EN['Les mesures du serveur ne répondent pas pour l’instant : l’API /api/system est injoignable depuis ce navigateur, donc je n’affiche aucun chiffre plutôt que d’en inventer un.'] =
+  'The server measurements are not answering right now: /api/system is unreachable from this browser, so I show no figure rather than invent one.';
+EN['Mémoire : {used} utilisés sur {total} ({p} %)'] = 'Memory: {used} used out of {total} ({p} %)';
+EN['Processeur : {model} · {cores} cœurs · charge {load}'] = 'CPU: {model} · {cores} cores · load {load}';
+EN['Disque : {used} sur {total} ({p} %)'] = 'Disk: {used} out of {total} ({p} %)';
+EN['Serveur : {distro} · noyau {kernel} · allumé depuis {uptime}'] =
+  'Server: {distro} · kernel {kernel} · up for {uptime}';
+EN['Machines mesurées : {distro}, {cores} cœurs, {total} de mémoire.'] =
+  'Measured machine: {distro}, {cores} cores, {total} of memory.';
+EN['Vous êtes connecté sous le nom « {name} ». Votre appareil : {device}. Ces valeurs sont lues directement dans votre navigateur, pas sur le serveur.'] =
+  'You are signed in as “{name}”. Your device: {device}. These values are read straight from your browser, not from the server.';
+EN['écran {w}×{h}'] = 'screen {w}×{h}';
+EN['{n} cœurs'] = '{n} cores';
+EN['informations indisponibles dans ce navigateur'] = 'information unavailable in this browser';
+EN['Vous pouvez joindre Samou par e-mail à {mail}, par téléphone au {phone}. Il est à {city}. GitHub : {github}, LinkedIn : samou-megharba.'] =
+  'You can reach Samou by email at {mail}, by phone at {phone}. He is in {city}. GitHub: {github}, LinkedIn: samou-megharba.';
+EN['{name} — {cat}, {stack}. {desc} Version {version}, avancement {progress} %.'] =
+  '{name} — {cat}, {stack}. {desc} Version {version}, progress {progress} %.';
+EN['Projets en {tech} : {list}.'] = 'Projects using {tech}: {list}.';
+EN['Développement : {dev}. Outils : {tools}. Il travaille aussi sur la sécurité offensive et défensive (OSINT, analyse réseau, smart contracts Solidity).'] =
+  'Development: {dev}. Tools: {tools}. He also works on offensive and defensive security (OSINT, network analysis, Solidity smart contracts).';
+EN['{name} est {title} — {subtitle}. Parcours : {rows}. Cela fait {days} jours depuis le début de ses études supérieures.'] =
+  '{name} is a {title} — {subtitle}. Background: {rows}. That is {days} days since he started higher education.';
+EN['Langues : {list}.'] = 'Languages: {list}.';
+EN['{name} — {title}, {subtitle}. {bio}'] = '{name} — {title}, {subtitle}. {bio}';
+EN['Ce portfolio présente {n} projets : {list}.'] = 'This portfolio presents {n} projects: {list}.';
+EN['Je n’ai pas de réponse exacte à « {q} ». Je réponds uniquement à partir des données réelles du site : projets, compétences, parcours, coordonnées, mesures du serveur et informations de votre navigateur.'] =
+  'I have no exact answer to “{q}”. I only answer from the real data of the site: projects, skills, background, contact details, server measurements and information about your browser.';
+EN['Je n’ai pas pu répondre : {msg}'] = 'I could not answer: {msg}';
+/* libellés et questions proposées par l’assistant */
+EN['Ses projets'] = 'His projects';
+EN['Ses compétences'] = 'His skills';
+EN['Le contacter'] = 'Contact him';
+EN['Quelles sont ses compétences ?'] = 'What are his skills?';
+EN['Voir le réseau'] = 'See the network';
+EN['Tous les projets'] = 'All projects';
+EN['Son CV'] = 'His CV';
+EN['Ses certifications'] = 'His certifications';
+EN['Formulaire de contact'] = 'Contact form';
+EN['Écrire un e-mail'] = 'Write an email';
+EN['Site du projet'] = 'Project site';
+EN['Dépôt GitHub'] = 'GitHub repository';
+EN['Fiche {name}'] = '{name} details';
+/* données reprises dans les réponses */
+EN['Langue maternelle'] = 'Native language';
+EN['Courant'] = 'Fluent';
+EN['Professionnel'] = 'Professional';
+EN['Arabe'] = 'Arabic';
+EN['Kabyle'] = 'Kabyle';
+EN['Anglais'] = 'English';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }

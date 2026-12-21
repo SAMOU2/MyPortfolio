@@ -2190,6 +2190,9 @@ try {
         click(langNav);
         await wait(200);
         check(setWin.querySelectorAll('.lang-card').length === 2, 'deux langues proposées');
+        /* l’assistant doit être ouvert avant le passage en anglais (son titre
+           change de langue dans le menu une fois le bureau traduit) */
+        if (!$('.win.app-assistant')) await openFromMenu('Assistant Samuel');
         const enCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /English/.test(c.textContent));
         click(enCard);
         await wait(300);
@@ -2198,11 +2201,40 @@ try {
         check(menus.includes('System') && menus.includes('Places'), 'panneau haut traduit en anglais');
         const navLabels = [...setWin.querySelectorAll('.set-nav')].map((b) => b.textContent.trim()).join(' ');
         check(/Appearance/.test(navLabels) && /Settings/.test(setWin.textContent), 'paramètres traduits en anglais');
+        /* l’assistant bascule avec le bureau : accueil, sous-titre, réponses,
+           boutons — et les questions en anglais sont comprises */
+        const aiWin = $('.win.app-assistant');
+        if (aiWin) {
+          check(
+            /I am Samou Megharba’s assistant/.test(aiWin.textContent),
+            'assistant : message d’accueil en anglais'
+          );
+          check(/real data · live readings/.test(aiWin.textContent), 'assistant : sous-titre traduit');
+          setValue(aiWin.querySelector('.ai-input input'), 'what are his skills?');
+          aiWin
+            .querySelector('form')
+            .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+          await wait(1100);
+          const lastBot = [...aiWin.querySelectorAll('.ai-msg.bot p')].pop();
+          check(
+            /Development: |Tools: /.test(lastBot?.textContent || ''),
+            'assistant : question en anglais, réponse en anglais'
+          );
+          check(/His projects|His CV/.test(aiWin.textContent), 'assistant : boutons proposés en anglais');
+        } else {
+          failures.push('assistant non ouvert pour le test bilingue');
+          log('  ✗ assistant non ouvert pour le test bilingue');
+        }
         const frCard = [...setWin.querySelectorAll('.lang-card')].find((c) => /Français/.test(c.textContent));
         click(frCard);
         await wait(300);
         const backMenus = [...doc.querySelectorAll('.panel-btn')].map((b) => b.textContent.trim());
         check(backMenus.includes('Système'), 'retour au français');
+        const aiBack = $('.win.app-assistant');
+        check(
+          !!aiBack && /Je suis l’assistant de Samou Megharba/.test(aiBack.textContent),
+          'assistant : retour au français immédiat'
+        );
         check(window.localStorage.getItem('samuel-os:lang') === 'fr', 'français mémorisé');
       }
     }

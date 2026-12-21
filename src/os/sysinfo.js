@@ -2,6 +2,7 @@
    Informations réelles de la machine qui héberge le site.
    Les mesures sont produites côté serveur (bash + Express) puis lues ici.
    ========================================================================== */
+import { getLang } from './i18n.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const cache = { system: null, network: null, test: null };
@@ -110,14 +111,17 @@ export function useConnectionTest() {
 export function bytes(value, digits = 1) {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return '—';
-  const units = ['o', 'Kio', 'Mio', 'Gio', 'Tio'];
+  /* unités et séparateur décimal de la langue du bureau */
+  const en = getLang() === 'en';
+  const units = en ? ['B', 'KiB', 'MiB', 'GiB', 'TiB'] : ['o', 'Kio', 'Mio', 'Gio', 'Tio'];
   let i = 0;
   let v = n;
   while (v >= 1024 && i < units.length - 1) {
     v /= 1024;
     i += 1;
   }
-  return v.toFixed(i === 0 ? 0 : digits).replace('.', ',') + ' ' + units[i];
+  const rounded = v.toFixed(i === 0 ? 0 : digits);
+  return (en ? rounded : rounded.replace('.', ',')) + ' ' + units[i];
 }
 
 export function duration(totalSeconds) {
@@ -125,7 +129,7 @@ export function duration(totalSeconds) {
   const days = Math.floor(s / 86400);
   const hours = Math.floor((s % 86400) / 3600);
   const minutes = Math.floor((s % 3600) / 60);
-  if (days) return `${days} j ${hours} h`;
+  if (days) return `${days} ${getLang() === 'en' ? 'd' : 'j'} ${hours} h`;
   if (hours) return `${hours} h ${String(minutes).padStart(2, '0')} min`;
   return `${minutes} min`;
 }
