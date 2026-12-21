@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
+import { genieIn, minimizeAllowed } from '../os/genie.js';
 import ContextMenu from './ContextMenu.jsx';
 
 export default function Window({ win }) {
@@ -13,6 +14,21 @@ export default function Window({ win }) {
   const resizing = useRef(null);
   const raf = useRef(0);
   const isActive = os.focusedId === win.id;
+
+  /* Restauration : la fenêtre vient de réapparaître, on rejoue le « génie » à
+     l'envers depuis son bouton de la barre inférieure. `useLayoutEffect` pour
+     démarrer avant la première peinture : aucun saut visible. */
+  const wasMinimized = useRef(win.minimized);
+  useLayoutEffect(() => {
+    const was = wasMinimized.current;
+    wasMinimized.current = win.minimized;
+    if (!was || win.minimized || !minimizeAllowed(os.prefs)) return;
+    const anim = genieIn(win.id, { prefs: os.prefs });
+    if (!anim) return;
+    const clear = () => anim.cancel();
+    anim.addEventListener('finish', clear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [win.minimized]);
 
   const menus = typeof meta?.menus === 'function' ? meta.menus(os, win) : meta?.menus;
 
@@ -127,6 +143,7 @@ export default function Window({ win }) {
 
   return (
     <section
+      data-win-id={win.id}
       className={
         'win app-' + win.appId +
         (isActive ? ' focused' : '') +

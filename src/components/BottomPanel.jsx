@@ -176,6 +176,7 @@ export default function BottomPanel() {
           return (
             <button
               key={w.id}
+              data-win-id={w.id}
               className={
                 'task' + (os.focusedId === w.id ? ' active' : '') + (w.minimized ? ' min' : '')
               }

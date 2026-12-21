@@ -6,6 +6,7 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
+import { GENIE_RANGE, genieBox, genieDuration, genieFrames, reverseFrames } from '../src/os/genie.js';
 import fs from 'node:fs';
 
 const bundle = await esbuild.build({
@@ -1182,6 +1183,11 @@ try {
   click(target.querySelector('.ctl.min'));
   await wait(80);
   check(target.className.includes('minimized'), 'fenêtre réduite');
+  check(target.dataset.winId === 'w1' || !!target.dataset.winId, 'la fenêtre porte son identifiant (cible du génie)');
+  check(
+    $$('.task').every((b) => !!b.dataset.winId),
+    'chaque bouton de la barre porte son identifiant'
+  );
   const task = [...doc.querySelectorAll('.task')].find((t) => t.textContent.trim().startsWith('Projets'));
   click(task);
   await wait(120);
@@ -1904,6 +1910,72 @@ try {
         const backMenus = [...doc.querySelectorAll('.panel-btn')].map((b) => b.textContent.trim());
         check(backMenus.includes('Système'), 'retour au français');
         check(window.localStorage.getItem('samuel-os:lang') === 'fr', 'français mémorisé');
+      }
+    }
+  }
+
+  log('\n22k. Animation « génie » (module MacOS Minimize Animation)');
+
+  /* Géométrie pure : la fenêtre s'étire vers la barre, puis s'y effondre. */
+  const gFrom = { x: 120, y: 80, w: 720, h: 480 };
+  const gTo = { x: 600, y: 690, w: 40, h: 30 };
+  const frames = genieFrames(gFrom, gTo);
+  check(frames.length >= 12 && frames[0].offset === 0, 'génie : images-clés générées');
+  check(
+    /translate3d\(0px, 0px, 0\) scale\(1, 1\)/.test(frames[0].transform),
+    'génie : première image = fenêtre entière'
+  );
+  check(
+    frames.every((f, i) => i === 0 || f.offset > frames[i - 1].offset),
+    'génie : progression strictement croissante'
+  );
+  check(frames.every((f) => /^polygon\(/.test(f.clipPath)), 'génie : silhouette en entonnoir');
+  const gLast = frames[frames.length - 1];
+  const gScale = Number(/scale\(([\d.]+),/.exec(gLast.transform)[1]);
+  check(gLast.offset === 1 && gLast.opacity === 0, 'génie : la fenêtre s’éteint dans son bouton');
+  check(gScale > 0 && gScale < 0.1, 'génie : largeur écrasée à la taille du bouton');
+  const gMid = genieBox(gFrom, gTo, 0.15);
+  check(gMid.h > gFrom.h && gMid.y === gFrom.y, 'génie : étirement vers la barre avant l’effondrement');
+  const gBack = reverseFrames(frames);
+  check(
+    gBack[0].offset === 0 && gBack[0].transform === gLast.transform,
+    'génie : restauration = réduction inversée'
+  );
+  check(
+    genieDuration({ genieMs: 5000 }) === GENIE_RANGE.max &&
+      genieDuration({ genieMs: 10 }) === GENIE_RANGE.min &&
+      genieDuration({}) === GENIE_RANGE.default,
+    'génie : durée bornée (150 – 1200 ms)'
+  );
+
+  /* Réglages : la section existe et pilote vraiment les préférences. */
+  const setWin2 = $('.win.app-settings');
+  if (setWin2) {
+    const animNav = [...setWin2.querySelectorAll('.set-nav')].find((b) =>
+      /Animations/.test(b.textContent)
+    );
+    check(!!animNav, 'section « Animations » dans les paramètres');
+    if (animNav) {
+      click(animNav);
+      await wait(200);
+      check(!!setWin2.querySelector('.set-range input[type="range"]'), 'réglage de durée présent');
+      check(
+        setWin2.querySelectorAll('.set-select option').length === 4,
+        'direction de fermeture : quatre bords'
+      );
+      const genieSwitch = [...setWin2.querySelectorAll('.set-row.toggle')].find((r) =>
+        /Animation « génie »/.test(r.textContent)
+      );
+      check(!!genieSwitch, 'interrupteur « Animation génie »');
+      if (genieSwitch) {
+        click(genieSwitch.querySelector('.switch-row'));
+        await wait(120);
+        let saved = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+        check(saved.genie === false, 'génie coupé : préférence mémorisée');
+        click(genieSwitch.querySelector('.switch-row'));
+        await wait(120);
+        saved = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+        check(saved.genie === true, 'génie rallumé : préférence mémorisée');
       }
     }
   }

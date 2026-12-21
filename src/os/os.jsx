@@ -9,6 +9,7 @@ import React, {
   useState
 } from 'react';
 import { initialNotifications, themes, wallpapers, projects as baseProjects } from './data.js';
+import { closeAllowed, minimizeAllowed, runOut } from './genie.js';
 
 const OSContext = createContext(null);
 export const useOS = () => useContext(OSContext);
@@ -31,6 +32,11 @@ const DEFAULT_PREFS = {
   nightLight: false,
   dnd: false,
   events: [],
+  /* animation « génie » des fenêtres (module « MacOS Minimize Animation ») */
+  genie: true,
+  genieMs: 450,
+  genieClose: true,
+  genieDir: 'up',
   v: 7
 };
 
@@ -309,9 +315,48 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     [registry]
   );
 
-  const closeWindow = useCallback((id) => dispatch({ type: 'close', id }), []);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const winsRef = useRef(state.wins);
+  winsRef.current = state.wins;
+  /* Sortie animée d'une fenêtre : le « génie » joue, PUIS l'action demandée
+     s'applique (masquer / fermer). Sans animation possible — préférence
+     coupée, mouvement réduit, navigateur sans Web Animations — l'action part
+     tout de suite, exactement comme avant. */
+  const playOut = useCallback((id, mode, done) => {
+    runOut(id, { prefs: prefsRef.current, mode, onDone: done });
+  }, []);
+
+  /* Groupe (réduire tout / fermer tout) : léger décalage, puis une seule mise à jour. */
+  const playGroup = useCallback(
+    (ids, mode, done) => {
+      const visible = ids.filter((id) => document.querySelector(`.win[data-win-id="${id}"]`));
+      if (!visible.length) {
+        done();
+        return;
+      }
+      let left = visible.length;
+      visible.forEach((id, i) => {
+        window.setTimeout(() => {
+          playOut(id, mode, () => {
+            left -= 1;
+            if (left === 0) done();
+          });
+        }, i * 24);
+      });
+    },
+    [playOut]
+  );
+
+  const closeWindow = useCallback(
+    (id) => playOut(id, 'close', () => dispatch({ type: 'close', id })),
+    [playOut]
+  );
   const focusWindow = useCallback((id) => dispatch({ type: 'focus', id }), []);
-  const minimizeWindow = useCallback((id) => dispatch({ type: 'minimize', id }), []);
+  const minimizeWindow = useCallback(
+    (id) => playOut(id, 'minimize', () => dispatch({ type: 'minimize', id })),
+    [playOut]
+  );
   const restoreWindow = useCallback((id) => dispatch({ type: 'restore', id }), []);
   const toggleMaximize = useCallback((id) => dispatch({ type: 'toggle-max', id }), []);
   const moveWindow = useCallback(
@@ -320,11 +365,28 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
   );
   const setWindowTitle = useCallback((id, title) => dispatch({ type: 'title', id, title }), []);
   const setWindowArgs = useCallback((id, args) => dispatch({ type: 'args', id, args }), []);
-  const closeAll = useCallback((ws) => dispatch({ type: 'close-all', ws }), []);
-  const minimizeAll = useCallback((ws) => dispatch({ type: 'minimize-all', ws }), []);
-
-  const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
+  const closeAll = useCallback(
+    (ws) => {
+      const ids = winsRef.current.filter((w) => w.ws === ws).map((w) => w.id);
+      if (!closeAllowed(prefsRef.current)) {
+        dispatch({ type: 'close-all', ws });
+        return;
+      }
+      playGroup(ids, 'close', () => dispatch({ type: 'close-all', ws }));
+    },
+    [playGroup]
+  );
+  const minimizeAll = useCallback(
+    (ws) => {
+      const ids = winsRef.current.filter((w) => w.ws === ws && !w.minimized).map((w) => w.id);
+      if (!minimizeAllowed(prefsRef.current)) {
+        dispatch({ type: 'minimize-all', ws });
+        return;
+      }
+      playGroup(ids, 'minimize', () => dispatch({ type: 'minimize-all', ws }));
+    },
+    [playGroup]
+  );
 
   const toast = useCallback((title, body, icon = 'info') => {
     /* « Ne pas déranger » : plus aucune bulle, les notifications restent dans la liste */
