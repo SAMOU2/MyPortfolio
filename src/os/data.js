@@ -710,7 +710,7 @@ export const fsTree = dir('/', [
       ]),
       dir('Images', [
         file('samuel.jpg', {
-          kind: 'image', src: '/assets/samuel.jpg', size: '26 Kio', icon: 'image',
+          kind: 'image', src: '/assets/samuel.jpg', size: '212 Kio', icon: 'image',
           open: { app: 'image', args: { src: '/assets/samuel.jpg', title: 'samuel.jpg' } }
         }),
         file('wallpaper-sharingan.jpg', {
