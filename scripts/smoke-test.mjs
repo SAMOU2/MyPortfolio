@@ -259,6 +259,7 @@ try {
     !!loginPhoto && /\.(jpe?g|png|webp|avif)$/i.test(loginPhoto.getAttribute('src') || ''),
     'photo de profil réelle sur la connexion'
   );
+  check(!$('.login-status'), 'connexion : point d’état retiré de la photo');
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
   await wait(1400);
@@ -1317,6 +1318,28 @@ try {
   check(
     /\.login-avatar img \{[^}]*object-fit: contain/.test(css),
     'connexion : photo entière'
+  );
+  check(!/\.wel-status|\.login-status/.test(css), 'plus de règle CSS pour les points d’état');
+
+  log('\n22d. Page 404');
+  const page404 = fs.readFileSync('public/404.html', 'utf8');
+  check(/<title>404 — page introuvable/.test(page404), 'page 404 personnalisée présente');
+  check(page404.includes('/assets/404-rain.png'), 'page 404 illustrée par l’image fournie');
+  check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
+  check(/href="\/"/.test(page404) && page404.includes('Retour au bureau'), 'page 404 : retour au bureau');
+  const png = fs.readFileSync('public/assets/404-rain.png');
+  check(
+    png.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    'illustration 404 : PNG valide'
+  );
+  check(
+    (png.readUInt32BE(16) === 503 && png.readUInt32BE(20) === 652),
+    `illustration 404 : ${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`
+  );
+  const serverSrc = fs.readFileSync('server/index.js', 'utf8');
+  check(
+    /res\.status\(404\)[\s\S]{0,200}notFound/.test(serverSrc),
+    'le serveur renvoie la page 404 avec le code 404'
   );
   check(
     /\.iv-img \{[^}]*object-fit: contain/.test(css),

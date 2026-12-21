@@ -493,17 +493,6 @@ kbd {
   border: 2px solid rgba(255, 255, 255, 0.6);
   box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.22), 0 12px 30px rgba(0, 0, 0, 0.5);
 }
-.login-status {
-  position: absolute;
-  right: 2px;
-  bottom: 4px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 3px solid #0d151a;
-  box-shadow: 0 0 10px var(--accent);
-}
 .login-card h1 { margin: 0; font-size: 15px; font-weight: 400; color: #cadde3; letter-spacing: 0.02em; }
 .login-user { margin: 4px 0 20px; font-size: 22px; font-weight: 500; color: #fff; }
 .login-user span { font-size: 12px; color: #8fa6ae; font-weight: 400; }
@@ -2086,7 +2075,6 @@ kbd {
   border: 2px solid rgba(255, 255, 255, 0.5);
   box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.16);
 }
-.wel-status { position: absolute; right: 4px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--win-bg); }
 .wel-intro { min-width: 0; }
 .wel-intro h1 { margin: 0; font-size: 27px; font-weight: 500; letter-spacing: -0.01em; }
 .wel-role { margin: 5px 0 8px; font-size: 12px; color: #9fb5bf; }
