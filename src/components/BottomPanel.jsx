@@ -2,8 +2,21 @@ import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { profile, listDir } from '../os/data.js';
+import { useSystemInfo, bytes } from '../os/sysinfo.js';
 import ContextMenu from './ContextMenu.jsx';
 import CalendarDrop from './CalendarDrop.jsx';
+
+/* Durée compacte pour la barre du bas : « 3 j 4 h », « 2 h 14 », « 12 min ». */
+function shortUptime(seconds) {
+  const s = Number(seconds);
+  if (!Number.isFinite(s) || s <= 0) return '—';
+  const days = Math.floor(s / 86400);
+  const hours = Math.floor((s % 86400) / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  if (days > 0) return `${days} j ${hours} h`;
+  if (hours > 0) return `${hours} h ${String(minutes).padStart(2, '0')}`;
+  return `${minutes} min`;
+}
 
 export default function BottomPanel() {
   const os = useOS();
@@ -39,6 +52,11 @@ export default function BottomPanel() {
 
   const wins = os.windows.filter((w) => w.ws === os.workspace);
   const trashCount = listDir('/corbeille').length;
+
+  /* État réel de la machine (mémoire vive + uptime), rafraîchi toutes les 30 s. */
+  const sys = useSystemInfo(30000);
+  const mem = sys.data && sys.data.memory ? sys.data.memory : null;
+  const up = sys.data && sys.data.host ? sys.data.host.uptime : null;
   const timeStr = now.toLocaleTimeString('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -116,6 +134,21 @@ export default function BottomPanel() {
           <Icon name="user" />
           {profile.user}@{profile.host}
         </span>
+        <button
+          className={'bottom-state' + (mem ? '' : ' off')}
+          onClick={() => os.openApp('system')}
+          title={
+            mem
+              ? `Mémoire ${bytes(mem.used)} / ${bytes(mem.total)} (${mem.percent} %) · En marche depuis ${shortUptime(up)} · ${wins.length} fenêtre(s) ouverte(s)`
+              : 'Mesures système indisponibles — ouvrir le moniteur'
+          }
+          aria-label="État du système : mémoire et uptime"
+        >
+          <Icon name="monitor" />
+          <span className="bs-ram">{mem ? bytes(mem.used, 1) : '—'}</span>
+          <span className="bs-sep">·</span>
+          <span className="bs-up">{mem ? shortUptime(up) : 'hors ligne'}</span>
+        </button>
         <button
           className={'bottom-clock-btn' + (calOpen ? ' active' : '')}
           onClick={() => setCalOpen((o) => !o)}

@@ -1386,6 +1386,24 @@ try {
     Boolean(apiModule.config && apiModule.config.api && apiModule.config.api.bodyParser === false),
     'config serverless : corps laissé à Express'
   );
+
+  log('\n22f. État du système (barre du bas)');
+  const bpSrc = fs.readFileSync('src/components/BottomPanel.jsx', 'utf8');
+  check(bpSrc.includes("className={'bottom-state'"), 'compteur mémoire + uptime dans la barre du bas');
+  check(bpSrc.includes('useSystemInfo(30000)'), 'compteur rafraîchi toutes les 30 s');
+  check(bpSrc.includes("os.openApp('system')"), 'un clic ouvre le moniteur système');
+  check(bpSrc.includes('shortUptime('), 'durée lisible (j / h / min)');
+  check(/\.bottom-state \{[\s\S]{0,500}?font-variant-numeric: tabular-nums/.test(css), 'chiffres à largeur fixe');
+  check(/@media \(max-width: 1100px\) \{\s*\.bottom-state \.bs-sep/.test(css), 'uptime masqué sous 1100 px');
+  check(/@media \(max-width: 760px\) \{\s*\.bottom-state \{/.test(css), 'compteur masqué sur téléphone');
+  const stateBtn = $('.bottom-state');
+  check(!!stateBtn, 'compteur présent dans le bureau rendu');
+  check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
+
+  log('\n22g. Corbeille vide');
+  const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');
+  check(!filesSrc.includes('Le portfolio est en sécurité'), 'phrase « le portfolio est en sécurité » retirée');
+  check(filesSrc.includes('La corbeille est vide'), 'titre « La corbeille est vide » conservé');
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');

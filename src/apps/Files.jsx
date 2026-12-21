@@ -377,7 +377,6 @@ export default function Files({ win }) {
             <div className="fm-empty">
               <div className="fm-empty-ico"><Icon name="trash" /></div>
               <h3>La corbeille est vide</h3>
-              <p>Aucun fichier supprimé. Le portfolio est en sécurité.</p>
             </div>
           ) : items.length === 0 ? (
             <div className="fm-empty">
