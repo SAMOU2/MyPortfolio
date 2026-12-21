@@ -848,9 +848,6 @@ export default function Terminal({ win }) {
             aria-label="Commande du terminal"
           />
         </div>
-        <div className="term-cursor-line">
-          <span className="term-cursor">▋</span>
-        </div>
       </div>
       <div className="term-status">
         <span>

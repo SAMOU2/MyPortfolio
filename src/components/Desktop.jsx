@@ -26,6 +26,10 @@ export default function Desktop() {
   /* si l'utilisateur a tout supprimé, on garde un fond de secours à l'écran */
   const wall =
     allWalls.find((w) => w.id === os.prefs.wallpaper) || allWalls[0] || os.wallpapers[0];
+  /* un fond animé (GIF) est affiché une seule fois : pas de copie floue en
+     dessous, qui doublerait le décodage et pouvait figer l'animation */
+  const animWall = !!wall && (/\.gif(\?|$)/i.test(String(wall.thumb || '')) ||
+    /gif/i.test(String((wall.media && wall.media.mime) || '')));
 
   /* le bureau apparaît en fondu après la connexion */
   useEffect(() => {
@@ -110,6 +114,11 @@ export default function Desktop() {
           playsInline
           preload="metadata"
         />
+      ) : wall.custom && wall.thumb && animWall ? (
+        /* fond animé : une seule image, entière, sur un fond sombre */
+        <div className="wallpaper-fit wp-anim">
+          <img className="wp-fg" src={wall.thumb} alt="" />
+        </div>
       ) : wall.custom && wall.thumb ? (
         /* fond importé : l'image entière (contain) sur un flou d'elle-même */
         <div className="wallpaper-fit">

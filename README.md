@@ -81,7 +81,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Corbeille (réelle)** | Supprimer un média ne l'efface plus : le fichier est **déplacé dans `uploads/trash`** et listé dans la corbeille (`GET /api/trash`). On peut le **restaurer** (`POST /api/trash/:id/restore`), l'**effacer définitivement** (`DELETE /api/trash/:id`) ou vider la corbeille d'un coup. Les fonds d'écran importés supprimés passent par la même corbeille. |
-| **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
+| **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. L'invite est la vraie zone de saisie ; le curseur ▋ décoratif qui traînait en dessous a été retiré. |
 | **Navigateur** | **Un navigateur, rien d'autre** : un champ d'adresse et de recherche, et des raccourcis (Portfolio, GitHub, LinkedIn, DuckDuckGo, CV). Une adresse saisie s'ouvre **telle quelle dans un vrai onglet** ; une **recherche affiche ses résultats dans la fenêtre** (le serveur interroge DuckDuckGo via `GET /api/search?q=`, 12 résultats max, cache 10 min) — **aucun onglet n'est ouvert**, seul le clic sur un résultat ouvre la page réelle. Aucun site simulé, aucune page interne, ni titre ni note. |
 | **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
@@ -90,7 +90,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Lecteur multimédia** | Lit les vidéos, sons et images importés (contrôles natifs, playlist, suppression). |
 | **Contact** | Formulaire relié à `POST /api/contact` (validation, anti-spam, confirmation). |
 | **Moniteur système** | Deux machines, deux sources : les relevés réels du **serveur** (`/api/system` : charge CPU, mémoire, disque, uptime, noyau, interfaces, rafraîchis toutes les 6 s) et une section **« Votre machine (visiteur) »** lue dans le navigateur (système, navigateur, écran, cœurs, mémoire, fuseau, langues) — avec le **nom saisi à la connexion** dans « Utilisateur ». |
-| **Paramètres** | **Langue de l'interface** (français / anglais, mémorisée), thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, **« Revenir au fond précédent »**, options du bureau, réinitialisation. Un fond importé s'affiche **entier** (jamais coupé ni étiré) sur un **flou de lui-même**, et sa suppression passe par la corbeille. Le fond choisi n'est **jamais** remplacé par le système : il ne bascule sur le fond par défaut que si son identifiant n'existe plus (galerie et fonds importés confondus), et le dernier fond quitté reste accessible en un clic. |
+| **Paramètres** | **Langue de l'interface** (français / anglais, mémorisée), thèmes avec aperçu, fonds d'écran intégrés ou importés (image, vidéo MP4/WebM) — **chacun avec son bouton de suppression**, restauration des fonds masqués, **« Revenir au fond précédent »**, options du bureau, réinitialisation. Un **GIF** importé sans bloc de boucle est réparé à l'import (`src/os/gif.js` : extension `NETSCAPE2.0` insérée, trames et palette intactes) pour que l'animation ne se fige pas sur la dernière image, et un fond animé est affiché **une seule fois** (sans la copie floue doublée). Un fond importé s'affiche **entier** (jamais coupé ni étiré) sur un **flou de lui-même**, et sa suppression passe par la corbeille. Le fond choisi n'est **jamais** remplacé par le système : il ne bascule sur le fond par défaut que si son identifiant n'existe plus (galerie et fonds importés confondus), et le dernier fond quitté reste accessible en un clic. |
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système, stack, crédits. |
 | **Assistant Samuel** | Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
@@ -153,7 +153,7 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |
 | `GET /api/network` | Interfaces (`ip -j addr`), adresse, MAC, passerelle, DNS, Wi-Fi |
 | `GET /api/network/test` | Test réel : résolution DNS + poignée de main TCP 443 sur 5 hôtes connus, latences en ms |
-| `GET /api/search?q=…` | Recherche web réelle : page HTML de DuckDuckGo récupérée côté serveur, résultats analysés (`server/search.js` : titre, domaine, extrait, liens `uddg` décodés), 12 max, cache mémoire 10 min — 502 explicite si le moteur est injoignable |
+| `GET /api/search?q=…` | Recherche web réelle : `server/search.js` interroge **DuckDuckGo Lite** en premier (le point d'entrée `html` renvoie souvent `500` depuis un centre de données), puis `html`, avec un analyseur générique en dernier recours ; titre, domaine, extrait, liens `uddg` décodés, 12 max, cache mémoire 10 min — `502` explicite (avec la liste des moteurs essayés) si aucun ne répond |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` et relais vers `CONTACT_WEBHOOK` si la variable est définie |
 | `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
 | `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
@@ -266,9 +266,12 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - **Bureaux** : le sélecteur ne numérote que les bureaux **occupés** (plus celui affiché), et un
   bouton **+** crée le suivant (jusqu'à 9).
 - **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
-  flottante** (`public/assets/assistant-orb.png`, image fournie **importée telle quelle** : 297×307,
-  coins rendus transparents, aucun redimensionnement) est un **vrai bouton** ancré au **bord droit**, à **25 % de la hauteur**,
-  avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
+  flottante** est un **vrai bouton** ancré au **bord droit**, à **25 % de la hauteur**, avec une dérive
+  verticale lente (désactivée si `prefers-reduced-motion`). L'image est la sphère fournie, **animée**
+  (`public/assets/assistant-orb.gif` : 364×364, 48 trames, fond transparent, boucle ; même image,
+  palette optimisée, 1,29 Mo) ; sur petit écran (`max-width: 760px`) un `<source>` sert la version
+  fixe `assistant-orb.png` (297×307, RGBA, importée telle quelle) pour ne pas charger l'animation.
+  Un clic ouvre l'assistant.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.

@@ -132,7 +132,6 @@ export default function Contact({ win }) {
           <form className="ct-form" onSubmit={submit}>
             <div className="ct-form-head">
               <h3>{t('Envoyer un message')}</h3>
-              <span className="ct-api"><i /> Service du portfolio</span>
             </div>
 
             <label className="field">

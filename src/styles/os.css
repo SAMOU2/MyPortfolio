@@ -588,6 +588,7 @@ kbd {
   overflow: hidden;
   background: #05080a;
 }
+.wallpaper-fit.wp-anim { background: radial-gradient(120% 120% at 50% 40%, #0a0714, #030208 75%); }
 .wallpaper-fit .wp-bg {
   position: absolute;
   inset: 0;
@@ -799,6 +800,7 @@ kbd {
   filter: drop-shadow(0 6px 18px rgba(124, 92, 255, 0.45));
   transition: filter 0.25s ease;
 }
+.ai-orb picture { display: block; width: 100%; height: 100%; }
 .ai-orb img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(120, 90, 230, 0.55)); }
 .ai-orb:hover,
 .ai-orb:focus-visible { filter: drop-shadow(0 8px 26px rgba(160, 128, 255, 0.8)); }
@@ -1571,8 +1573,6 @@ kbd {
   color: #fff; font-family: var(--mono); font-size: 12.7px; padding: 0;
 }
 .term-input:disabled { opacity: 0.55; }
-.term-cursor-line { height: 15px; }
-.term-cursor { color: var(--accent); animation: blink 1s steps(1) infinite; font-size: 12px; }
 .term-status {
   display: flex; gap: 10px; align-items: center; padding: 4px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 10px;
@@ -1779,6 +1779,7 @@ kbd {
 .bw-results { display: flex; flex-direction: column; gap: 10px; }
 .bw-results-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bw-results-count { font-size: 11.5px; color: #8ea3ab; overflow-wrap: anywhere; }
+.bw-results-src { color: #7f939b; }
 .bw-results-close {
   display: inline-flex; align-items: center; gap: 6px; flex: none;
   height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer;
@@ -1846,8 +1847,6 @@ kbd {
 .ct-form { max-width: 480px; }
 .ct-form-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .ct-form-head h3 { margin: 0; font-size: 17px; font-weight: 500; }
-.ct-api { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: #7fe0a4; border: 1px solid rgba(61, 220, 132, 0.3); border-radius: 99px; padding: 2px 8px; }
-.ct-api i { width: 5px; height: 5px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
 .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 11px; color: #a9bdc5; }
 .field input, .field textarea {
   background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.1);

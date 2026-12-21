@@ -7,6 +7,7 @@
    ========================================================================== */
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { ensureGifLoopBytes, isGifFile } from './gif.js';
 
 export const MEDIA_FOLDERS = {
   image: '/home/samuel/Images',
@@ -121,8 +122,23 @@ export async function listMedia() {
   }
 }
 
+/* un GIF sans bloc de boucle reste figé sur sa dernière image : on le répare
+   avant l'envoi (le fichier d'origine sur le disque n'est pas modifié) */
+async function loopedFile(file) {
+  if (!isGifFile(file) || typeof file.arrayBuffer !== 'function') return file;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const fixed = ensureGifLoopBytes(bytes);
+    if (fixed === bytes) return file;
+    return new File([fixed], file.name, { type: 'image/gif', lastModified: file.lastModified });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadMedia(file) {
   const kind = kindOfFile(file);
+  file = await loopedFile(file);
   if (!kind) {
     throw new Error('Format non pris en charge : choisissez une image, un son ou une vidéo.');
   }
