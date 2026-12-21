@@ -12,10 +12,14 @@ import {
 import {
   MEDIA_FOLDERS,
   deleteMedia,
+  emptyTrash,
   folderLabel,
   humanMediaSize,
   listMedia,
-  uploadMediaList
+  purgeTrash,
+  restoreTrash,
+  uploadMediaList,
+  useTrash
 } from '../os/media.js';
 import ContextMenu from '../components/ContextMenu.jsx';
 import { bytes, useSystemInfo } from '../os/sysinfo.js';
@@ -65,6 +69,7 @@ export default function Files({ win }) {
   const [filter, setFilter] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [media, setMedia] = useState([]);
+  const trash = useTrash();
   const [importing, setImporting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef(null);
@@ -125,7 +130,20 @@ export default function Files({ win }) {
   const mediaKind = Object.keys(MEDIA_FOLDERS).find((k) => MEDIA_FOLDERS[k] === path);
 
   const items = useMemo(() => {
-    if (path === '/corbeille') return [];
+    if (path === '/corbeille') {
+      const list = trash.map((t) => ({
+        name: t.name,
+        type: 'file',
+        kind: t.kind === 'image' ? 'image' : 'media',
+        media: t,
+        trash: true,
+        deletedAt: t.deletedAt,
+        size: humanMediaSize(t.size)
+      }));
+      return filter
+        ? list.filter((n) => n.name.toLowerCase().includes(filter.toLowerCase()))
+        : list;
+    }
     let list = listDir(path, showHidden);
     if (mediaKind) {
       const existing = new Set(list.map((n) => n.name));
@@ -153,7 +171,7 @@ export default function Files({ win }) {
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
       return a.name.localeCompare(b.name, 'fr');
     });
-  }, [path, filter, showHidden, media, mediaKind]);
+  }, [path, filter, showHidden, media, mediaKind, trash]);
 
   useEffect(() => {
     let alive = true;
@@ -238,6 +256,38 @@ export default function Files({ win }) {
 
   const choose = (name) => {
     setSelected(name);
+  };
+
+  /* --- corbeille : restaurer, effacer, vider ---------------------------- */
+  const trashNode = (name) => items.find((n) => n.trash && n.name === name);
+
+  const doRestore = async (node) => {
+    if (!node) return;
+    const ok = await restoreTrash(node.media);
+    os.toast(
+      ok ? 'Élément restauré' : 'Restauration impossible',
+      ok ? `${node.name} est de retour dans ${folderLabel(node.media.folder || '')}` : 'Le fichier n’est plus sur le disque.',
+      ok ? 'success' : 'warning'
+    );
+    if (ok) setSelected(null);
+  };
+
+  const doPurge = async (node) => {
+    if (!node) return;
+    const ok = await purgeTrash(node.media);
+    os.toast(
+      ok ? 'Supprimé définitivement' : 'Suppression impossible',
+      ok ? node.name : 'Le service n’a pas répondu.',
+      ok ? 'trash' : 'warning'
+    );
+    if (ok) setSelected(null);
+  };
+
+  const doEmptyTrash = async () => {
+    if (!items.length) return;
+    await emptyTrash();
+    setSelected(null);
+    os.toast('Corbeille vidée', 'Les fichiers ont été supprimés définitivement.', 'trash');
   };
 
   return (
@@ -333,6 +383,27 @@ export default function Files({ win }) {
               e.target.value = '';
             }}
           />
+          {path === '/corbeille' && (
+            <>
+              <span className="tb-sep" />
+              <button
+                className="tb-btn"
+                title="Restaurer la sélection"
+                disabled={!selected}
+                onClick={() => doRestore(trashNode(selected))}
+              >
+                <Icon name="refresh" />
+              </button>
+              <button
+                className="tb-btn"
+                title="Vider la corbeille"
+                disabled={!items.length}
+                onClick={doEmptyTrash}
+              >
+                <Icon name="trash" />
+              </button>
+            </>
+          )}
           <span className="tb-sep" />
           <label className="fm-search">
             <Icon name="search" />
@@ -373,7 +444,7 @@ export default function Files({ win }) {
         </div>
 
         <div className="fm-grid-wrap">
-          {path === '/corbeille' ? (
+          {items.length === 0 && path === '/corbeille' ? (
             <div className="fm-empty">
               <div className="fm-empty-ico"><Icon name="trash" /></div>
               <h3>La corbeille est vide</h3>
@@ -400,7 +471,13 @@ export default function Files({ win }) {
               {items.map((node) => {
                 const full = joinPath(path, node.name);
                 const meta = nodeIcon(node);
-                const info = node.type === 'dir' ? 'dossier' : node.hidden ? 'caché' : humanSize(node);
+                const info = node.trash
+                  ? 'corbeille · ' + new Date(node.deletedAt || Date.now()).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                  : node.type === 'dir'
+                    ? 'dossier'
+                    : node.hidden
+                      ? 'caché'
+                      : humanSize(node);
                 return (
                   <button
                     key={node.name}
@@ -441,7 +518,7 @@ export default function Files({ win }) {
         <div className="fm-status">
           <span>
             {path === '/corbeille'
-              ? 'Corbeille vide'
+              ? `${items.length} élément${items.length > 1 ? 's' : ''} dans la corbeille`
               : importing
                 ? 'Import en cours…'
                 : `${dirCount} dossier${dirCount > 1 ? 's' : ''}, ${fileCount} fichier${fileCount > 1 ? 's' : ''}`}
@@ -456,7 +533,40 @@ export default function Files({ win }) {
           y={ctx.y}
           onClose={() => setCtx(null)}
           items={
-            ctx.node
+            ctx.node && ctx.node.trash
+              ? [
+                  {
+                    label: 'Ouvrir un aperçu',
+                    icon: 'image',
+                    onClick: () => openNode(ctx.node, ctx.full)
+                  },
+                  { sep: true },
+                  {
+                    label: 'Restaurer',
+                    icon: 'refresh',
+                    onClick: () => doRestore(ctx.node)
+                  },
+                  {
+                    label: 'Supprimer définitivement',
+                    icon: 'trash',
+                    danger: true,
+                    onClick: () => doPurge(ctx.node)
+                  },
+                  { sep: true },
+                  {
+                    label: 'Propriétés',
+                    icon: 'info',
+                    onClick: () =>
+                      os.toast(
+                        ctx.node.name,
+                        'Corbeille · ' +
+                          new Date(ctx.node.deletedAt || Date.now()).toLocaleString('fr-FR') +
+                          (ctx.node.size ? ' · ' + ctx.node.size : ''),
+                        'info'
+                      )
+                  }
+                ]
+              : ctx.node
               ? [
                   {
                     label: ctx.node.type === 'dir' ? 'Ouvrir le dossier' : 'Ouvrir',
@@ -479,7 +589,7 @@ export default function Files({ win }) {
                         os.toast('Suppression impossible', 'Le service n’a pas répondu.', 'warning');
                         return;
                       }
-                      os.toast('Média supprimé', ctx.node.name, 'info');
+                      os.toast('Déplacé dans la corbeille', ctx.node.name + ' — récupérable', 'trash');
                       const list = await listMedia();
                       setMedia(list);
                     }
@@ -509,6 +619,12 @@ export default function Files({ win }) {
                   }
                 ]
               : [
+                  path === '/corbeille' && {
+                    label: 'Vider la corbeille',
+                    icon: 'trash',
+                    danger: true,
+                    onClick: doEmptyTrash
+                  },
                   {
                     label: 'Importer un média',
                     icon: 'upload',

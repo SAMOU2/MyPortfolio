@@ -6,6 +6,8 @@
      dans la session du navigateur (blob) pour que l'import reste utilisable.
    ========================================================================== */
 
+import { useEffect, useSyncExternalStore } from 'react';
+
 export const MEDIA_FOLDERS = {
   image: '/home/samuel/Images',
   audio: '/home/samuel/Musique',
@@ -32,6 +34,49 @@ const EXT_KIND = {
 
 /* fichiers importés localement quand le serveur n'est pas disponible */
 const local = [];
+/* corbeille : le serveur déplace les fichiers, le repli local garde les siens */
+const localTrash = [];
+let trashCache = [];
+const trashSubs = new Set();
+
+function emitTrash() {
+  trashSubs.forEach((fn) => fn());
+}
+
+function setTrashCache(next) {
+  trashCache = next;
+  emitTrash();
+  notify();
+}
+
+export function subscribeTrash(fn) {
+  trashSubs.add(fn);
+  return () => trashSubs.delete(fn);
+}
+
+export function trashSnapshot() {
+  return trashCache;
+}
+
+export async function listTrash() {
+  let remote = [];
+  try {
+    const res = await fetch('/api/trash');
+    if (res.ok) {
+      const data = await res.json();
+      remote = data.items || [];
+    }
+  } catch {
+    /* API injoignable : on garde le repli local */
+  }
+  setTrashCache([...localTrash, ...remote]);
+  return trashCache;
+}
+
+/* nombre d'éléments, sans requête : utile pour les badges de la barre */
+export function trashCount() {
+  return trashCache.length;
+}
 
 export function kindOfFile(file) {
   if (!file) return null;
@@ -126,21 +171,106 @@ export async function uploadMediaList(files) {
   return { done, errors };
 }
 
+/* Supprimer = déplacer dans la corbeille (réversible). */
 export async function deleteMedia(item) {
   if (!item) return false;
   if (item.local) {
     const i = local.findIndex((m) => m.id === item.id);
     if (i !== -1) local.splice(i, 1);
+    if (!localTrash.some((t) => t.id === item.id)) {
+      localTrash.unshift({ ...item, deletedAt: new Date().toISOString(), local: true });
+    }
+    setTrashCache([...localTrash, ...trashCache.filter((t) => t.local !== true)]);
+    notify();
+    return true;
+  }
+  try {
+    const res = await fetch('/api/media/' + encodeURIComponent(item.id), { method: 'DELETE' });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  notify();
+  await listTrash();
+  return true;
+}
+
+/* Restaurer un élément de la corbeille */
+export async function restoreTrash(entry) {
+  if (!entry) return false;
+  if (entry.local) {
+    const i = localTrash.findIndex((t) => t.id === entry.id);
+    if (i === -1) return false;
+    const [item] = localTrash.splice(i, 1);
+    if (!local.some((m) => m.id === item.id)) local.unshift(item);
+    setTrashCache([...localTrash, ...trashCache.filter((t) => t.local !== true)]);
+    return true;
+  }
+  try {
+    const res = await fetch('/api/trash/' + encodeURIComponent(entry.id) + '/restore', { method: 'POST' });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  await listTrash();
+  return true;
+}
+
+/* Effacer définitivement un élément */
+export async function purgeTrash(entry) {
+  if (!entry) return false;
+  if (entry.local) {
+    const i = localTrash.findIndex((t) => t.id === entry.id);
+    if (i !== -1) {
+      const [item] = localTrash.splice(i, 1);
+      try {
+        URL.revokeObjectURL(item.url);
+      } catch {
+        /* déjà révoquée */
+      }
+    }
+    setTrashCache([...localTrash, ...trashCache.filter((t) => t.local !== true)]);
+    return true;
+  }
+  try {
+    const res = await fetch('/api/trash/' + encodeURIComponent(entry.id), { method: 'DELETE' });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  await listTrash();
+  return true;
+}
+
+/* Vider la corbeille */
+export async function emptyTrash() {
+  localTrash.splice(0, localTrash.length).forEach((item) => {
     try {
       URL.revokeObjectURL(item.url);
     } catch {
       /* déjà révoquée */
     }
-    notify();
-    return true;
+  });
+  try {
+    await fetch('/api/trash', { method: 'DELETE' });
+  } catch {
+    /* API injoignable : le repli local est déjà vidé */
   }
-  const res = await fetch('/api/media/' + encodeURIComponent(item.id), { method: 'DELETE' });
-  if (!res.ok) return false;
-  notify();
+  await listTrash();
   return true;
+}
+
+let trashLoaded = false;
+
+/* Liste réactive de la corbeille : badges, barre des tâches, fenêtre Fichiers. */
+export function useTrash() {
+  const items = useSyncExternalStore(subscribeTrash, trashSnapshot, trashSnapshot);
+  useEffect(() => {
+    if (trashLoaded) return;
+    trashLoaded = true;
+    /* chargé après le démarrage : le badge ne doit pas retarder l'animation */
+    const t = setTimeout(() => listTrash(), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  return items;
 }

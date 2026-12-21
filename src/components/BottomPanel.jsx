@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
-import { listDir } from '../os/data.js';
+import { useTrash } from '../os/media.js';
 import { useSystemInfo, bytes } from '../os/sysinfo.js';
 import ContextMenu from './ContextMenu.jsx';
 import CalendarDrop from './CalendarDrop.jsx';
@@ -121,7 +121,8 @@ export default function BottomPanel() {
   }, [calOpen]);
 
   const wins = os.windows.filter((w) => w.ws === os.workspace);
-  const trashCount = listDir('/corbeille').length;
+  const trash = useTrash();
+  const trashCount = trash.length;
 
   /* État réel de la machine, relevé toutes les 6 s pour alimenter le graphe. */
   const sys = useSystemInfo(6000);

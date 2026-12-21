@@ -39,13 +39,41 @@ const stubs = `
   window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, closed: false });
   document.execCommand = () => true;
   window.__media = [];
+  /* la corbeille est simulée comme le vrai serveur : suppression = déplacement */
+  window.__trash = [];
   window.fetch = (url, opts) => {
     const u = String(url);
     const method = (opts && opts.method) || 'GET';
+    const json = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (u.startsWith('/api/trash')) {
+      const parts = u.slice('/api/trash'.length).split('/').filter(Boolean);
+      const id = parts[0] || '';
+      const action = parts[1] || '';
+      if (method === 'POST' && action === 'restore') {
+        const i = window.__trash.findIndex((t) => t.id === id);
+        if (i === -1) return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ ok: false }) });
+        const [entry] = window.__trash.splice(i, 1);
+        const item = { ...entry };
+        delete item.deletedAt;
+        window.__media.push(item);
+        return json({ ok: true, item });
+      }
+      if (method === 'DELETE' && id) {
+        window.__trash = window.__trash.filter((t) => t.id !== id);
+        return json({ ok: true });
+      }
+      if (method === 'DELETE') {
+        window.__trash = [];
+        return json({ ok: true });
+      }
+      return json({ count: window.__trash.length, items: window.__trash.slice() });
+    }
     if (u.startsWith('/api/media') && method === 'DELETE') {
       const id = u.split('/').pop();
+      const victim = window.__media.find((m) => m.id === id);
       window.__media = window.__media.filter((m) => m.id !== id);
-      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+      if (victim) window.__trash.unshift({ ...victim, deletedAt: new Date().toISOString(), url: '/uploads/trash/' + victim.name });
+      return json({ ok: true });
     }
     if (u.startsWith('/api/media')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: window.__media.length, items: window.__media.slice() }) });
@@ -218,6 +246,46 @@ const checkServer = async () => {
     check(st.status === 200 && /^Node /.test(st.body.stack || ''), '/api/status expose une pile réelle');
     const sys = await get('/api/system');
     check(sys.status === 200 && !!sys.body.host?.distro, '/api/system renvoie une mesure réelle');
+
+    /* corbeille réelle : suppression réversible, restauration, effacement */
+    const call = (route, method) =>
+      fetch(`http://127.0.0.1:${port}${route}`, { method }).then(async (r) => ({
+        status: r.status,
+        body: await r.json().catch(() => ({}))
+      }));
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const uploaded = await fetch(`http://127.0.0.1:${port}/api/upload?name=corbeille-smoke.png`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: png
+    }).then((r) => r.json());
+    check(!!uploaded?.item?.id, 'corbeille : fichier importé pour le test');
+    const del = await call('/api/media/' + uploaded.item.id, 'DELETE');
+    check(del.status === 200 && del.body.item?.deletedAt, 'corbeille : suppression = mise à la corbeille');
+    const trashed = await call('/api/trash', 'GET');
+    check(
+      trashed.body.count === 1 && trashed.body.items.some((t) => t.name === 'corbeille-smoke.png'),
+      'corbeille : le fichier y est bien listé'
+    );
+    check(
+      /\/uploads\/trash\//.test(trashed.body.items[0].url),
+      'corbeille : le fichier est déplacé dans uploads/trash'
+    );
+    const back = await call('/api/trash/' + uploaded.item.id + '/restore', 'POST');
+    check(back.status === 200 && back.body.item?.name === 'corbeille-smoke.png', 'corbeille : restauration');
+    const afterRestore = await get('/api/media');
+    check(
+      afterRestore.body.items.some((m) => m.id === uploaded.item.id),
+      'corbeille : le média est revenu dans la médiathèque'
+    );
+    check((await call('/api/trash', 'GET')).body.count === 0, 'corbeille : plus rien après restauration');
+    await call('/api/media/' + uploaded.item.id, 'DELETE');
+    const purged = await call('/api/trash/' + uploaded.item.id, 'DELETE');
+    check(purged.status === 200, 'corbeille : effacement définitif');
+    check((await call('/api/trash', 'GET')).body.count === 0, 'corbeille : index vidé');
   } finally {
     child.kill('SIGKILL');
   }
@@ -1444,6 +1512,70 @@ try {
   const dropStyle = appsDrop?.getAttribute('style') || '';
   check(/left:\s*-?\d+px/.test(dropStyle), 'menu Applications positionné dans l\'écran');
   if (appsDrop) click([...doc.querySelectorAll('.panel-btn')].find((b) => b.textContent.trim() === 'Applications'));
+
+  log('\n22i. Corbeille réelle (fenêtre Fichiers)');
+  let trashWin = $('.win.app-files');
+  if (!trashWin) {
+    const trashIcon = $$('.dicon').find((d) => /Corbeille/.test(d.textContent));
+    if (trashIcon) dbl(trashIcon);
+    await wait(600);
+    trashWin = $('.win.app-files');
+  }
+  check(!!trashWin, 'fenêtre Fichiers disponible');
+  if (trashWin) {
+    const placeOf = (name) =>
+      [...trashWin.querySelectorAll('.fm-place')].find((p) => p.textContent.includes(name));
+    const trashPlace = placeOf('Corbeille');
+    click(trashPlace);
+    await wait(300);
+    const beforeTrash = trashWin.querySelectorAll('.file-item').length;
+    check(
+      !trashWin.querySelector('.fm-empty') || beforeTrash === 0,
+      'corbeille : liste réelle (pas de page vide figée)'
+    );
+
+    /* supprimer une vidéo importée : elle doit atterrir dans la corbeille */
+    click(placeOf('Vidéos'));
+    await wait(350);
+    const victim = [...trashWin.querySelectorAll('.file-item')].find((n) => /ma-video/.test(n.textContent));
+    check(!!victim, 'vidéo importée toujours présente dans Vidéos');
+    if (victim) {
+      rightClick(victim, 400, 320);
+      await wait(120);
+      const delBtn = [...doc.querySelectorAll('.ctx-menu button')].find((b) => /^Supprimer$/.test(b.textContent.trim()));
+      check(!!delBtn, 'menu du fichier : « Supprimer »');
+      if (delBtn) {
+        click(delBtn);
+        await wait(800);
+        click(trashPlace);
+        await wait(600);
+        const inTrash = [...trashWin.querySelectorAll('.file-item')].find((n) => /ma-video/.test(n.textContent));
+        check(!!inTrash, 'le fichier supprimé arrive dans la corbeille');
+        check(
+          trashWin.querySelectorAll('.file-item').length === beforeTrash + 1,
+          'corbeille : exactement un élément de plus'
+        );
+        if (inTrash) {
+          click(inTrash);
+          await wait(100);
+          const restoreBtn = [...trashWin.querySelectorAll('.fm-toolbar .tb-btn')].find((b) =>
+            /Restaurer/.test(b.getAttribute('title') || '')
+          );
+          check(!!restoreBtn && !restoreBtn.disabled, 'bouton « Restaurer » actif sur la sélection');
+          if (restoreBtn) {
+            click(restoreBtn);
+            await wait(900);
+            const gone = ![...trashWin.querySelectorAll('.file-item')].some((n) => /ma-video/.test(n.textContent));
+            check(gone, 'restauration : le fichier quitte la corbeille');
+            click(placeOf('Vidéos'));
+            await wait(400);
+            const backInVideos = [...trashWin.querySelectorAll('.file-item')].some((n) => /ma-video/.test(n.textContent));
+            check(backInVideos, 'restauration : le fichier revient dans Vidéos');
+          }
+        }
+      }
+    }
+  }
 } catch (e) {
   failures.push('exception: ' + e.message);
   errors.push('exception: ' + (e.stack || e.message));

@@ -80,6 +80,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | Application | Ce qu'elle contient |
 | --- | --- |
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
+| **Corbeille (réelle)** | Supprimer un média ne l'efface plus : le fichier est **déplacé dans `uploads/trash`** et listé dans la corbeille (`GET /api/trash`). On peut le **restaurer** (`POST /api/trash/:id/restore`), l'**effacer définitivement** (`DELETE /api/trash/:id`) ou vider la corbeille d'un coup. Les fonds d'écran importés supprimés passent par la même corbeille. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
 | **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV), **sans faux Chrome** : ni onglets, ni barre d'adresse — la page occupe toute la fenêtre et se parcourt avec le menu du site. Les liens externes s'ouvrent dans un vrai onglet. |
 | **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, le site vitrine, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
@@ -134,7 +135,7 @@ Tabulation pour compléter les chemins et les commandes, ↑/↓ pour l'historiq
 │   │   └── Contact     coordonnées
 │   ├── Images          avatar, logo, fonds d'écran
 │   └── Téléchargements CV, archives
-└── corbeille
+└── corbeille          fichiers supprimés, restaurables
 ```
 
 Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
@@ -184,6 +185,7 @@ Ce qui change par rapport à un serveur permanent, et pourquoi :
 | --- | --- | --- |
 | API | serveur Express qui écoute en continu | même application, exécutée à la demande |
 | Messages du contact | `server/data/messages.jsonl` | `/tmp` (éphémère) → `CONTACT_WEBHOOK` pour une vraie livraison |
+| Corbeille | `server/uploads/trash/` + `trash.json` | `/tmp` (éphémère) : vidée au redéploiement |
 | Import de médias | `server/uploads/` | refusé côté serveur (disque en lecture seule, corps limité à 4,5 Mo) ; le navigateur prend le relais, le fichier reste visible pendant la session |
 | Mesures système | celles de la machine hôte | celles de la fonction Vercel (Linux, quelques secondes de vie) |
 | Page 404 | `dist/404.html` renvoyée avec le code 404 | idem : Vercel sert `404.html` pour les chemins inconnus |

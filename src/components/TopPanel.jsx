@@ -9,8 +9,8 @@ import {
   POWER_MODES,
   powerPollMs
 } from '../os/sysinfo.js';
-import { listDir } from '../os/data.js';
 import { getUserName } from '../os/session.js';
+import { useTrash } from '../os/media.js';
 
 const PLACES = [
   { label: 'Dossier personnel', icon: 'home', path: '/home/samuel' },
@@ -152,7 +152,8 @@ export default function TopPanel() {
     return acc;
   }, {});
 
-  const trashCount = listDir('/corbeille').length;
+  const trash = useTrash();
+  const trashCount = trash.length;
 
   const openApp = (id, args) => {
     os.openApp(id, args);
