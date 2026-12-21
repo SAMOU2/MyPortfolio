@@ -22,6 +22,14 @@ const page404 = () => ({
         url.startsWith('/uploads/') ||
         /\.[a-z0-9]+$/i.test(url); // fichiers réels (assets, .html, .pdf…)
       if (interne) return next();
+      /* dossier du dossier public (par ex. /legacy/) : on sert son index.html */
+      const dirIndex = path.join(process.cwd(), 'public', url, 'index.html');
+      if (fs.existsSync(dirIndex)) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        fs.createReadStream(dirIndex).pipe(res);
+        return;
+      }
       const file = path.join(process.cwd(), 'public', '404.html');
       if (!fs.existsSync(file)) return next();
       res.statusCode = 404;

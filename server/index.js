@@ -275,10 +275,10 @@ app.use('/uploads', express.static(uploadDir, { index: false, maxAge: '1h' }));
 /* --------------------------------------------------- frontend compilé */
 const hasBuild = fs.existsSync(path.join(distDir, 'index.html'));
 if (hasBuild) {
-  app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+  /* `index` : « / » et tout dossier contenant un index.html (par ex. /legacy/) */
+  app.use(express.static(distDir, { index: ['index.html'], maxAge: '1h' }));
   const spa = path.join(distDir, 'index.html');
   const notFound = path.join(distDir, '404.html');
-  app.get('/', (req, res) => res.sendFile(spa));
   /* toute autre adresse : vraie page 404 (le bureau vit sur « / ») */
   app.get('*', (req, res) => {
     res.status(404);

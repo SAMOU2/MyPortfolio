@@ -256,6 +256,9 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
   introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
   aussi. **Pour la voir : ajoutez n'importe quoi à l'adresse**, par exemple `/page-inexistante`.
+  Déclencheurs normaux : adresse jamais existée, page renommée ou supprimée, vieux lien,
+  faute de frappe. Ce ne sont **pas** des 404 : `/` (le bureau), `/legacy/` (ancien site),
+  `/assets/…` (fichiers réels), `/api/…` (l'API répond son propre JSON).
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).
