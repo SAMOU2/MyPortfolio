@@ -252,8 +252,10 @@ Sur iOS, les champs de saisie passent à 16 px (en dessous, le navigateur zoome 
 et `text-size-adjust` empêche le redimensionnement automatique du texte. Le test de fumée rejoue le
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 - **Page 404** : `public/404.html` (illustrée, responsive, `noindex`) est servie avec un vrai code
-  HTTP 404 par Express pour toute adresse inconnue — le bureau vit sur `/`, tout le reste est une
-  page introuvable. Les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent aussi.
+  HTTP 404 pour toute adresse inconnue — le bureau vit sur `/`, tout le reste est une page
+  introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
+  `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
+  aussi. **Pour la voir : ajoutez n'importe quoi à l'adresse**, par exemple `/page-inexistante`.
 - **Sans JavaScript ou sans réseau**, l'ancien site reste disponible sur `/legacy/index.html`.
 - Les messages envoyés via le formulaire sont stockés côté serveur uniquement
   (`server/data/messages.jsonl`, ignoré par Git).
