@@ -4,7 +4,6 @@ import { useOS } from '../os/os.jsx';
 import { themes, wallpapers } from '../os/data.js';
 import { bytes, useSystemInfo } from '../os/sysinfo.js';
 
-const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
 const DEFAULT_WALLPAPER = 'parrot75';
 import { deleteMedia, uploadMedia } from '../os/media.js';
 import { LANGUAGES, useLang } from '../os/i18n.js';
@@ -46,10 +45,13 @@ export default function Settings({ win }) {
 
   const customWalls = prefs.customWalls || [];
   const hiddenWalls = Array.isArray(prefs.hiddenWalls) ? prefs.hiddenWalls : [];
-  const allWalls = [...wallpapers, ...customWalls].filter(
-    (w) => !hiddenWalls.includes(w.id) && !REMOVED_WALLPAPERS.includes(w.id)
-  );
+  const allWalls = [...wallpapers, ...customWalls].filter((w) => !hiddenWalls.includes(w.id));
   const activeWall = allWalls.find((w) => w.id === prefs.wallpaper) || allWalls[0] || null;
+  /* le fond quitté en dernier, s'il existe encore : un clic pour y revenir */
+  const prevWall =
+    prefs.prevWallpaper && prefs.prevWallpaper !== (activeWall && activeWall.id)
+      ? allWalls.find((w) => w.id === prefs.prevWallpaper) || null
+      : null;
 
   const importWallpaper = async (files) => {
     const file = files && files[0];
@@ -88,9 +90,7 @@ export default function Settings({ win }) {
     if (w.media) await deleteMedia(w.media);
     const nextCustom = w.custom ? customWalls.filter((x) => x.id !== w.id) : customWalls;
     const nextHidden = w.custom ? hiddenWalls : [...hiddenWalls, w.id];
-    const remaining = [...wallpapers, ...nextCustom].filter(
-      (x) => !nextHidden.includes(x.id) && !REMOVED_WALLPAPERS.includes(x.id)
-    );
+    const remaining = [...wallpapers, ...nextCustom].filter((x) => !nextHidden.includes(x.id));
     setPrefs({
       customWalls: nextCustom,
       hiddenWalls: nextHidden,
@@ -205,6 +205,21 @@ export default function Settings({ win }) {
                 Image ou vidéo (MP4, WebM) — votre fond est conservé et rangé dans vos médias.
               </span>
             </div>
+
+            {prevWall && (
+              <div className="wp-undo">
+                <button
+                  className="btn btn-sm"
+                  onClick={() => setPrefs({ wallpaper: prevWall.id })}
+                  title={'Remettre « ' + prevWall.name + ' » sur le bureau'}
+                >
+                  <Icon name="refresh" /> Revenir au fond précédent · {prevWall.name}
+                </button>
+                <span className="wp-actions-hint">
+                  Un fond importé s’applique tout de suite ; ce bouton remet celui d’avant.
+                </span>
+              </div>
+            )}
 
             <div className="wp-grid">
               {allWalls.map((w) => (

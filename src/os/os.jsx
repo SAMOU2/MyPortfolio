@@ -17,6 +17,7 @@ const PREFS_KEY = 'samuel-os:prefs';
 const DEFAULT_PREFS = {
   theme: 'echo',
   wallpaper: 'parrot75',
+  prevWallpaper: null,
   showIcons: true,
   animations: true,
   blur: true,
@@ -36,11 +37,17 @@ const DEFAULT_PREFS = {
 /* v2 : thème cyan et nouveau fond par défaut */
 const PREFS_VERSION = 7;
 
-/* fonds retirés de la galerie : on bascule proprement les anciennes préférences */
-const REMOVED_WALLPAPERS = ['sharingan-live', 'sharingan'];
+/* Le fond choisi n'est remplacé que s'il n'existe vraiment plus (galerie ou
+   fond importé) : un identifiant encore valable est conservé tel quel, pour ne
+   jamais échanger le fond de l'utilisateur à son insu. */
 const DEFAULT_WALLPAPER = 'parrot75';
-const normalizeWallpaper = (id) =>
-  !id || REMOVED_WALLPAPERS.includes(id) ? DEFAULT_WALLPAPER : id;
+const normalizeWallpaper = (id, customWalls) => {
+  if (!id) return DEFAULT_WALLPAPER;
+  const known =
+    wallpapers.some((w) => w.id === id) ||
+    (Array.isArray(customWalls) && customWalls.some((w) => w.id === id));
+  return known ? id : DEFAULT_WALLPAPER;
+};
 
 function loadPrefs() {
   try {
@@ -52,7 +59,10 @@ function loadPrefs() {
         ...DEFAULT_PREFS,
         ...saved,
         theme: 'echo',
-        wallpaper: normalizeWallpaper(saved.wallpaper),
+        wallpaper: normalizeWallpaper(
+          saved.wallpaper,
+          Array.isArray(saved.customWalls) ? saved.customWalls : []
+        ),
         customWalls: Array.isArray(saved.customWalls) ? saved.customWalls : [],
         v: PREFS_VERSION
       };
@@ -243,7 +253,14 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
   }, []);
 
   const setPrefs = useCallback((patch) => {
-    setPrefsState((prev) => ({ ...prev, ...patch, v: PREFS_VERSION }));
+    setPrefsState((prev) => {
+      const next = { ...prev, ...patch, v: PREFS_VERSION };
+      /* on mémorise le fond quitté : « Revenir au fond précédent » */
+      if (patch.wallpaper && patch.wallpaper !== prev.wallpaper) {
+        next.prevWallpaper = prev.wallpaper || null;
+      }
+      return next;
+    });
   }, []);
 
   const resetPrefs = useCallback(() => setPrefsState({ ...DEFAULT_PREFS }), []);

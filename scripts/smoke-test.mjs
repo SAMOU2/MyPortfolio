@@ -754,6 +754,18 @@ try {
     (doc.querySelector('.wp-card.active') || {}).textContent?.includes('Neon Parrot'),
     'autre fond activé'
   );
+  check(
+    JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').prevWallpaper === 'parrot75',
+    'fond quitté mémorisé (prevWallpaper)'
+  );
+  const undoWall = settings.querySelector('.wp-undo button');
+  check(!!undoWall && /ParrotOS 7\.5/.test(undoWall.textContent), 'bouton « Revenir au fond précédent »');
+  click(undoWall);
+  await wait(160);
+  check(
+    (doc.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
+    'fond précédent rétabli en un clic'
+  );
   const auroraCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Aurore'));
   click(auroraCard.querySelector('.wp-del'));
   await wait(160);
