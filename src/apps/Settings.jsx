@@ -379,9 +379,6 @@ export default function Settings({ win }) {
                 </button>
               ))}
             </div>
-            <p className="set-note">
-              {t('Le contenu éditorial (projets, parcours, coordonnées) reste dans sa langue d’origine.')}
-            </p>
           </>
         )}
 
@@ -409,13 +406,6 @@ export default function Settings({ win }) {
             </div>
           </>
         )}
-
-        <footer className="set-foot">
-          <span>Les réglages sont enregistrés dans votre navigateur.</span>
-          <button className="link-btn" onClick={() => os.toast('Thème : ' + prefs.theme, 'Fond : ' + prefs.wallpaper, 'palette')}>
-            Détails actuels
-          </button>
-        </footer>
       </div>
     </div>
   );

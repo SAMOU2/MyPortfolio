@@ -29,15 +29,6 @@ export default function About({ win }) {
       </aside>
 
       <div className="about-main">
-        <header className="about-head">
-          <h1>Un portfolio, présenté comme un système d’exploitation.</h1>
-          <p>
-            Bienvenue : voici une mise en scène interactive du portfolio de{' '}
-            <b>{profile.fullName}</b>. Le démarrage, le bureau, le terminal et les applications
-            sont entièrement navigables, directement dans le navigateur.
-          </p>
-        </header>
-
         <section className="about-block">
           <h3><Icon name="user" /> L’auteur</h3>
           <p>
@@ -61,20 +52,6 @@ export default function About({ win }) {
           </dl>
         </section>
 
-        <section className="about-block">
-          <h3><Icon name="info" /> Crédits</h3>
-          <p>
-            Logo et nom Parrot appartiennent à Parrot Security ; ils servent uniquement
-            d’habillage dans ce projet personnel.
-          </p>
-        </section>
-
-        <p className="about-legal">
-          Projet personnel de fan, non affilié à Parrot Security ni aux ayants droit de Naruto.
-          « ParrotOS » est un habillage visuel ; le Sharingan est un hommage à l’univers
-          de Masashi Kishimoto. Toutes les données affichées sont celles du portfolio de{' '}
-          {profile.fullName}.
-        </p>
       </div>
     </div>
   );

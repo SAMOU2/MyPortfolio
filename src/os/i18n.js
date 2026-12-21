@@ -227,8 +227,6 @@ const EN = {
   'Entrer': 'Enter',
   'Envoyer un message': 'Send a message',
   'Fond d’écran et apparence…': 'Wallpaper and appearance…',
-  'Le contenu éditorial (projets, parcours, coordonnées) reste dans sa langue d’origine.':
-    'Editorial content (projects, background, contact details) stays in its original language.',
   'Ouverture de la session…': 'Opening the session…',
   'Ouvrir les fichiers': 'Open files',
   'Ouvrir un terminal ici': 'Open a terminal here',
