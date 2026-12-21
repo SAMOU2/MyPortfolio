@@ -3,6 +3,7 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { useLang } from '../os/i18n.js';
 import {
+  BUILTIN_CERTIFICATIONS,
   CERT_ACCEPT,
   deleteCertification,
   formatDate,
@@ -18,7 +19,7 @@ export default function Certifications({ win }) {
   const os = useOS();
   const { t } = useLang();
 
-  const [certs, setCerts] = useState([]);
+  const [certs, setCerts] = useState(BUILTIN_CERTIFICATIONS);
   const [state, setState] = useState('loading'); // loading | ready | error
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,13 +35,17 @@ export default function Certifications({ win }) {
     listCertifications()
       .then((data) => {
         if (!alive) return;
-        setCerts(data.items);
+        /* les fichiers du dépôt restent visibles même si le serveur ne
+           conserve rien (Vercel) : ils sont livrés avec le site */
+        setCerts([...data.items, ...BUILTIN_CERTIFICATIONS]);
         setState('ready');
         setError('');
       })
       .catch((err) => {
         if (!alive) return;
-        setState('error');
+        /* serveur muet : on garde les certificats livrés avec le site */
+        setCerts(BUILTIN_CERTIFICATIONS);
+        setState('ready');
         setError(err.message || 'Certificats illisibles.');
       });
     return () => {
@@ -107,14 +112,10 @@ export default function Certifications({ win }) {
           <p className="muted">
             {state === 'loading'
               ? t('Lecture des certificats enregistrés…')
-              : error
-                ? t('Certificats indisponibles : {e}', { e: error })
-                : t(
-                    certs.length > 1
-                      ? '{n} certificats enregistrés sur le serveur — conservés d’une visite à l’autre.'
-                      : '{n} certificat enregistré sur le serveur — conservé d’une visite à l’autre.',
-                    { n: certs.length }
-                  )}
+              : t(
+                  '{n} certificat(s) — dont {b} livré(s) avec le portfolio, visible(s) par tous les visiteurs.',
+                  { n: certs.length, b: BUILTIN_CERTIFICATIONS.length }
+                )}
           </p>
         </div>
         <label className={'btn btn-sm btn-primary cert-add' + (busy ? ' busy' : '')}>
@@ -168,14 +169,20 @@ export default function Certifications({ win }) {
                 <small className="cert-date">{formatDate(c.at)}</small>
               </span>
             </button>
-            <button
-              type="button"
-              className="cert-del"
-              onClick={() => removeCert(c)}
-              title={t('Supprimer ce certificat')}
-            >
-              <Icon name="trash" />
-            </button>
+            {c.bundled ? (
+              <span className="cert-del cert-del-bundled" title={t('Livré avec le portfolio')}>
+                <Icon name="check" />
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="cert-del"
+                onClick={() => removeCert(c)}
+                title={t('Supprimer ce certificat')}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
           </article>
         ))}
       </div>

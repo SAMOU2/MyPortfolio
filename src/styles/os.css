@@ -3256,3 +3256,13 @@ html {
     display: none;
   }
 }
+
+/* certificat livré avec le site : marqueur fixe, jamais supprimable */
+.cert-del-bundled {
+  background: rgba(61, 220, 132, 0.14);
+  border: 1px solid rgba(61, 220, 132, 0.32);
+  color: #7ff0ad;
+  cursor: default;
+  pointer-events: auto;
+}
+.cert-del-bundled .ico { width: 13px; height: 13px; }

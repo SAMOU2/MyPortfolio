@@ -698,6 +698,9 @@ EN['Aide'] = 'Help';
 EN['Commandes disponibles'] = 'Available commands';
 EN['Enregistrer'] = 'Save';
 EN['Image'] = 'Image';
+EN['{n} certificat(s) — dont {b} livré(s) avec le portfolio, visible(s) par tous les visiteurs.'] =
+  '{n} certificate(s) — {b} shipped with the portfolio, visible to every visitor.';
+EN['Livré avec le portfolio'] = 'Shipped with the portfolio';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },

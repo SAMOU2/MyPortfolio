@@ -1226,7 +1226,22 @@ try {
   const certSection = certWin;
   check(!!certSection?.querySelector('.cert-app'), 'fenêtre Certifications dédiée');
   check(!!certSection?.querySelector('.cert-add input[type="file"]'), 'bouton d’import de certificat');
-  check((certSection?.textContent || '').includes('Aucun certificat'), 'état vide explicite');
+  /* le certificat livré avec le dépôt est visible même si le serveur est vide
+     (c'est ce qui manquait sur Vercel : rien ne restait pour les visiteurs) */
+  check(
+    /Certifications \(Credly\)/.test(certSection?.textContent || ''),
+    'certificat livré avec le site affiché sans serveur'
+  );
+  check(
+    !!certSection?.querySelector('a[href], .cert-open') &&
+      !!certSection?.querySelector('.cert-del-bundled') &&
+      !certSection?.querySelector('.cert-card .cert-del:not(.cert-del-bundled)'),
+    'certificat du dépôt : marqueur « livré », pas de suppression'
+  );
+  check(
+    /livré\(s\) avec le portfolio/.test(certSection?.textContent || ''),
+    'en-tête : origine des certificats indiquée'
+  );
   const certInput = certSection.querySelector('.cert-add input[type="file"]');
   const pdfBytes = new Uint8Array([
     0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0x25, 0x45, 0x4f, 0x46
@@ -1263,10 +1278,14 @@ try {
   await wait(160);
   check(!$('.cert-view'), 'Échap referme l’aperçu');
   window.confirm = () => true;
-  click(certWin.querySelector('.cert-del'));
+  click(certWin.querySelector('.cert-del:not(.cert-del-bundled)'));
   await wait(260);
   check(window.__certs.length === 0, 'suppression enregistrée côté serveur');
-  check(!certWin.querySelector('.cert-card'), 'carte retirée de la liste');
+  check(
+    certWin.querySelectorAll('.cert-card').length === 1 &&
+      !certWin.querySelector('.cert-card .cert-del:not(.cert-del-bundled)'),
+    'carte du serveur retirée, certificat du dépôt conservé'
+  );
 
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');
