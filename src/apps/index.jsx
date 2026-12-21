@@ -8,7 +8,7 @@ import SystemApp from './System.jsx';
 import Settings from './Settings.jsx';
 import About from './About.jsx';
 import CV from './CV.jsx';
-import Welcome from './Welcome.jsx';
+import Certifications from './Certifications.jsx';
 import Assistant from './Assistant.jsx';
 import Network from './Network.jsx';
 import Media from './Media.jsx';
@@ -144,9 +144,9 @@ const imageMenus = (os, win) => [
 ];
 
 const apps = {
-  welcome: {
-    title: 'Bienvenue', icon: 'star', width: 900, height: 640, group: 'Accueil',
-    component: Welcome
+  certifications: {
+    title: 'Certifications', icon: 'award', width: 880, height: 620, group: 'Portfolio',
+    component: Certifications
   },
   files: {
     title: 'Fichiers', icon: 'folder-open', width: 1000, height: 620, group: 'Système',

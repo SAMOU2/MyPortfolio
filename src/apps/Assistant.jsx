@@ -69,7 +69,7 @@ const APP_WORDS = {
   settings: ['parametre', 'parametres', 'reglage', 'reglages', 'fond', 'theme'],
   media: ['musique', 'media', 'medias', 'video', 'photos'],
   about: ['a propos', 'apropos'],
-  welcome: ['bienvenue', 'accueil'],
+  certifications: ['certification', 'certifications', 'certificat', 'badge'],
   editor: ['editeur', 'texte'],
   image: ['visionneuse', 'image']
 };
@@ -252,7 +252,7 @@ export async function answer(input, os) {
     return {
       text: `${profile.fullName} — ${profile.title}, ${profile.subtitle}. ${profile.bio}`,
       actions: [
-        { label: 'Bienvenue', app: 'welcome' },
+        { label: 'Ses certifications', app: 'certifications' },
         { label: 'Ses projets', app: 'projects' }
       ]
     };

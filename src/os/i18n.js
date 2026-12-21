@@ -94,7 +94,6 @@ const EN = {
   Contact: 'Contact',
   Réseau: 'Network',
   Corbeille: 'Trash',
-  Bienvenue: 'Welcome',
   Fichiers: 'Files',
   CV: 'CV',
   'Éditeur de texte': 'Text editor',
@@ -235,7 +234,6 @@ const EN = {
   'Rechercher un projet': 'Search a project',
   'Rechercher une application…': 'Search an application…',
   'Session verrouillée': 'Session locked',
-  'Trois façons de commencer': 'Three ways to start',
   'Volume': 'Volume',
   'double-clic pour ouvrir': 'double-click to open',
   'À propos de Samou Megharba': 'About Samou Megharba',
@@ -329,29 +327,14 @@ EN['Si le système demande moins de mouvement (prefers-reduced-motion), ou si le
 
 /* --- fenêtre « Bienvenue » : tout est traduit, y compris les tuiles --- */
 EN['Bonjour'] = 'Hello';
-EN['je suis Samuel.'] = 'I’m Samuel.';
 EN['Ouvrir le terminal'] = 'Open the terminal';
-EN['Voir les projets'] = 'See the projects';
 EN['Étudiant en génie logiciel'] = 'Software engineering student';
 EN['Cybersécurité'] = 'Cybersecurity';
 EN['Blockchain'] = 'Blockchain';
 EN['OSINT'] = 'OSINT';
 EN['Je construis mes propres outils pour relier la théorie à la pratique de la sécurité — Red et Blue Teaming.'] =
   'I build my own tools to connect the theory with the practice of security — Red and Blue Teaming.';
-EN['7 réalisations'] = '7 projects';
-EN['Shell interactif'] = 'Interactive shell';
-EN['Recherche & liens réels'] = 'Real search & links';
-EN['Imprimable'] = 'Printable';
 EN['Formulaire'] = 'Form';
-EN['Explorez les dossiers'] = 'Explore the folders';
-EN['Double-cliquez sur « Dossier personnel » pour parcourir Documents → Projets.'] =
-  'Double-click “Home folder” to browse Documents → Projects.';
-EN['Utilisez le terminal'] = 'Use the terminal';
-EN['Tapez « help » pour découvrir les commandes, « neofetch » pour le système.'] =
-  'Type “help” to discover the commands, “neofetch” for the system.';
-EN['Personnalisez le bureau'] = 'Customise the desktop';
-EN['Clic droit sur le fond ou menu Système → Paramètres : 6 thèmes disponibles.'] =
-  'Right-click the background or System menu → Settings: 6 themes available.';
 
 /* --- certifications (fenêtre Projets) --- */
 EN['Certifications'] = 'Certifications';

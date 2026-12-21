@@ -8,6 +8,7 @@ const ITEMS = [
   { id: 'home', label: 'Dossier personnel', icon: 'folder', app: 'files', args: { path: '/home/samuel' }, tint: 'dir' },
   { id: 'computer', label: 'Ordinateur', icon: 'monitor', app: 'files', args: { path: '/' }, tint: 'sys' },
   { id: 'projects', label: 'Projets', icon: 'projects', app: 'projects', tint: 'proj' },
+  { id: 'certifications', label: 'Certifications', icon: 'award', app: 'certifications', tint: 'cert' },
   { id: 'browser', label: 'Navigateur', icon: 'globe', app: 'browser', tint: 'web' },
   { id: 'terminal', label: 'Terminal', icon: 'terminal', app: 'terminal', tint: 'term' },
   { id: 'cv', label: 'CV.pdf', icon: 'pdf', app: 'cv', tint: 'pdf' },

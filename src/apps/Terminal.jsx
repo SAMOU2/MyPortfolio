@@ -52,8 +52,9 @@ const OPEN_TARGETS = {
   about: 'about',
   a_propos: 'about',
   assistant: 'assistant',
-  welcome: 'welcome',
-  bienvenue: 'welcome',
+  certifications: 'certifications',
+  certification: 'certifications',
+  certifs: 'certifications',
   reseau: 'network',
   network: 'network'
 };
