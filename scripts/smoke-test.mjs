@@ -404,8 +404,10 @@ try {
   };
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
-  await wait(1400);
-  check(!!$('.greeting'), 'animation « Bonjour »');
+  /* la frappe du « Bonjour » prend ~45 ms par lettre : on attend le texte
+     complet au lieu d'un délai fixe (qui rendait le test instable) */
+  check(await waitFor(() => !!$('.greeting'), 4000), 'animation « Bonjour »');
+  await waitFor(() => ($('.greeting-text')?.textContent || '').includes('Amine'), 3000);
   check(($('.greeting')?.textContent || '').includes('Amine'), 'prénom affiché dans l’accueil');
   check(!$('.greeting-sub'), 'accueil : aucune mention « session prête »');
   check(
@@ -471,6 +473,33 @@ try {
   check(
     !/Samuel OS 7\.5|« ?Echo ?»|inspiré de ParrotOS/.test(welcomeText),
     'libellés de version retirés de la bienvenue'
+  );
+  /* mise en page revue : carte d'identité à gauche, raccourcis et premiers pas à droite */
+  const welCss = fs.readFileSync('src/styles/os.css', 'utf8');
+  check(!!$('.win.app-welcome .wel-main'), 'bienvenue : grille à deux colonnes');
+  check(
+    $$('.win.app-welcome .wel-shortcut').length === 6,
+    `bienvenue : ${$$('.win.app-welcome .wel-shortcut').length} tuiles d’accès rapide`
+  );
+  check($$('.win.app-welcome .wel-tip').length === 3, 'bienvenue : trois premiers pas numérotés');
+  check(
+    $$('.win.app-welcome .wel-tag').length >= 4,
+    `bienvenue : ${$$('.win.app-welcome .wel-tag').length} étiquettes de profil`
+  );
+  check(
+    ['Ouvrir le terminal', 'Voir les projets'].every((label) =>
+      $$('.win.app-welcome .wel-btn').some((b) => b.textContent.includes(label))
+    ),
+    'bienvenue : deux boutons d’action principaux'
+  );
+  check(
+    /container-type: inline-size/.test(welCss) &&
+      /@container \(max-width: 560px\)[\s\S]{0,200}\.wel-shortcuts/.test(welCss),
+    'bienvenue : la mise en page suit la largeur réelle de la fenêtre'
+  );
+  check(
+    !/\.wel-intro|\.wel-top|\.wel-links/.test(welCss),
+    'bienvenue : plus aucun style orphelin des anciennes classes'
   );
 
   log('\n4. Menu Applications');
@@ -1742,8 +1771,30 @@ try {
   );
   check(/name="robots" content="noindex"/.test(page404), 'page 404 non indexée');
   check(
-    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer|<a /.test(page404),
-    'page 404 : ni boutons, ni liens, ni pied de page'
+    !/Retour au bureau|Voir les projets|Télécharger le CV|<footer/.test(page404),
+    'page 404 : ni texte ajouté, ni pied de page'
+  );
+  /* le bouton dessiné dans le GIF est rendu cliquable par une zone invisible */
+  check(
+    (page404.match(/<a /g) || []).length === 1 &&
+      page404.includes('href="/"') &&
+      /aria-label="Retour à l’accueil/.test(page404),
+    'page 404 : le bouton dessiné ramène au bureau'
+  );
+  check(
+    /\.art-btn \{[^}]*left: 37\.4%[^}]*top: 66\.7%[^}]*width: 25\.2%[^}]*height: 6%/.test(page404),
+    'page 404 : zone cliquable alignée sur le bouton dessiné'
+  );
+  /* l’illustration couvre toute la fenêtre : aucun cadre, aucune marge */
+  check(
+    /html, body \{ height: 100%; margin: 0; overflow: hidden; \}/.test(page404) &&
+      /aspect-ratio: 947 \/ 705/.test(page404) &&
+      /max\(100vw, calc\(100(?:dvh|vh) \* var\(--ratio-w\) \/ var\(--ratio-h\)\)\)/.test(page404),
+    'page 404 : le GIF remplit toute la fenêtre, sans cadre'
+  );
+  check(
+    !/<figure|border-radius: clamp/.test(page404),
+    'page 404 : plus de cadre autour de l’image'
   );
   const gif = fs.readFileSync('public/assets/404-marche-sur-place.gif');
   check(gif.slice(0, 6).toString() === 'GIF89a', 'illustration 404 : GIF valide');
@@ -1754,8 +1805,8 @@ try {
   check(gif.length > 100000 && gif.length < 1500000, `illustration 404 : ${Math.round(gif.length / 1024)} Ko`);
   check(gif.includes(Buffer.from('NETSCAPE2.0')), 'illustration 404 : boucle infinie déclarée');
   check(
-    /--bg: #1c3557/.test(page404) && /object-fit|width: 100%/.test(page404),
-    'page 404 : fond assorti aux bords de l’illustration'
+    /--bg: #183354/.test(page404),
+    'page 404 : fond de page de la couleur des bords du GIF'
   );
   const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
   check(

@@ -96,7 +96,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Réseau** | Mesures réelles (`/api/network`) : interfaces, adresse IPv4, MAC, passerelle, DNS, Wi-Fi, et **test de connexions réel** (DNS + TCP 443 vers 5 hôtes, latences mesurées côté serveur). |
 | **À propos** | Fiche système et stack. L'en-tête « Un portfolio, présenté comme un système d'exploitation », le bloc **Crédits** et la mention légale ont été retirés. |
 | **Assistant Samuel** | Fenêtre en **verre dépoli** (`backdrop-filter`, halos animés, messages et bulles qui apparaissent en fondu), sur téléphone comme sur ordinateur. Réponses **calculées** : recherche générique dans les projets (nom, identifiant, techno), compétences, parcours, langues, coordonnées, mesures live `/api/system`, informations du visiteur et nom de session ; il peut ouvrir une application. Aucune réponse n'est inventée : sans données, il le dit. |
-| **Bienvenue** | Visite guidée du bureau à la première connexion. |
+| **Bienvenue** | Visite guidée du bureau à la première connexion. Mise en page en **deux colonnes** : à gauche la carte d'identité (photo **entière**, « Bonjour *prénom* », étiquettes de profil, phrase de présentation, boutons **Ouvrir le terminal** / **Voir les projets**) ; à droite **6 tuiles d'accès rapide** en 3 × 2 et **3 premiers pas numérotés**, puis une note de présentation. La grille suit la **largeur réelle de la fenêtre** (requêtes de conteneur : 2 colonnes, puis 2 puis 1 tuile par ligne) et ne déborde jamais ; en-têtes de section en petites capitales, survol, focus visible. **Tout le texte passe par `t()`** : la fenêtre ne mélange plus français et anglais. |
 
 ## Le terminal
 
@@ -334,9 +334,14 @@ et `text-size-adjust` empêche le redimensionnement automatique du texte. Le tes
 bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 - **Page 404** : `public/404.html` — **juste l'illustration animée** « marche sur la Lune »
   (`public/assets/404-marche-sur-place.gif`, 947 × 705, 96 images, ~340 Ko, boucle infinie), qui
-  contient déjà le « 404 », son message et son bouton dessiné ; la page n'ajoute **aucun** texte,
-  bouton, lien ni pied de page (le mot « 404 » reste dans le `<title>` et pour les lecteurs d'écran),
-  et son fond reprend la couleur des bords du GIF (`#1c3557`) pour se fondre dedans. Elle est
+  contient déjà le « 404 », son message et son bouton dessiné. Le GIF **remplit toute la fenêtre** :
+  il est mis à l'échelle pour couvrir l'écran (`max(100vw, 100dvh × 947 / 705)` × 1,08, ratio
+  conservé), donc **aucun cadre, aucune marge, aucun coin arrondi** et le fond de page n'est jamais
+  visible. Le bouton dessiné « GO BACK TO EARTH » est **cliquable** : une zone invisible placée
+  exactement dessus (mêmes pourcentages que le dessin, 37,4 % / 66,7 % / 25,2 % / 6 %) ramène au
+  bureau via `<a href="/">`, avec un halo au survol et un contour au clavier. La page n'ajoute
+  **aucun** texte visible ni pied de page (le mot « 404 » reste dans le `<title>` et pour les
+  lecteurs d'écran). Elle est
   servie avec un vrai code HTTP 404 pour toute adresse inconnue : le bureau vit sur `/`, tout le
   reste est une page introuvable. En production c'est Express qui la renvoie, en développement un petit greffon de
   `vite.config.js` (`samou-404`), et les hébergeurs statiques (Vercel, GitHub Pages) l'utilisent
