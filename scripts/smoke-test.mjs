@@ -1399,6 +1399,11 @@ try {
   const stateBtn = $('.bottom-state');
   check(!!stateBtn, 'compteur présent dans le bureau rendu');
   check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
+
+  log('\n22g. Corbeille vide');
+  const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');
+  check(!filesSrc.includes('Le portfolio est en sécurité'), 'phrase « le portfolio est en sécurité » retirée');
+  check(filesSrc.includes('La corbeille est vide'), 'titre « La corbeille est vide » conservé');
   check(/\.panel-drop\s*\{[^}]*max-width: calc\(100vw - 12px\)/.test(css), 'menus du panneau bornés à la largeur de l\'écran');
   check(/\.panel-drop\s*\{[^}]*min-width: min\(280px/.test(css), 'min-width des menus replié sur écran étroit');
   check(/@media \(max-width: 560px\)[\s\S]*?\.app-grid \{ grid-template-columns: 1fr/.test(css), 'menu Applications sur une colonne sous 560 px');
