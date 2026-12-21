@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { parseDuckDuckGo, parseDuckDuckGoLite } from '../server/search.js';
+import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
 import fs from 'node:fs';
 
@@ -122,6 +122,19 @@ const stubs = `
     }
     if (u.startsWith('/api/search')) {
       const q = decodeURIComponent((u.split('q=')[1] || '').split('&')[0]);
+      if (/echec/.test(q)) {
+        return Promise.resolve({
+          ok: false,
+          status: 502,
+          json: () =>
+            Promise.resolve({
+              ok: false,
+              error: 'Le moteur n’a renvoyé de résultat.',
+              detail: 'Moteurs essayés : DuckDuckGo Lite (500) · Bing (500)',
+              results: []
+            })
+        });
+      }
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -353,6 +366,15 @@ try {
     'photo de profil réelle sur la connexion'
   );
   check(!$('.login-status'), 'connexion : point d’état retiré de la photo');
+  /* attend qu'une condition devienne vraie (les transitions ont leur propre durée) */
+  const waitFor = async (fn, ms = 5000) => {
+    const started = Date.now();
+    while (Date.now() - started < ms) {
+      if (fn()) return true;
+      await wait(50);
+    }
+    return false;
+  };
   setValue(nameInput, 'Amine');
   click($('.login-submit'));
   await wait(1400);
@@ -365,8 +387,14 @@ try {
   );
   check(!$('.greet-char'), 'accueil : plus de lettres animées invisibles');
   check(!$('.win.app-browser .bw-note'), 'navigateur : note retirée');
-  await wait(1900);
-  check(!!$('.desktop'), 'bureau affiché');
+  check(await waitFor(() => !!$('.skeleton'), 4000), 'écran squelette après l’accueil');
+  check(!$('.desktop'), 'le bureau attend la fin du squelette');
+  check(
+    !!$('.skeleton .sk-win') && $$('.skeleton .sk-icon').length === 9,
+    'squelette : forme du bureau (barres, icônes, fenêtre)'
+  );
+  check(await waitFor(() => !!$('.desktop'), 5000), 'bureau affiché');
+  check(!$('.skeleton'), 'squelette refermé');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
   check(
@@ -748,6 +776,22 @@ try {
   await wait(140);
   check(!browser.querySelector('.bw-results') && !!browser.querySelector('.bw-shortcuts'), 'retour aux raccourcis');
 
+  /* échec du moteur : message clair + détail technique des moteurs essayés */
+  setValue(bwInput, 'test echec');
+  await wait(60);
+  bwSubmit();
+  await wait(220);
+  check(
+    /Le moteur n’a renvoyé de résultat/.test(browser.querySelector('.bw-results-error')?.textContent || ''),
+    'échec de recherche : message clair'
+  );
+  check(
+    /DuckDuckGo Lite \(500\)/.test(browser.querySelector('.bw-results-detail')?.textContent || ''),
+    'échec de recherche : moteurs essayés affichés'
+  );
+  click(browser.querySelector('.bw-results-close'));
+  await wait(140);
+
   window.__opened.length = 0;
   click(browser.querySelector('.bw-card'));
   await wait(140);
@@ -781,6 +825,16 @@ try {
     check(liteResults[0].host === 'github.com', 'analyse DDG lite : domaine');
     check(liteResults[0].snippet.includes('rétro-ingénierie'), 'analyse DDG lite : extrait');
     check(liteResults[1].url === 'https://en.wikipedia.org/wiki/Ghidra', 'analyse DDG lite : lien uddg');
+
+    /* moteurs de secours : le centre de données se fait souvent refuser par DDG */
+    const bing = `<ol><li class="b_algo"><h2><a href="https://github.com/NationalSecurityAgency/ghidra">Ghidra — GitHub</a></h2><div><p class="b_lineclamp4">Framework de rétro-ingénierie.</p></div></li><li class="b_algo"><h2><a href="https://ghidra-sre.org/">Ghidra SRE</a></h2><p>Site officiel.</p></li></ol>`;
+    const bingResults = parseBing(bing);
+    check(bingResults.length === 2 && bingResults[1].host === 'ghidra-sre.org', 'analyse Bing : deux résultats');
+    check(bingResults[0].snippet.includes('rétro-ingénierie'), 'analyse Bing : extrait');
+
+    const yahoo = `<div class="dd algo algo-sr"><h3 class="title"><a href="https://r.search.yahoo.com/_ylt=x/RU=https%3a%2f%2fexample.com%2fpage/RK=2">Exemple de page</a></h3><div class="compText aAbs"><p>Un extrait lisible.</p></div></div>`;
+    const yahooResults = parseYahoo(yahoo);
+    check(yahooResults.length === 1 && yahooResults[0].url === 'https://example.com/page', 'analyse Yahoo : lien RU décodé');
   }
 
   /* GIF sans bloc de boucle : réparé pour que l'animation ne se fige pas */
@@ -1393,8 +1447,22 @@ try {
     JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').dnd === true,
     'ne pas déranger activé'
   );
+  check(
+    dndTile.getAttribute('aria-pressed') === 'true' &&
+      dndTile.querySelector('[data-icon="bell-off"]'),
+    'tuile « Ne pas déranger » : icône cloche barrée quand c’est actif'
+  );
+  check(
+    !!$('.panel.top .tray-btn [data-icon="bell-off"]'),
+    'barre du haut : cloche barrée quand le mode est actif'
+  );
   click(dndTile);
   await wait(120);
+  check(
+    dndTile.querySelector('[data-icon="bell"]') &&
+      !!$('.panel.top .tray-btn [data-icon="bell"]'),
+    'mode désactivé : la cloche redevient normale'
+  );
   click(ccBtn);
   await wait(120);
 

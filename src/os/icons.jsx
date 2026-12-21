@@ -32,6 +32,7 @@ const paths = {
   up: '<path d="M12 19V5M5.8 11.2L12 5l6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   refresh: '<path d="M19.6 12a7.6 7.6 0 1 1-2.3-5.4M19.6 4.4v4.8h-4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
   bell: '<path d="M6.4 9.6a5.6 5.6 0 0 1 11.2 0c0 4.2 1.6 5.6 1.6 5.6H4.8s1.6-1.4 1.6-5.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 18.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  'bell-off': '<path d="M6.4 9.6a5.6 5.6 0 0 1 11.2 0c0 4.2 1.6 5.6 1.6 5.6H4.8s1.6-1.4 1.6-5.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 18.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   calendar: '<rect x="3.4" y="5.4" width="17.2" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.4 10h17.2M8 3.4v3.6M16 3.4v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   mail: '<rect x="2.8" y="5" width="18.4" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.4 6.6L12 13l8.6-6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   phone: '<path d="M6.4 3.6h3l1.6 4-2 1.6a12 12 0 0 0 5.8 5.8l1.6-2 4 1.6v3c0 1.1-.9 2-2 2A16.4 16.4 0 0 1 4.4 5.6c0-1.1.9-2 2-2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -82,6 +83,7 @@ export function Icon({ name, className = '', size }) {
   return (
     <svg
       className={'ico ' + className}
+      data-icon={name}
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"

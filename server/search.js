@@ -61,6 +61,21 @@ function unwrapLink(href) {
   }
 }
 
+/* Yahoo encapsule les liens : /RU=<url encodée>/RK=… */
+function unwrapYahoo(href) {
+  const raw = String(href || '');
+  const m = raw.match(/[?&]RU=([^/&]+)/i) || raw.match(/\/RU=([^/]+)/i);
+  if (m) {
+    try {
+      const target = decodeURIComponent(m[1]);
+      if (/^https?:/i.test(target)) return target;
+    } catch {
+      /* lien illisible */
+    }
+  }
+  return unwrapLink(raw);
+}
+
 const hostOf = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -122,6 +137,47 @@ export function parseDuckDuckGo(html, limit = 12) {
   return out.length ? out : parseGenericLinks(html, limit);
 }
 
+/* ------------------------------------------------------------------ bing */
+export function parseBing(html, limit = 12) {
+  const blocks = String(html || '').split(/<li\s+class="b_algo"/i).slice(1);
+  const out = [];
+  const seen = new Set();
+  for (const block of blocks) {
+    const link = block.match(/<h2[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const url = unwrapLink((link[1].match(/href="([^"]+)"/i) || [])[1]);
+    const title = cleanText(link[2]);
+    if (!url || !title || seen.has(url)) continue;
+    const snip =
+      block.match(/<p[^>]*class="[^"]*b_lineclamp[^"]*"[^>]*>([\s\S]*?)<\/p>/i) ||
+      block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    seen.add(url);
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    if (out.length >= limit) break;
+  }
+  return out.length ? out : parseGenericLinks(html, limit);
+}
+
+/* ----------------------------------------------------------------- yahoo */
+export function parseYahoo(html, limit = 12) {
+  const blocks = String(html || '').split(/<div\s+class="[^"]*\balgo\b[^"]*"/i).slice(1);
+  const out = [];
+  const seen = new Set();
+  for (const block of blocks) {
+    const link = block.match(/<h3[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i) ||
+      block.match(/<a\b([^>]*class="[^"]*d-ib[^"]*"[^>]*)>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const url = unwrapYahoo((link[1].match(/href="([^"]+)"/i) || [])[1]);
+    const title = cleanText(link[2]);
+    if (!url || !title || seen.has(url)) continue;
+    const snip = block.match(/<div[^>]*class="[^"]*compText[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+    seen.add(url);
+    out.push({ url, title, host: hostOf(url), snippet: snip ? cleanText(snip[1]) : '' });
+    if (out.length >= limit) break;
+  }
+  return out.length ? out : parseGenericLinks(html, limit);
+}
+
 /* dernier recours : tous les liens externes lisibles de la page de résultats */
 export function parseGenericLinks(html, limit = 12) {
   const source = String(html || '');
@@ -141,11 +197,23 @@ export function parseGenericLinks(html, limit = 12) {
 }
 
 /* --------------------------------------------------------------- requête */
+/* du plus tolérant au moins tolérant : les centres de données se font souvent
+   refuser par les moteurs, on essaie donc plusieurs points d'entrée */
 const ENGINES = [
   {
     name: 'DuckDuckGo Lite',
     url: (q) => 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q),
     parse: parseDuckDuckGoLite
+  },
+  {
+    name: 'Bing',
+    url: (q) => 'https://www.bing.com/search?q=' + encodeURIComponent(q) + '&setlang=fr',
+    parse: parseBing
+  },
+  {
+    name: 'Yahoo',
+    url: (q) => 'https://search.yahoo.com/search?p=' + encodeURIComponent(q),
+    parse: parseYahoo
   },
   {
     name: 'DuckDuckGo',
@@ -176,11 +244,16 @@ async function fetchEngine(engine, query, limit, timeout) {
   }
 }
 
-export async function searchWeb(query, { limit = 12, timeout = 7000 } = {}) {
+export async function searchWeb(query, { limit = 12, timeout = 6000, budget = 24000 } = {}) {
   const q = String(query || '').trim();
   if (!q) return { ok: false, error: 'Requête vide.', results: [] };
+  const startedAt = Date.now();
   const tried = [];
   for (const engine of ENGINES) {
+    if (Date.now() - startedAt > budget) {
+      tried.push(`${engine.name} (non essayé)`);
+      continue;
+    }
     const triedResult = await fetchEngine(engine, q, limit, timeout);
     if (triedResult.ok) {
       return { ok: true, source: engine.name, results: triedResult.results };
@@ -189,8 +262,9 @@ export async function searchWeb(query, { limit = 12, timeout = 7000 } = {}) {
   }
   return {
     ok: false,
-    error: 'Le moteur n’a renvoyé aucun résultat.',
-    detail: `Essayé : ${tried.join(', ')}`,
+    /* texte stable : il est traduit côté interface */
+    error: 'Le moteur n’a renvoyé de résultat.',
+    detail: `Moteurs essayés : ${tried.join(' · ')}`,
     results: []
   };
 }

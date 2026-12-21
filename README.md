@@ -36,7 +36,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | Étape | Ce qui se passe |
 | --- | --- |
 | **Démarrage** | Console **bash plein écran** (pas de fenêtre) : ligne noyau, puis `uname -srm`, `hostname`, `/etc/os-release`, `ip -4 -o addr`, `df -h /`, `free -h`, `uptime -p` — les sorties viennent du serveur, puis écran de connexion. |
-| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout avant le bureau — rien d'autre à l'écran (plus de « Votre session est prête »). |
+| **Connexion** | Le visiteur saisit son **prénom**, puis un « **Bonjour <prénom>** » s'écrit lettre par lettre et se dissout. Vient ensuite un **écran squelette** (`src/components/Skeleton.jsx`, 900 ms) qui dessine la forme du bureau — barre du haut, 9 icônes, fenêtre, barre du bas, en blocs pulsés — avant que l'interface réelle n'apparaisse. |
 | **Bureau** | Fonds d'écran, 9 icônes, panneau KDE en haut (pager 1–4, pastille d'état, extinction), barre du bas avec la date et l'heure. Les **deux barres sont transparentes** (fond d'écran visible dessous, aucun trait de séparation, texte ombré pour rester lisible). |
 
 - **Barre d'état groupée** (façon panneau KDE) : une seule pastille translucide avec centre de
@@ -46,7 +46,7 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Panneau haut** : menu Applications (recherche + 14 apps), Places, Système, notifications,
   réseau, volume, assistant et extinction.
 - **Centre de contrôle réel** : tuiles Wi‑Fi (interface et adresse), Bluetooth (état lu par
-  `bluetoothctl`), « ne pas déranger » et veilleuse, quatre raccourcis (Terminal, Fichiers,
+  `bluetoothctl`), « ne pas déranger » et veilleuse (icônes qui suivent l'état), quatre raccourcis (Terminal, Fichiers,
   Moniteur, Réglages), curseurs **Affichage** et **Son** avec icône intégrée, périphérique de
   sortie audio lu dans le navigateur, état d'énergie et profil d'alimentation du serveur.
 - **Calendrier** : ouvert par la **date de la barre du bas**, mois navigable, jour sélectionnable,
@@ -153,7 +153,7 @@ Tous les contenus du portfolio vivent dans `src/os/data.js` ; l'arborescence
 | `GET /api/system` | Système réel : hôte, distribution, noyau, CPU, mémoire, disque, réseau (lecture `/proc`, `df`, `uname`) |
 | `GET /api/network` | Interfaces (`ip -j addr`), adresse, MAC, passerelle, DNS, Wi-Fi |
 | `GET /api/network/test` | Test réel : résolution DNS + poignée de main TCP 443 sur 5 hôtes connus, latences en ms |
-| `GET /api/search?q=…` | Recherche web réelle : `server/search.js` interroge **DuckDuckGo Lite** en premier (le point d'entrée `html` renvoie souvent `500` depuis un centre de données), puis `html`, avec un analyseur générique en dernier recours ; titre, domaine, extrait, liens `uddg` décodés, 12 max, cache mémoire 10 min — `502` explicite (avec la liste des moteurs essayés) si aucun ne répond |
+| `GET /api/search?q=…` | Recherche web réelle : `server/search.js` essaie **DuckDuckGo Lite**, puis **Bing**, puis **Yahoo**, puis **DuckDuckGo html** (les centres de données se font souvent refuser), avec un analyseur générique en dernier recours ; titre, domaine, extrait, liens `uddg`/`RU=` décodés, 12 max, cache mémoire 10 min, budget total 24 s — `502` explicite **avec la liste des moteurs essayés et leur code HTTP**, affichée sous le message d'erreur |
 | `POST /api/contact` | `{ name, email, message }` — validation (≥ 10 caractères), limite 20 s/IP, ajout dans `server/data/messages.jsonl` et relais vers `CONTACT_WEBHOOK` si la variable est définie |
 | `GET /api/media` | Médias importés (images, sons, vidéos) + dossiers cibles |
 | `POST /api/upload?name=…` | Corps binaire (image/audio/vidéo, 150 Mo max), rangement par type, métadonnées dans `server/uploads/index.json` |
@@ -237,7 +237,7 @@ scripts/smoke-test.mjs   test de fumée jsdom
 | Luminosité | filtre `brightness()` appliqué au bureau, mémorisé | préférences locales |
 | Veilleuse | filtre chaud `sepia()` appliqué au bureau | préférences locales |
 | Son | volume appliqué aux `<video>`/`<audio>` du Lecteur, bip de contrôle | préférences locales + Web Audio |
-| Ne pas déranger | supprime les bulles, garde la liste des notifications | préférences locales |
+| Ne pas déranger | supprime les bulles, garde la liste des notifications ; l'icône suit l'état (cloche normale ↔ **cloche barrée** dans la tuile et dans la barre du haut, badge de compteur masqué) | préférences locales |
 | Énergie | niveau/état de batterie, secteur, gouverneur CPU | `/api/system` → `/sys/class/power_supply` |
 | Mode d'énergie | Efficacité / Équilibré / Performance change la fréquence réelle des relevés `/api/system` (30 s / 6 s / 2 s) | préférences locales |
 | Bluetooth | état réel du contrôleur | `bluetoothctl show` (sinon « indisponible ») |

@@ -5,6 +5,7 @@ import Boot from './components/Boot.jsx';
 import Login from './components/Login.jsx';
 import Desktop from './components/Desktop.jsx';
 import Greeting from './components/Greeting.jsx';
+import Skeleton from './components/Skeleton.jsx';
 import { getUserName } from './os/session.js';
 import { OffScreen, SleepScreen } from './components/PowerScreen.jsx';
 import { restoreFiles } from './os/files.js';
@@ -47,7 +48,9 @@ export default function App() {
           }}
         />
       )}
-      {stage === 'greet' && <Greeting name={name} onDone={() => setStage('desktop')} />}
+      {stage === 'greet' && <Greeting name={name} onDone={() => setStage('skeleton')} />}
+      {/* le squelette du bureau précède l'interface, le temps qu'elle se monte */}
+      {stage === 'skeleton' && <Skeleton onDone={() => setStage('desktop')} />}
       {stage === 'desktop' && <Desktop />}
 
       {locked && stage === 'desktop' && (
