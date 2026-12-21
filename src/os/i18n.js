@@ -296,6 +296,30 @@ EN['Réessayer'] = 'Try again';
 EN['Résultats affichés ici, sans ouvrir d’onglet — un clic ouvre la page réelle.'] =
   'Results shown here, no tab opened — a click opens the real page.';
 
+/* --- animations des fenêtres (« génie ») --- */
+EN['Animations'] = 'Animations';
+EN['Effet « génie » des fenêtres, repris du module MacOS Minimize Animation : la fenêtre s’étire vers la barre inférieure puis s’y effondre.'] =
+  'Window “genie” effect, taken from the MacOS Minimize Animation module: the window stretches down to the bottom bar and collapses into it.';
+EN['Réduction et restauration'] = 'Minimise and restore';
+EN['Animation « génie »'] = '“Genie” animation';
+EN['Réduire une fenêtre la fait glisser et se comprimer vers son bouton de la barre inférieure ; la restaurer rejoue l’inverse.'] =
+  'Minimising a window slides and squeezes it into its bottom-bar button; restoring plays it backwards.';
+EN['Durée'] = 'Duration';
+EN['Temps de la réduction et de la restauration.'] = 'Time taken by the minimise and the restore.';
+EN['Fermeture'] = 'Close';
+EN['Fermeture animée'] = 'Animated close';
+EN['La fenêtre s’effondre vers un bord de l’écran quand on la ferme.'] =
+  'The window collapses toward a screen edge when closed.';
+EN['Direction de fermeture'] = 'Close direction';
+EN['Bord vers lequel la fenêtre s’effondre.'] = 'Edge the window collapses toward.';
+EN['Haut'] = 'Up';
+EN['Bas'] = 'Down';
+EN['Gauche'] = 'Left';
+EN['Droite'] = 'Right';
+EN['Mouvement réduit'] = 'Reduced motion';
+EN['Si le système demande moins de mouvement (prefers-reduced-motion), ou si les animations sont coupées dans « Bureau », les fenêtres se réduisent instantanément.'] =
+  'If the system asks for less motion (prefers-reduced-motion), or animations are turned off in “Desktop”, windows minimise instantly.';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }

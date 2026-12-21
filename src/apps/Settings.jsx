@@ -7,11 +7,13 @@ import { bytes, useSystemInfo } from '../os/sysinfo.js';
 const DEFAULT_WALLPAPER = 'parrot75';
 import { deleteMedia, uploadMedia } from '../os/media.js';
 import { LANGUAGES, useLang } from '../os/i18n.js';
+import { GENIE_RANGE } from '../os/genie.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Apparence', icon: 'palette' },
   { id: 'wallpaper', label: 'Fond d’écran', icon: 'image' },
   { id: 'desktop', label: 'Bureau', icon: 'monitor' },
+  { id: 'animations', label: 'Animations', icon: 'play' },
   { id: 'language', label: 'Langue', icon: 'globe' },
   { id: 'about', label: 'À propos', icon: 'info' }
 ];
@@ -42,6 +44,13 @@ export default function Settings({ win }) {
     os.setWindowTitle(win.id, 'Paramètres');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
+
+  /* animation « génie » : durée bornée comme dans le module d'origine */
+  const genieMs = Math.max(
+    GENIE_RANGE.min,
+    Math.min(GENIE_RANGE.max, Number(prefs.genieMs) || GENIE_RANGE.default)
+  );
+  const genieDir = prefs.genieDir || 'up';
 
   const customWalls = prefs.customWalls || [];
   const hiddenWalls = Array.isArray(prefs.hiddenWalls) ? prefs.hiddenWalls : [];
@@ -344,6 +353,88 @@ export default function Settings({ win }) {
               >
                 <Icon name="refresh" /> Tout réinitialiser
               </button>
+            </div>
+          </>
+        )}
+
+        {section === 'animations' && (
+          <>
+            <header className="set-head">
+              <h2>{t('Animations')}</h2>
+              <p>
+                {t('Effet « génie » des fenêtres, repris du module MacOS Minimize Animation : la fenêtre s’étire vers la barre inférieure puis s’y effondre.')}
+              </p>
+            </header>
+            <div className="set-block">
+              <h3>{t('Réduction et restauration')}</h3>
+              <div className="set-row toggle">
+                <span>
+                  <b>{t('Animation « génie »')}</b>
+                  <small>
+                    {t('Réduire une fenêtre la fait glisser et se comprimer vers son bouton de la barre inférieure ; la restaurer rejoue l’inverse.')}
+                  </small>
+                </span>
+                <Toggle
+                  on={prefs.genie !== false}
+                  onClick={() => setPrefs({ genie: prefs.genie === false })}
+                />
+              </div>
+              <div className="set-row toggle">
+                <span>
+                  <b>{t('Durée')}</b>
+                  <small>{t('Temps de la réduction et de la restauration.')}</small>
+                </span>
+                <span className="set-range">
+                  <input
+                    type="range"
+                    min={GENIE_RANGE.min}
+                    max={GENIE_RANGE.max}
+                    step={GENIE_RANGE.step}
+                    value={genieMs}
+                    disabled={prefs.genie === false}
+                    aria-label={t('Durée')}
+                    onChange={(e) => setPrefs({ genieMs: Number(e.target.value) })}
+                  />
+                  <em>{genieMs} ms</em>
+                </span>
+              </div>
+            </div>
+            <div className="set-block">
+              <h3>{t('Fermeture')}</h3>
+              <div className="set-row toggle">
+                <span>
+                  <b>{t('Fermeture animée')}</b>
+                  <small>{t('La fenêtre s’effondre vers un bord de l’écran quand on la ferme.')}</small>
+                </span>
+                <Toggle
+                  on={prefs.genieClose !== false}
+                  onClick={() => setPrefs({ genieClose: prefs.genieClose === false })}
+                />
+              </div>
+              <div className="set-row toggle">
+                <span>
+                  <b>{t('Direction de fermeture')}</b>
+                  <small>{t('Bord vers lequel la fenêtre s’effondre.')}</small>
+                </span>
+                <select
+                  className="set-select"
+                  value={genieDir}
+                  disabled={prefs.genieClose === false}
+                  aria-label={t('Direction de fermeture')}
+                  onChange={(e) => setPrefs({ genieDir: e.target.value })}
+                >
+                  <option value="up">{t('Haut')}</option>
+                  <option value="down">{t('Bas')}</option>
+                  <option value="left">{t('Gauche')}</option>
+                  <option value="right">{t('Droite')}</option>
+                </select>
+              </div>
+            </div>
+            <div className="set-block">
+              <h3>{t('Mouvement réduit')}</h3>
+              <p className="muted set-note">
+                {t('Si le système demande moins de mouvement (prefers-reduced-motion), ou si les animations sont coupées dans « Bureau », les fenêtres se réduisent instantanément.')}
+              </p>
             </div>
           </>
         )}
