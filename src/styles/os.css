@@ -799,6 +799,7 @@ kbd {
   filter: drop-shadow(0 6px 18px rgba(124, 92, 255, 0.45));
   transition: filter 0.25s ease;
 }
+.ai-orb picture { display: block; width: 100%; height: 100%; }
 .ai-orb img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(120, 90, 230, 0.55)); }
 .ai-orb:hover,
 .ai-orb:focus-visible { filter: drop-shadow(0 8px 26px rgba(160, 128, 255, 0.8)); }

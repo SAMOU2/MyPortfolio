@@ -1559,7 +1559,17 @@ try {
 
   log('\n22h. Assistant réel, orbe et moniteur visiteur');
   const orbSrc = fs.readFileSync('src/components/AssistantOrb.jsx', 'utf8');
-  check(orbSrc.includes('/assets/assistant-orb.png'), 'sphère fournie utilisée comme lanceur');
+  check(orbSrc.includes('/assets/assistant-orb.gif'), 'sphère animée fournie utilisée comme lanceur');
+  check(
+    /<picture>[\s\S]*?max-width: 760px[\s\S]*?assistant-orb\.png/.test(orbSrc),
+    'petit écran : version fixe (PNG) à la place du GIF'
+  );
+  {
+    const gif = fs.readFileSync('public/assets/assistant-orb.gif');
+    check(gif.slice(0, 6).toString() === 'GIF89a', 'orbe : GIF valide');
+    check(gif.readUInt16LE(6) === 364 && gif.readUInt16LE(8) === 364, 'orbe : 364×364, image entière');
+    check(gif.includes(Buffer.from('NETSCAPE2.0')), 'orbe : animation en boucle');
+  }
   check(
     /\.ai-orb \{[\s\S]{0,400}?top: 25%/.test(css) && /\.ai-orb \{[\s\S]{0,200}?right: 14px/.test(css),
     'orbe ancrée à droite, à 25 % de la hauteur'
@@ -1591,6 +1601,10 @@ try {
   );
   check(orbPng[25] === 6, 'sphère : transparence conservée (RGBA)');
   check(!!$('.ai-orb') && $('.ai-orb').tagName === 'BUTTON', 'sphère : un vrai bouton, pas une image posée');
+  check(
+    ($('.ai-orb img') || {}).getAttribute?.('src') === '/assets/assistant-orb.gif',
+    'sphère : le GIF est bien la source de l’image'
+  );
 
   /* l'orbe ouvre vraiment l'assistant, et il répond en calculant */
   const orbBtn = $('.ai-orb');

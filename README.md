@@ -266,9 +266,12 @@ scripts/smoke-test.mjs   test de fumée jsdom
 - **Bureaux** : le sélecteur ne numérote que les bureaux **occupés** (plus celui affiché), et un
   bouton **+** crée le suivant (jusqu'à 9).
 - **Assistant** : plus de bouton dans le panneau haut ni d'étiquette `samuel@parrot` — une **sphère
-  flottante** (`public/assets/assistant-orb.png`, image fournie **importée telle quelle** : 297×307,
-  coins rendus transparents, aucun redimensionnement) est un **vrai bouton** ancré au **bord droit**, à **25 % de la hauteur**,
-  avec une dérive verticale lente (désactivée si `prefers-reduced-motion`). Un clic ouvre l'assistant.
+  flottante** est un **vrai bouton** ancré au **bord droit**, à **25 % de la hauteur**, avec une dérive
+  verticale lente (désactivée si `prefers-reduced-motion`). L'image est la sphère fournie, **animée**
+  (`public/assets/assistant-orb.gif` : 364×364, 48 trames, fond transparent, boucle ; même image,
+  palette optimisée, 1,29 Mo) ; sur petit écran (`max-width: 760px`) un `<source>` sert la version
+  fixe `assistant-orb.png` (297×307, RGBA, importée telle quelle) pour ne pas charger l'animation.
+  Un clic ouvre l'assistant.
 - **Photo de profil** : `public/assets/samuel.jpg` est la photo **complète** fournie
   (1083 × 1254, portrait) ; la connexion et Bienvenue l'affichent en entier (`object-fit: contain`),
   sans recadrage carré ni vignette circulaire.
