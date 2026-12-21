@@ -60,7 +60,10 @@ export default function Certifications({ win }) {
 
   const importCerts = async (files) => {
     const list = Array.from(files || []);
-    if (!list.length) return;
+    if (!list.length) {
+      os.toast(t('Import impossible'), t('Aucun fichier sélectionné.'), 'warning');
+      return;
+    }
     setBusy(true);
     const added = [];
     const failed = [];
@@ -123,7 +126,10 @@ export default function Certifications({ win }) {
             multiple
             aria-label={t('Importer')}
             onChange={(e) => {
-              const files = e.target.files;
+              /* on copie la sélection AVANT de vider le champ : dans un vrai
+                 navigateur, `value = ''` vide aussi la FileList (sinon rien
+                 n'était importé) */
+              const files = Array.from(e.target.files || []);
               e.target.value = '';
               importCerts(files);
             }}

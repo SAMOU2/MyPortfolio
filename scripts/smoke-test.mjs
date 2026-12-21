@@ -1226,13 +1226,25 @@ try {
   const pdfBytes = new Uint8Array([
     0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0x25, 0x45, 0x4f, 0x46
   ]);
-  Object.defineProperty(certInput, 'files', {
-    value: [new window.File([pdfBytes], 'AWS_Cloud_Practitioner.pdf', { type: 'application/pdf' })],
-    configurable: true
+  /* on imite un vrai navigateur : vider `value` vide aussi la FileList, donc
+     la sélection doit être copiée avant (c'est ce qui n'était pas fait) */
+  let certSelection = [
+    new window.File([pdfBytes], 'AWS_Cloud_Practitioner.pdf', { type: 'application/pdf' })
+  ];
+  Object.defineProperty(certInput, 'files', { get: () => certSelection, configurable: true });
+  Object.defineProperty(certInput, 'value', {
+    configurable: true,
+    get: () => (certSelection.length ? 'C:\\fakepath\\AWS_Cloud_Practitioner.pdf' : ''),
+    set: () => {
+      certSelection = [];
+    }
   });
   certInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await wait(320);
-  check(window.__certs.length === 1, 'certificat envoyé au serveur');
+  check(
+    window.__certs.length === 1,
+    'certificat envoyé au serveur malgré le vidage du champ'
+  );
   const certCard = certWin.querySelector('.cert-card');
   check(
     !!certCard && certCard.textContent.includes('AWS Cloud Practitioner'),

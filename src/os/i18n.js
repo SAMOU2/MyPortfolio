@@ -359,6 +359,8 @@ EN['Certificat supprimé'] = 'Certificate deleted';
 EN['{t} a été effacé du serveur.'] = '{t} has been erased from the server.';
 EN['Suppression impossible'] = 'Delete failed';
 
+EN['Aucun fichier sélectionné.'] = 'No file selected.';
+
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
   { id: 'en', label: 'English', flag: 'EN' }
