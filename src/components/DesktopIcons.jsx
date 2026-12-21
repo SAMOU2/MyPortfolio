@@ -62,15 +62,15 @@ export default function DesktopIcons() {
           y={menu.y}
           onClose={() => setMenu(null)}
           items={[
-            { label: 'Ouvrir', icon: menu.item.icon, onClick: () => open(menu.item) },
+            { label: t('Ouvrir'), icon: menu.item.icon, onClick: () => open(menu.item) },
             menu.item.args?.path && {
-              label: 'Afficher dans Fichiers',
+              label: t('Afficher dans Fichiers'),
               icon: 'folder',
               onClick: () => os.openApp('files', menu.item.args)
             },
             { sep: true },
             {
-              label: 'Propriétés',
+              label: t('Propriétés'),
               icon: 'info',
               onClick: () =>
                 os.toast(menu.item.label, 'Raccourci du bureau — double-clic pour ouvrir.', 'info')

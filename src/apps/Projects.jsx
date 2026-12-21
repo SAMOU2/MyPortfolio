@@ -126,7 +126,7 @@ export default function Projects({ win }) {
             className={'chip' + (filter === c.id ? ' active' : '')}
             onClick={() => setFilter(c.id)}
           >
-            {c.label}
+            {t(c.label)}
           </button>
         ))}
         <span className="pj-count">{list.length} résultat{list.length > 1 ? 's' : ''}</span>
@@ -176,8 +176,7 @@ export default function Projects({ win }) {
                   onClick={() => removeCustom(p)}
                   title={t('Retirer ce projet de la collection')}
                 >
-                  <Icon name="trash" /> Retirer
-                </button>
+                  <Icon name="trash" />{t('Retirer')}</button>
               )}
             </div>
 
@@ -219,12 +218,12 @@ export default function Projects({ win }) {
         >
           <form className="pj-modal" onSubmit={submitProject} aria-label={t('Nouveau projet')}>
             <header className="pj-modal-head">
-              <h3>Nouveau projet</h3>
+              <h3>{t('Nouveau projet')}</h3>
               <button
                 type="button"
                 className="pj-modal-x"
                 onClick={() => setForm(null)}
-                title="Fermer"
+                title={t('Fermer')}
               >
                 <Icon name="close" />
               </button>
@@ -248,7 +247,7 @@ export default function Projects({ win }) {
                     {categories
                       .filter((c) => c.id !== 'all')
                       .map((c) => (
-                        <option key={c.id} value={c.id}>{c.label}</option>
+                        <option key={c.id} value={c.id}>{t(c.label)}</option>
                       ))}
                   </select>
                 </label>

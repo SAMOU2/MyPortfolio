@@ -62,7 +62,7 @@ export default function Editor({ win }) {
         <button className="btn btn-sm" onClick={save} disabled={!dirty}>
           <Icon name="check" /> Enregistrer
         </button>
-        <button className="btn btn-sm btn-ghost" onClick={() => os.closeWindow(win.id)}>Fermer</button>
+        <button className="btn btn-sm btn-ghost" onClick={() => os.closeWindow(win.id)}>{t('Fermer')}</button>
       </div>
       <div className="ed-view">
         <textarea

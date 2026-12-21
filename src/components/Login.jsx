@@ -106,7 +106,7 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
             setShake(true);
             setTimeout(() => setShake(false), 400);
           }}
-          title="Éteindre"
+          title={t('Éteindre')}
         >
           <Icon name="power" />
         </button>

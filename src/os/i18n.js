@@ -670,6 +670,34 @@ EN['Hôte'] = 'Host';
 EN['Processeur'] = 'CPU';
 EN['{title} — {subtitle}. Software engineering student at {uni}, passionate about building complete applications and about offensive security. Complete applications, analysis tools and a lot of coffee.'] =
   '{title} — {subtitle}. Software engineering student at {uni}, passionate about building complete applications and about offensive security. Complete applications, analysis tools and a lot of coffee.';
+/* --- menus, dossiers et contextes --------------------------------------- */
+EN['Bureau'] = 'Desktop';
+EN['Documents'] = 'Documents';
+EN['Images'] = 'Pictures';
+EN['Musique'] = 'Music';
+EN['Vidéos'] = 'Videos';
+EN['Ordinateur'] = 'Computer';
+EN['Projets'] = 'Projects';
+EN['Navigateur'] = 'Browser';
+EN['Réseau'] = 'Network';
+EN['Ouvrir un aperçu'] = 'Open a preview';
+EN['Restaurer'] = 'Restore';
+EN['Propriétés'] = 'Properties';
+EN['Ouvrir dans le lecteur'] = 'Open in the player';
+EN['Fichier'] = 'File';
+EN['Nouvelle fenêtre'] = 'New window';
+EN['Importer un média…'] = 'Import media…';
+EN['Ouvrir dans un terminal'] = 'Open in a terminal';
+EN['Affichage'] = 'View';
+EN['Aller'] = 'Go';
+EN['Édition'] = 'Edit';
+EN['Effacer le terminal'] = 'Clear the terminal';
+EN['Copier la sélection'] = 'Copy the selection';
+EN['Copier l’adresse réseau'] = 'Copy the network address';
+EN['Aide'] = 'Help';
+EN['Commandes disponibles'] = 'Available commands';
+EN['Enregistrer'] = 'Save';
+EN['Image'] = 'Image';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },

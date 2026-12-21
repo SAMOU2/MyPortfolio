@@ -1,11 +1,13 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../os/icons.jsx';
+import { useLang } from '../os/i18n.js';
 
 /* Menu contextuel générique, façon système d'exploitation : il s'ouvre au
    clic droit, se ferme ailleurs, avec Échap, au redimensionnement ou au
    défilement, et reste toujours dans l'écran. */
 export default function ContextMenu({ x, y, items, onClose }) {
+  const { t } = useLang();
   useEffect(() => {
     const close = () => onClose();
     const onKey = (e) => {
@@ -53,7 +55,7 @@ export default function ContextMenu({ x, y, items, onClose }) {
               if (typeof it.onClick === 'function') it.onClick();
             }}
           >
-            <Icon name={it.icon || 'file'} /> <span>{it.label}</span>
+            <Icon name={it.icon || 'file'} /> <span>{t(it.label)}</span>
             {it.hint && <kbd className="ctx-hint">{it.hint}</kbd>}
           </button>
         )

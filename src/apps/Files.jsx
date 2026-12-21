@@ -347,16 +347,16 @@ export default function Files({ win }) {
         }}
       >
         <div className="fm-toolbar">
-          <button className="tb-btn" onClick={() => go(-1)} disabled={hi <= 0} title="Précédent">
+          <button className="tb-btn" onClick={() => go(-1)} disabled={hi <= 0} title={t('Précédent')}>
             <Icon name="back" />
           </button>
-          <button className="tb-btn" onClick={() => go(1)} disabled={hi >= history.length - 1} title="Suivant">
+          <button className="tb-btn" onClick={() => go(1)} disabled={hi >= history.length - 1} title={t('Suivant')}>
             <Icon name="forward" />
           </button>
           <button className="tb-btn" onClick={() => nav(parentPath(path))} title={t('Dossier parent')}>
             <Icon name="up" />
           </button>
-          <button className="tb-btn" onClick={() => nav('/home/samuel')} title="Dossier personnel">
+          <button className="tb-btn" onClick={() => nav('/home/samuel')} title={t('Dossier personnel')}>
             <Icon name="home" />
           </button>
           <button
@@ -398,7 +398,7 @@ export default function Files({ win }) {
               </button>
               <button
                 className="tb-btn"
-                title="Vider la corbeille"
+                title={t('Vider la corbeille')}
                 disabled={!items.length}
                 onClick={doEmptyTrash}
               >
@@ -440,7 +440,7 @@ export default function Files({ win }) {
           {path === '/corbeille' && (
             <>
               <span className="crumb-sep">›</span>
-              <button className="crumb current">Corbeille</button>
+              <button className="crumb current">{t('Corbeille')}</button>
             </>
           )}
         </div>
