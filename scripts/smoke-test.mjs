@@ -1336,6 +1336,11 @@ try {
     (png.readUInt32BE(16) === 503 && png.readUInt32BE(20) === 652),
     `illustration 404 : ${png.readUInt32BE(16)}×${png.readUInt32BE(20)}`
   );
+  const viteSrc = fs.readFileSync('vite.config.js', 'utf8');
+  check(
+    viteSrc.includes("name: 'samou-404'") && viteSrc.includes('statusCode = 404'),
+    'page 404 aussi servie par le serveur de développement'
+  );
   const serverSrc = fs.readFileSync('server/index.js', 'utf8');
   check(
     /res\.status\(404\)[\s\S]{0,200}notFound/.test(serverSrc),
