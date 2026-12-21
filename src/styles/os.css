@@ -131,7 +131,7 @@ kbd {
 .set-main,
 .about,
 .about-main,
-.wel,
+.cert-app,
 .net,
 .sys,
 .media-playlist ul,
@@ -1195,6 +1195,7 @@ kbd {
 .tint-dir { color: #54d68c; }
 .tint-sys { color: #7fc3e8; }
 .tint-proj { color: #f0c05a; }
+.tint-cert { color: #f0b86a; }
 .tint-web { color: #66d9e8; }
 .tint-term { color: #9be58c; }
 .tint-pdf { color: #ef7d7d; }
@@ -1701,8 +1702,8 @@ kbd {
 .pj-remove { color: #ffb4b4; }
 .pj-remove:hover { color: #fff; background: rgba(255, 90, 90, 0.18); border-color: rgba(255, 120, 120, 0.4); }
 
-/* --- certifications : fichiers réellement enregistrés sur le serveur --- */
-.cert { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+/* --- certifications : application du bureau, fichiers réellement enregistrés --- */
+.cert-app { height: 100%; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
 .cert-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .cert-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
 .cert-head p { margin: 3px 0 0; font-size: 11px; }
@@ -1713,13 +1714,13 @@ kbd {
 .cert-add .ico { width: 14px; height: 14px; }
 .cert-add.busy { opacity: 0.7; cursor: progress; }
 .cert-empty {
-  display: flex; align-items: center; gap: 9px; margin: 12px 0 0; padding: 12px 14px;
+  display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 14px;
   font-size: 11.5px; line-height: 1.6; color: #8ea3ab;
   background: rgba(255, 255, 255, 0.03); border: 1px dashed rgba(255, 255, 255, 0.14); border-radius: 10px;
 }
 .cert-empty .ico { width: 18px; height: 18px; flex: none; color: #6fc6d6; }
 .cert-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px; margin-top: 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px;
 }
 .cert-card { position: relative; display: flex; }
 .cert-open {
@@ -2173,222 +2174,55 @@ kbd {
 }
 .cv-fallback a { color: var(--accent); }
 
-/* --------------------------------------------------------------- BIENVENUE */
-/* Deux colonnes dans la fenêtre : la carte d'identité à gauche, les raccourcis
-   à droite. Les requêtes de conteneur (et non de fenêtre) adaptent la mise en
-   page à la largeur réelle de la fenêtre, qui est redimensionnable. */
-.wel {
-  container-type: inline-size;
-  height: 100%;
-  overflow: auto;
-  padding: 24px 26px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  background:
-    radial-gradient(720px 380px at 88% -12%, rgba(0, 210, 255, 0.14), transparent 62%),
-    radial-gradient(560px 320px at -10% 105%, rgba(61, 220, 132, 0.07), transparent 70%);
-}
-
-.wel-main {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 226px) minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-}
-
-/* ---------- colonne gauche : la carte d'identité ---------- */
-.wel-side { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-
-.wel-avatar { margin: 0; }
-/* photo de profil affichée EN ENTIER (aucun rognage), ratio naturel conservé */
-.wel-avatar img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: clamp(150px, 26vh, 236px);
-  object-fit: contain;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(61, 220, 132, 0.12);
-}
-
-.wel-id { min-width: 0; }
-.wel-hello {
-  margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.01em;
-  color: #8ea3ab;
-}
-.wel-title {
-  margin: 3px 0 0;
-  font-size: clamp(19px, 2.6vw, 25px);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
-}
-.wel-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
-.wel-tag {
-  font-size: 10px;
-  line-height: 1.35;
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #a6e8f4;
-  background: rgba(0, 210, 255, 0.1);
-  border: 1px solid rgba(0, 210, 255, 0.22);
-}
-.wel-text { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: #b3c6ce; overflow-wrap: anywhere; }
-
-.wel-cta { display: flex; flex-wrap: wrap; gap: 8px; }
-.wel-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  border-radius: 9px;
-  font: inherit;
-  font-size: 11.5px;
-  color: #dceaf0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-.wel-btn .ico { width: 14px; height: 14px; }
-.wel-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); }
-.wel-btn:active { transform: translateY(1px); }
-.wel-btn.primary {
-  color: #eafcff;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.wel-btn.primary:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
-
-/* ---------- colonne droite : raccourcis, premiers pas, note ---------- */
-.wel-right { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-
-.wel-section h2 {
-  margin: 0 0 9px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #8299a2;
-}
-
-.wel-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.wel-shortcut {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 11px;
-  border-radius: 11px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
-}
-.wel-shortcut:hover {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-}
-.wel-shortcut:active { transform: none; }
-.wel-shortcut:focus-visible,
-.wel-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.wel-shortcut-ico {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 210, 255, 0.12);
-  color: #6fe0ef;
-  flex: none;
-}
-.wel-shortcut-ico .ico { width: 17px; height: 17px; }
-.wel-shortcut-txt { min-width: 0; }
-.wel-shortcut b { display: block; font-size: 11.5px; font-weight: 500; }
-.wel-shortcut small { display: block; font-size: 9.5px; color: #8ea3ab; overflow-wrap: anywhere; }
-.wel-arrow {
-  width: 13px;
-  height: 13px;
-  color: #6d838c;
-  transition: transform 0.16s ease, color 0.16s ease;
-}
-.wel-shortcut:hover .wel-arrow { color: var(--accent); transform: translateX(2px); }
-
-.wel-tips {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.wel-tip {
-  position: relative;
-  padding: 11px 12px 12px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  min-width: 0;
-}
-.wel-tip-ico { display: block; color: var(--accent); }
-.wel-tip-ico .ico { width: 16px; height: 16px; }
-.wel-tip-num {
+/* --------------------------------------------------------------- PHRASE D'ACCUEIL */
+/* Petite présentation posée sur le bureau : elle se pose en fondu, reste le
+   temps de la lire, puis se dissipe (flou + fondu) et disparaît du DOM. */
+.intro {
   position: absolute;
-  top: 10px;
-  right: 11px;
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  color: #6d838c;
-}
-.wel-tip b { display: block; margin: 7px 0 4px; font-size: 11.5px; font-weight: 500; }
-.wel-tip p { margin: 0; font-size: 10.5px; line-height: 1.6; color: #90a5ad; overflow-wrap: anywhere; }
-
-.wel-note {
-  margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  font-size: 10.5px;
-  line-height: 1.65;
-  color: #8fa3ab;
-  max-width: 76ch;
-}
-
-/* ---------- pied ---------- */
-.wel-foot {
+  left: 50%;
+  bottom: calc(var(--panel-bottom) + 22px);
+  z-index: 6;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 11px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  font-size: 9.5px;
-  color: #7f939b;
+  align-items: flex-start;
+  gap: 10px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 48px));
+  margin: 0;
+  padding: 11px 16px;
+  border-radius: 14px;
+  color: #d6ecf4;
+  background: rgba(8, 18, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px) saturate(140%);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: introIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wel-foot-actions { display: flex; gap: 14px; }
+.intro p { margin: 0; font-size: 12px; line-height: 1.65; text-align: left; }
+.intro-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+.intro.leaving { animation: introOut 0.9s ease both; pointer-events: none; }
 
-/* la fenêtre peut être rétrécie : la mise en page suit sa largeur réelle */
-@container (max-width: 720px) {
-  .wel-main { grid-template-columns: 1fr; gap: 16px; }
-  .wel-avatar img { max-height: 190px; }
+@keyframes introIn {
+  from { opacity: 0; transform: translate(-50%, 14px); filter: blur(6px); }
+  to { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
 }
-@container (max-width: 560px) {
-  .wel-shortcuts, .wel-tips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@keyframes introOut {
+  0% { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); filter: blur(8px); }
 }
-@container (max-width: 370px) {
-  .wel-shortcuts, .wel-tips { grid-template-columns: 1fr; }
+@media (prefers-reduced-motion: reduce) {
+  .intro, .intro.leaving { animation: none; }
+  .intro { opacity: 1; }
+  .intro.leaving { opacity: 0; transition: opacity 0.9s linear; }
 }
 
 /* --------------------------------------------------------------- ASSISTANT */
@@ -2612,7 +2446,7 @@ kbd {
   .tray-trash, .ws-pager { display: none; }
   .tray-pill { gap: 0; padding: 2px 3px; }
   .theme-grid, .wp-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-  .wel { padding: 18px; }
+  .cert-app { padding: 14px; }
   .ai-bubble { max-width: 88%; }
   .toasts { left: 10px; right: 10px; max-width: none; }
   .grub { padding: 28px 16px; }
@@ -2635,7 +2469,6 @@ kbd {
   .tray-btn.assistant-btn { display: none; }
   .login-card { padding: 22px 18px; }
   .login-user { font-size: 19px; }
-  .wel-title { font-size: 21px; }
   .sys-stats { grid-template-columns: 1fr 1fr; }
   .about-main, .set-main { padding: 14px; }
   .pj-grid { grid-template-columns: 1fr; }
@@ -3281,7 +3114,7 @@ html {
   .app-menu, .desktop-menu { min-width: 0; max-width: calc(100vw - 16px); }
 
   /* textes longs (URL, e-mails, chemins, identifiants) : coupure propre */
-  .pj-head p, .about-info, .wel-text, .ai-bubble,
+  .pj-head p, .about-info, .cert-txt b, .ai-bubble,
   .term-line, .cc-sec-note, .drop-row span, .set-row small,
   .net-host-txt, .fm-place-lbl, .ct-tile span { overflow-wrap: anywhere; }
 
@@ -3289,9 +3122,9 @@ html {
   .theme-grid, .wp-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 
   /* titres fluides : ni écrasés sur un 6,1", ni énormes sur un 6,9" */
-  .wel-title { font-size: clamp(18px, 6.2vw, 23px); }
   .login-user { font-size: clamp(17px, 5.2vw, 21px); }
   .pj-head h2 { font-size: clamp(16px, 5vw, 19px); }
+  .cert-head h2 { font-size: clamp(15px, 4.6vw, 18px); }
 
   .pj-modal-layer { padding: 8px; }
   .pj-modal { max-height: calc(100vh - 70px); }
@@ -3301,7 +3134,7 @@ html {
   /* iPhone 17 Pro Max / Galaxy S25 Ultra et en dessous */
   .panel { padding: 0 5px; gap: 2px; }
   .panel-btn { padding: 5px 5px; font-size: 10px; }
-  .wel, .about-main, .set-main, .sys { padding: 12px; }
+  .cert-app, .about-main, .set-main, .sys { padding: 12px; }
   .ct-form { max-width: none; }
   .set-key { min-width: 0; }
   .dicon-label { font-size: 9px; }
@@ -3323,7 +3156,6 @@ html {
   .panel-btn { padding: 4px 4px; font-size: 9.5px; }
   .tray-btn { width: 24px; }
   .task { max-width: 32px; }
-  .wel-title { font-size: 18px; }
 }
 
 /* --- téléphone en paysage : hauteur très réduite ------------------------- */

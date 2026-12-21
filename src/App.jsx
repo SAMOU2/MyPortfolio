@@ -23,7 +23,7 @@ export default function App() {
   const restart = () => {
     try {
       sessionStorage.removeItem('samuel-os:booted');
-      sessionStorage.removeItem('samuel-os:welcome');
+      sessionStorage.removeItem('samuel-os:intro');
     } catch {
       /* stockage indisponible */
     }

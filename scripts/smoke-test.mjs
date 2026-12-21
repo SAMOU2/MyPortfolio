@@ -549,42 +549,23 @@ try {
   check(!/React|Express/.test(deskText), 'aucune mention React/Express à l’écran');
   check(!deskText.includes('/home/samuel'), 'aucun chemin personnel affiché par défaut');
 
-  log('\n3. Fenêtre de bienvenue');
-  await wait(900);
-  check(!!$('.win.app-welcome'), 'fenêtre de bienvenue ouverte');
-  const welcomeText = $('.win.app-welcome')?.textContent || '';
-  check(welcomeText.includes('Samuel'), 'contenu de bienvenue');
-  check(welcomeText.includes('Bonjour Amine'), 'prénom repris dans la bienvenue');
+  log('\n3. Phrase d’accueil sur le bureau');
+  const intro = $('.intro');
+  check(!$('.win.app-welcome'), 'plus de fenêtre « Bienvenue » au démarrage');
+  check(!!intro, 'phrase de présentation posée sur le bureau');
   check(
-    !/Samuel OS 7\.5|« ?Echo ?»|inspiré de ParrotOS/.test(welcomeText),
-    'libellés de version retirés de la bienvenue'
-  );
-  /* mise en page revue : carte d'identité à gauche, raccourcis et premiers pas à droite */
-  const welCss = fs.readFileSync('src/styles/os.css', 'utf8');
-  check(!!$('.win.app-welcome .wel-main'), 'bienvenue : grille à deux colonnes');
-  check(
-    $$('.win.app-welcome .wel-shortcut').length === 6,
-    `bienvenue : ${$$('.win.app-welcome .wel-shortcut').length} tuiles d’accès rapide`
-  );
-  check($$('.win.app-welcome .wel-tip').length === 3, 'bienvenue : trois premiers pas numérotés');
-  check(
-    $$('.win.app-welcome .wel-tag').length >= 4,
-    `bienvenue : ${$$('.win.app-welcome .wel-tag').length} étiquettes de profil`
+    (intro?.textContent || '').includes('Red et Blue Teaming'),
+    'la phrase d’accueil porte la présentation réelle'
   );
   check(
-    ['Ouvrir le terminal', 'Voir les projets'].every((label) =>
-      $$('.win.app-welcome .wel-btn').some((b) => b.textContent.includes(label))
-    ),
-    'bienvenue : deux boutons d’action principaux'
+    !!$('.intro .intro-dot'),
+    'phrase d’accueil : pastille d’accent, pas de fenêtre'
   );
+  const introDismiss = await waitFor(() => !$('.intro'), 9000);
+  check(introDismiss, 'la phrase se dissipe toute seule après quelques secondes');
   check(
-    /container-type: inline-size/.test(welCss) &&
-      /@container \(max-width: 560px\)[\s\S]{0,200}\.wel-shortcuts/.test(welCss),
-    'bienvenue : la mise en page suit la largeur réelle de la fenêtre'
-  );
-  check(
-    !/\.wel-intro|\.wel-top|\.wel-links/.test(welCss),
-    'bienvenue : plus aucun style orphelin des anciennes classes'
+    !/Accès rapide|Trois façons de commencer/.test($('.desktop')?.textContent || ''),
+    'plus de contenu de bienvenue sur le bureau'
   );
 
   log('\n4. Menu Applications');
@@ -675,6 +656,7 @@ try {
   check(!cvWin.querySelector('.cv-doc'), 'CV : plus de reconstitution HTML du curriculum');
   check(!!$('.win.app-contact'), 'Contact ouvert');
   check(!!$('.win.app-network'), 'Réseau ouvert');
+  check(!!$('.win.app-certifications'), 'Certifications ouvertes depuis le bureau');
 
   log('\n6. Terminal');
   const term = $('.win.app-terminal');
@@ -1228,9 +1210,16 @@ try {
     );
   }
 
-  log('\n11b. Certifications (import enregistré)');
-  const certSection = projectsWin.querySelector('.cert');
-  check(!!certSection, 'section « Certifications » sous la grille des projets');
+  log('\n11b. Certifications (application à part, import enregistré)');
+  const certIcons = $$('.dicon').map((d) => d.textContent.trim());
+  check(
+    certIcons.indexOf('Certifications') === certIcons.indexOf('Projets') + 1,
+    'icône « Certifications » juste sous « Projets » sur le bureau'
+  );
+  check(!projectsWin.querySelector('.cert'), 'la fenêtre Projets ne contient plus les certificats');
+  const certWin = $('.win.app-certifications');
+  const certSection = certWin;
+  check(!!certSection?.querySelector('.cert-app'), 'fenêtre Certifications dédiée');
   check(!!certSection?.querySelector('.cert-add input[type="file"]'), 'bouton d’import de certificat');
   check((certSection?.textContent || '').includes('Aucun certificat'), 'état vide explicite');
   const certInput = certSection.querySelector('.cert-add input[type="file"]');
@@ -1244,23 +1233,23 @@ try {
   certInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await wait(320);
   check(window.__certs.length === 1, 'certificat envoyé au serveur');
-  const certCard = projectsWin.querySelector('.cert-card');
+  const certCard = certWin.querySelector('.cert-card');
   check(
     !!certCard && certCard.textContent.includes('AWS Cloud Practitioner'),
     'certificat listé avec un titre lisible'
   );
-  check(!!projectsWin.querySelector('.cert-thumb.pdf'), 'vignette PDF dans la liste');
-  click(projectsWin.querySelector('.cert-open'));
+  check(!!certWin.querySelector('.cert-thumb.pdf'), 'vignette PDF dans la liste');
+  click(certWin.querySelector('.cert-open'));
   await wait(160);
   check(!!$('.cert-view') && !!$('.cert-frame'), 'aperçu du certificat dans le bureau');
   window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await wait(160);
   check(!$('.cert-view'), 'Échap referme l’aperçu');
   window.confirm = () => true;
-  click(projectsWin.querySelector('.cert-del'));
+  click(certWin.querySelector('.cert-del'));
   await wait(260);
   check(window.__certs.length === 0, 'suppression enregistrée côté serveur');
-  check(!projectsWin.querySelector('.cert-card'), 'carte retirée de la liste');
+  check(!certWin.querySelector('.cert-card'), 'carte retirée de la liste');
 
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');
@@ -1840,7 +1829,7 @@ try {
   );
   check(/@media \(max-height: 520px\) and \(max-width: 1000px\)/.test(css), 'palier paysage téléphone présent');
   check(/@media \(max-width: 430px\)/.test(css) && /@media \(max-width: 390px\)/.test(css) && /@media \(max-width: 360px\)/.test(css), 'paliers 430 / 390 / 360 px présents');
-  check(/clamp\(18px, 6\.2vw, 23px\)/.test(css), 'titres fluides avec clamp()');
+  check(/clamp\(15px, 4\.6vw, 18px\)/.test(css), 'titres fluides avec clamp()');
   check(/-webkit-text-size-adjust: 100%/.test(css), 'pas de redimensionnement automatique du texte (iOS)');
 
   log('\n22c. Photo de profil');
@@ -1867,10 +1856,6 @@ try {
     `photo de profil complète (${photo?.w}×${photo?.h})`
   );
   check(!!photo && photo.h > photo.w, 'photo de profil en portrait (non recadrée)');
-  check(
-    /\.wel-avatar img \{[^}]*object-fit: contain/.test(css),
-    'Bienvenue affiche la photo entière (aucun rognage)'
-  );
   check(
     /\.login-avatar img \{[^}]*object-fit: contain/.test(css),
     'connexion : photo entière'
@@ -1940,10 +1925,6 @@ try {
   check(
     /\.iv-img \{[^}]*object-fit: contain/.test(css),
     'visionneuse : image entière'
-  );
-  check(
-    !/\.wel-avatar img \{[^}]*border-radius: 50%/.test(css),
-    'plus de vignette circulaire qui coupe la photo'
   );
   check(
     /photo: '\/assets\/samuel\.jpg'/.test(fs.readFileSync('src/os/data.js', 'utf8')),

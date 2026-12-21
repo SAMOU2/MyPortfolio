@@ -3,14 +3,6 @@ import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { useLang } from '../os/i18n.js';
 import { categories } from '../os/data.js';
-import {
-  CERT_ACCEPT,
-  deleteCertification,
-  formatDate,
-  formatSize,
-  listCertifications,
-  uploadCertification
-} from '../os/certifications.js';
 
 /* icône attribuée à un projet ajouté, selon sa catégorie */
 const ICON_BY_CAT = {
@@ -41,12 +33,6 @@ export default function Projects({ win }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [form, setForm] = useState(null);
-  /* certificats enregistrés sur le serveur (ils restent d'une visite à l'autre) */
-  const [certs, setCerts] = useState([]);
-  const [certState, setCertState] = useState('loading'); // loading | ready | error
-  const [certError, setCertError] = useState('');
-  const [certBusy, setCertBusy] = useState(false);
-  const [viewing, setViewing] = useState(null);
 
   useEffect(() => {
     os.setWindowTitle(win.id, `Projets — ${projects.length} éléments`);
@@ -90,75 +76,6 @@ export default function Projects({ win }) {
   const removeCustom = (p) => {
     os.removeProject(p.id);
     os.toast('Projet retiré', `${p.name} a été supprimé de la collection.`, 'trash');
-  };
-
-  useEffect(() => {
-    let alive = true;
-    listCertifications()
-      .then((data) => {
-        if (!alive) return;
-        setCerts(data.items);
-        setCertState('ready');
-        setCertError('');
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setCertState('error');
-        setCertError(err.message || 'Certificats illisibles.');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  /* Échap ferme l'aperçu du certificat */
-  useEffect(() => {
-    if (!viewing) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setViewing(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [viewing]);
-
-  const importCerts = async (files) => {
-    const list = Array.from(files || []);
-    if (!list.length) return;
-    setCertBusy(true);
-    const added = [];
-    const failed = [];
-    for (const file of list) {
-      try {
-        added.push(await uploadCertification(file));
-      } catch (err) {
-        failed.push(`${file.name} — ${err.message}`);
-      }
-    }
-    if (added.length) {
-      setCerts((prev) => [...added, ...prev]);
-      setCertState('ready');
-      setCertError('');
-      os.toast(
-        t('Certificat enregistré'),
-        t('{n} fichier écrit sur le serveur.', { n: added.length }),
-        'check'
-      );
-    }
-    if (failed.length) {
-      os.toast(t('Import impossible'), failed[0], 'warning');
-    }
-    setCertBusy(false);
-  };
-
-  const removeCert = async (cert) => {
-    if (!window.confirm(t('Supprimer « {t} » ? Le fichier sera effacé du serveur.', { t: cert.title }))) return;
-    try {
-      await deleteCertification(cert);
-      setCerts((prev) => prev.filter((c) => c.id !== cert.id));
-      os.toast(t('Certificat supprimé'), t('{t} a été effacé du serveur.', { t: cert.title }), 'trash');
-    } catch (err) {
-      os.toast(t('Suppression impossible'), err.message, 'warning');
-    }
   };
 
   const list = useMemo(() => {
@@ -293,112 +210,6 @@ export default function Projects({ win }) {
           </div>
         )}
       </div>
-
-      <section className="cert" aria-labelledby="cert-title">
-        <header className="cert-head">
-          <div>
-            <h2 id="cert-title">{t('Certifications')}</h2>
-            <p className="muted">
-              {certState === 'loading'
-                ? t('Lecture des certificats enregistrés…')
-                : certError
-                  ? t('Certificats indisponibles : {e}', { e: certError })
-                  : t(
-                      certs.length > 1
-                        ? '{n} certificats enregistrés sur le serveur — conservés d’une visite à l’autre.'
-                        : '{n} certificat enregistré sur le serveur — conservé d’une visite à l’autre.',
-                      { n: certs.length }
-                    )}
-            </p>
-          </div>
-          <label className={'btn btn-sm btn-primary cert-add' + (certBusy ? ' busy' : '')}>
-            <Icon name="upload" /> {certBusy ? t('Import…') : t('Importer')}
-            <input
-              type="file"
-              className="cert-file"
-              accept={CERT_ACCEPT}
-              multiple
-              aria-label={t('Importer')}
-              onChange={(e) => {
-                const files = e.target.files;
-                e.target.value = '';
-                importCerts(files);
-              }}
-            />
-          </label>
-        </header>
-
-        {certState === 'ready' && certs.length === 0 && (
-          <p className="cert-empty">
-            <Icon name="pdf" />
-            <span>
-              {t(
-                'Aucun certificat pour l’instant. « Importer » accepte un PDF ou une image (PNG, JPEG, WebP, 25 Mo maximum) : le fichier est écrit sur le serveur et reste là au rechargement.'
-              )}
-            </span>
-          </p>
-        )}
-
-        <div className="cert-grid">
-          {certs.map((c) => (
-            <article className="cert-card" key={c.id}>
-              <button
-                type="button"
-                className="cert-open"
-                onClick={() => setViewing(c)}
-                title={`Ouvrir ${c.title}`}
-              >
-                <span className={'cert-thumb ' + c.kind}>
-                  {c.kind === 'pdf' ? <Icon name="pdf" /> : <img src={c.url} alt="" loading="lazy" />}
-                </span>
-                <span className="cert-txt">
-                  <b>{c.title}</b>
-                  <small>
-                    {c.kind === 'pdf' ? 'PDF' : c.kind.toUpperCase()} · {formatSize(c.size)}
-                  </small>
-                  <small className="cert-date">{formatDate(c.at)}</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="cert-del"
-                onClick={() => removeCert(c)}
-                title={t('Supprimer ce certificat')}
-              >
-                <Icon name="trash" />
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {viewing && (
-        <div
-          className="cert-view-layer"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setViewing(null);
-          }}
-        >
-          <div className="cert-view" role="dialog" aria-modal="true" aria-label={viewing.title}>
-            <header className="cert-view-head">
-              <h3>{viewing.title}</h3>
-              <div className="cert-view-actions">
-                <a className="btn btn-sm btn-ghost" href={viewing.url} target="_blank" rel="noreferrer">
-                  <Icon name="external" /> {t('Nouvel onglet')}
-                </a>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setViewing(null)}>
-                  <Icon name="close" /> {t('Fermer')}
-                </button>
-              </div>
-            </header>
-            {viewing.kind === 'pdf' ? (
-              <iframe className="cert-frame" src={viewing.url} title={viewing.title} />
-            ) : (
-              <img className="cert-img" src={viewing.url} alt={viewing.title} />
-            )}
-          </div>
-        </div>
-      )}
 
       {form && (
         <div

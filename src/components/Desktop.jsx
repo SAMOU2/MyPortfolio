@@ -10,6 +10,7 @@ import EyesWallpaper from './EyesWallpaper.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
 import AssistantOrb from './AssistantOrb.jsx';
+import Intro from './Intro.jsx';
 import { useSystemInfo } from '../os/sysinfo.js';
 
 export default function Desktop() {
@@ -18,7 +19,6 @@ export default function Desktop() {
   const [menu, setMenu] = useState(null);
   const [entering, setEntering] = useState(true);
   const { data: host } = useSystemInfo();
-  const opened = useRef(false);
   const hidden = (os.prefs && os.prefs.hiddenWalls) || [];
   const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])].filter(
     (w) => !hidden.includes(w.id)
@@ -37,22 +37,6 @@ export default function Desktop() {
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    const t = setTimeout(() => {
-      let seen = false;
-      try {
-        seen = sessionStorage.getItem('samuel-os:welcome') === '1';
-        sessionStorage.setItem('samuel-os:welcome', '1');
-      } catch {
-        seen = false;
-      }
-      if (!seen) os.openApp('welcome');
-    }, 550);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   /* notification de session remplie avec les mesures réelles du serveur */
   const notified = useRef(false);
@@ -133,6 +117,8 @@ export default function Desktop() {
       <TopPanel />
 
       {os.prefs.showIcons && <DesktopIcons />}
+
+      <Intro />
 
       <div className="windows">
         {visible.map((w) => (
