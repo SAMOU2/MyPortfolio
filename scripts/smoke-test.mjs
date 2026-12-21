@@ -1401,13 +1401,15 @@ try {
   check(bpSrc.includes('shortUptime('), 'durée lisible (j / h / min)');
   check(/\.bottom-state \{[\s\S]{0,500}?font-variant-numeric: tabular-nums/.test(css), 'chiffres à largeur fixe');
   check(/@media \(max-width: 1100px\) \{\s*\.bottom-state \.bs-sep/.test(css), 'uptime masqué sous 1100 px');
-  check(/@media \(max-width: 760px\) \{\s*\.bottom-state \{/.test(css), 'compteur masqué sur téléphone');
+  check(/@media \(max-width: 760px\) \{\s*\.bottom-state \{/.test(css), 'compteur resserré sur téléphone');
+  check(!/\.bottom-state \{[^}]*display: none/.test(css), 'compteur jamais masqué (même sur téléphone)');
+  check(/@media \(max-width: 330px\) \{\s*\.bottom-state \.bs-ram/.test(css), 'chiffre effacé seulement sous 330 px');
   const stateBtn = $('.bottom-state');
   check(!!stateBtn, 'compteur présent dans le bureau rendu');
   check(Boolean(stateBtn && stateBtn.querySelector('.bs-ram')), 'mémoire affichée dans le compteur');
   const spark = stateBtn && stateBtn.querySelector('.bs-spark');
   check(Boolean(spark), 'graphe rendu dans le compteur');
-  check(Boolean(spark && spark.querySelectorAll('i').length === 22), '22 barres dans le graphe');
+  check(Boolean(spark && spark.querySelectorAll('i').length === 14), '14 barres franches dans le graphe');
 
   log('\n22g. Corbeille vide');
   const filesSrc = fs.readFileSync('src/apps/Files.jsx', 'utf8');

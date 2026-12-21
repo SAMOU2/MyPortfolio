@@ -20,7 +20,7 @@ function shortUptime(seconds) {
 
 /* Mini-graphe d'état façon « moniteur de charge » de Kali / XFCE :
    une barre par relevé, verte puis orange puis rouge selon la pression. */
-const SPARK_BARS = 22;
+const SPARK_BARS = 14;
 
 function levelColor(percent) {
   const v = Number(percent);
@@ -73,7 +73,11 @@ export default function BottomPanel() {
   const [history, setHistory] = useState([]);
   useEffect(() => {
     if (!mem) return;
-    setHistory((prev) => [...prev.slice(-(SPARK_BARS - 1)), mem.percent]);
+    setHistory((prev) =>
+      prev.length === 0
+        ? Array(SPARK_BARS).fill(mem.percent)
+        : [...prev.slice(-(SPARK_BARS - 1)), mem.percent]
+    );
   }, [mem]);
 
   /* fenêtre glissante : les dernières mesures, complétées à gauche par du vide */

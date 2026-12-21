@@ -780,7 +780,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  height: 26px;
   padding: 0 9px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 6px;
@@ -804,17 +804,18 @@ kbd {
   display: flex;
   align-items: flex-end;
   gap: 1px;
-  width: 46px;
+  width: auto;
   height: 14px;
+  flex: none;
 }
 .bottom-state .bs-spark .bs-bar {
-  flex: 1 1 0;
-  min-width: 1px;
+  width: 2px;
+  flex: none;
   border-radius: 1px;
   background: #3ddc84;
   transition: height 0.35s ease, background 0.35s ease;
 }
-.bottom-state .bs-spark .bs-bar.off { height: 14%; background: rgba(255, 255, 255, 0.12); }
+.bottom-state .bs-spark .bs-bar.off { height: 2px; background: rgba(255, 255, 255, 0.14); }
 
 /* menus du panneau */
 .panel-drop {
@@ -3082,14 +3083,35 @@ html {
   .bottom-state .bs-up {
     display: none;
   }
+}
+
+/* téléphone : tout tient sur une seule ligne — compteur resserré, jamais masqué */
+@media (max-width: 760px) {
+  .bottom-state {
+    gap: 4px;
+    height: 24px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
   .bottom-state .bs-spark {
-    width: 34px;
+    height: 12px;
+  }
+  .bottom-state .bs-spark .bs-bar {
+    width: 2px;
+  }
+  .bottom-clock-btn {
+    height: 24px;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .bottom-clock-btn b {
+    font-size: 11px;
   }
 }
 
-/* téléphones : le compteur disparaît, la barre reste lisible */
-@media (max-width: 760px) {
-  .bottom-state {
+/* très petits écrans : le graphe seul suffit, le chiffre s'efface */
+@media (max-width: 330px) {
+  .bottom-state .bs-ram {
     display: none;
   }
 }
