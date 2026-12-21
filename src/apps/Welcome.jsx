@@ -13,7 +13,7 @@ const TIPS = [
 const SHORTCUTS = [
   { app: 'projects', icon: 'projects', label: 'Projets', desc: '7 réalisations' },
   { app: 'terminal', icon: 'terminal', label: 'Terminal', desc: 'Shell interactif' },
-  { app: 'browser', icon: 'globe', label: 'Navigateur', desc: 'Le site du portfolio' },
+  { app: 'browser', icon: 'globe', label: 'Navigateur', desc: 'Recherche & liens réels' },
   { app: 'cv', icon: 'pdf', label: 'CV', desc: 'Imprimable' },
   { app: 'contact', icon: 'mail', label: 'Contact', desc: 'Formulaire' },
   { app: 'files', icon: 'folder', label: 'Fichiers', desc: 'Dossier personnel' }

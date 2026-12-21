@@ -82,8 +82,8 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 | **Fichiers** | Le disque complet : `/home/samuel` (Bureau, Documents, Images, Musique, Vidéos, Téléchargements), Projets, Parcours, Compétences, Contact, CV. Fil d'Ariane, fichiers cachés, **import par glisser-déposer** avec rangement automatique. |
 | **Corbeille (réelle)** | Supprimer un média ne l'efface plus : le fichier est **déplacé dans `uploads/trash`** et listé dans la corbeille (`GET /api/trash`). On peut le **restaurer** (`POST /api/trash/:id/restore`), l'**effacer définitivement** (`DELETE /api/trash/:id`) ou vider la corbeille d'un coup. Les fonds d'écran importés supprimés passent par la même corbeille. |
 | **Terminal** | Shell français complet (voir plus bas), historique, tabulation, thèmes, œufs de Pâques. |
-| **Navigateur** | Le portfolio **comme un site web** (accueil, Live Research, projets, contact, CV), **sans faux Chrome** : ni onglets, ni barre d'adresse — la page occupe toute la fenêtre et se parcourt avec le menu du site. Les liens externes s'ouvrent dans un vrai onglet. |
-| **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, le site vitrine, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
+| **Navigateur** | **Un navigateur, rien d'autre** : un champ d'adresse et de recherche, et des raccourcis (Portfolio, GitHub, LinkedIn, DuckDuckGo, CV). Une adresse saisie s'ouvre **telle quelle dans un vrai onglet**, une recherche part sur le Web. Aucun site simulé, aucune page interne. |
+| **Projets** | **14 projets** : les **11 du CV** (MS-Transformer Zero-Day, SOC microservices Docker, DorkLS, Ghidra AI, contrats Solidity, RGB-TimeCrypt, DDoS Lab, MS17-010, CryptoSteganoPro, StockVison, C & assembleur) + 3 projets maison (GTB, SQLI Scanner, PHP Compiler) — filtres, recherche, fiches détaillées, et **ajout d'un projet** depuis l'application (nom, catégorie, technologies, description, fonctionnalités, liens) : il rejoint la collection, apparaît dans la grille, l'Assistant et le Terminal, se retire via « Retirer » et reste après rechargement. |
 | **CV** | Le **PDF d'origine affiché tel quel** dans la fenêtre (`<iframe>`), avec téléchargement et ouverture dans un onglet — aucun CV reconstruit en HTML. |
 | **Éditeur** | Fichiers texte du système modifiables (README des projets…) ; `Ctrl+S` enregistre, le contenu est restauré au rechargement. |
 | **Visionneuse** | Images du dossier `/home/samuel/Images`, y compris celles importées. |
@@ -297,9 +297,9 @@ scripts/smoke-test.mjs   test de fumée jsdom
 ### Nom de domaine
 
 Le nom de domaine (`samoumegharba.com`) vient de `profile.domain`, et l'adresse réellement
-déployée — utilisée par les liens externes, la sonde réseau et la documentation — de
-`profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une ligne** dans
-`src/os/data.js`.
+déployée — utilisée par le raccourci « Portfolio » du navigateur, la sonde réseau et la
+documentation — de `profile.website` (`samoumegharba.vercel.app`). Les deux se changent en **une
+ligne** dans `src/os/data.js`.
 
 ### Téléphones : paliers calés sur les formats réels
 
@@ -329,7 +329,7 @@ bureau à **10 définitions d'écran** (320 → 480 px, plus deux paysages).
 - Le test de fumée démarre l'application réelle dans jsdom et vérifie le démarrage, la
   connexion, les applications, les commandes du terminal, le formulaire, les thèmes,
   le verrouillage, les fenêtres, les espaces de travail (numérotés à la demande), le navigateur
-  sans onglets, l'import d'un
+  (adresse, recherche, raccourcis réels), l'import d'un
   média, les menus contextuels, l'import/suppression/restauration d'un fond d'écran, le recalage des
   fenêtres, les mesures réelles (réseau, moniteur, terminal) et l'affichage mobile.
 - L'ancien README du bureau a été retiré : le fichier reste consultable dans

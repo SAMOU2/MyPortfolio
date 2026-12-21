@@ -219,7 +219,10 @@ export default function Terminal({ win }) {
       (p) => p.id === target || p.short.toLowerCase() === target.toLowerCase()
     );
     if (proj) {
-      openApp('browser', { project: proj.id });
+      /* plus de fiche simulée dans le navigateur : vrai site, sinon l'application */
+      const url = (proj.links && (proj.links.site || proj.links.repo)) || '';
+      if (url) os.openExternal(url);
+      else openApp('projects', { project: proj.id });
       return;
     }
     const node = resolvePath(resolve(target));

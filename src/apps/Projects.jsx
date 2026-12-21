@@ -159,9 +159,6 @@ export default function Projects({ win }) {
             )}
 
             <div className="pj-actions">
-              <button className="btn btn-sm btn-primary" onClick={() => os.openApp('browser', { project: p.id })}>
-                <Icon name="globe" /> Fiche projet
-              </button>
               {p.links.site && (
                 <button className="btn btn-sm btn-ghost" onClick={() => os.openExternal(p.links.site)}>
                   <Icon name="external" /> Site
