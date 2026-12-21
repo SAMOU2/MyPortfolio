@@ -14,6 +14,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { systemReport, networkReport, connectivityTest } from './probe.js';
+import { searchWeb } from './search.js';
 
 import {
   profile,
@@ -193,6 +194,25 @@ api.get('/network/test', async (req, res) => {
   } catch (err) {
     res.status(500).json({ ok: false, error: 'Test de connexion impossible.', detail: err.message });
   }
+});
+
+/* --------------------------------- recherche web (résultats dans l'OS) */
+const searchCache = new Map();
+api.get('/search', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 200);
+  if (!q) return res.status(400).json({ ok: false, error: 'Requête vide.', results: [] });
+  const key = q.toLowerCase();
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
+    return res.json({ ok: true, query: q, source: 'DuckDuckGo', cached: true, count: hit.results.length, results: hit.results });
+  }
+  const found = await searchWeb(q);
+  if (!found.ok) {
+    return res.status(502).json({ ok: false, query: q, error: found.error, detail: found.detail, results: [] });
+  }
+  if (searchCache.size > 120) searchCache.delete(searchCache.keys().next().value);
+  searchCache.set(key, { at: Date.now(), results: found.results });
+  res.json({ ok: true, query: q, source: 'DuckDuckGo', count: found.results.length, results: found.results });
 });
 
 /* ------------------------------------------------------- médiathèque */

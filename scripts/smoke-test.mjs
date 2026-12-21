@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { parseDuckDuckGo } from '../server/search.js';
 import fs from 'node:fs';
 
 const bundle = await esbuild.build({
@@ -116,6 +117,25 @@ const stubs = `
           network: { interface: 'eth0', ip: '169.254.0.21', prefix: 30, gateway: '169.254.0.22', dns: ['8.8.8.8'] },
           measuredAt: new Date().toISOString()
         })
+      });
+    }
+    if (u.startsWith('/api/search')) {
+      const q = decodeURIComponent((u.split('q=')[1] || '').split('&')[0]);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            ok: true,
+            query: q,
+            source: 'DuckDuckGo',
+            count: 3,
+            results: [
+              { url: 'https://github.com/NationalSecurityAgency/ghidra', host: 'github.com', title: 'Ghidra — suite de rétro-ingénierie', snippet: 'Ghidra est un framework de rétro-ingénierie logicielle.' },
+              { url: 'https://ghidra-sre.org/', host: 'ghidra-sre.org', title: 'Ghidra SRE — site officiel', snippet: 'Téléchargement, documentation et tutoriels.' },
+              { url: 'https://example.org/tuto-ghidra', host: 'example.org', title: 'Tutoriel Ghidra en français', snippet: 'Premiers pas dans le désassembleur.' }
+            ]
+          })
       });
     }
     if (u.startsWith('/api/network/test')) {
@@ -678,14 +698,36 @@ try {
   );
 
   window.__opened.length = 0;
-  setValue(browser.querySelector('.bw-form input'), 'ghidra tutoriel');
+  const bwInput = browser.querySelector('.bw-form input');
+  setValue(bwInput, 'ghidra tutoriel');
   await wait(60);
+  check(
+    (browser.querySelector('.bw-go') || {}).textContent.trim() === 'Rechercher',
+    'bouton « Rechercher » quand la saisie n’est pas une adresse'
+  );
   bwSubmit();
+  await wait(220);
+  check(window.__opened.length === 0, 'une recherche n’ouvre plus d’onglet');
+  check(!!browser.querySelector('.bw-results'), 'les résultats s’affichent dans la fenêtre');
+  check(browser.querySelectorAll('.bw-result').length === 3, 'trois résultats listés');
+  check(
+    /3 résultats pour « ghidra tutoriel »/.test(browser.querySelector('.bw-results-count').textContent),
+    'résumé de la recherche'
+  );
+  check(
+    (browser.querySelector('.bw-result .bw-result-host') || {}).textContent === 'github.com',
+    'domaine affiché pour chaque résultat'
+  );
+  window.__opened.length = 0;
+  click(browser.querySelector('.bw-result'));
   await wait(140);
   check(
-    /duckduckgo\.com\/\?q=ghidra(%20|\+)tutoriel/.test(window.__opened[0] || ''),
-    'une recherche part sur le Web'
+    window.__opened[0] === 'https://github.com/NationalSecurityAgency/ghidra',
+    'un clic sur un résultat ouvre la page réelle'
   );
+  click(browser.querySelector('.bw-results-close'));
+  await wait(140);
+  check(!browser.querySelector('.bw-results') && !!browser.querySelector('.bw-shortcuts'), 'retour aux raccourcis');
 
   window.__opened.length = 0;
   click(browser.querySelector('.bw-card'));
@@ -694,6 +736,22 @@ try {
     /samoumegharba\.(com|vercel\.app)/.test(window.__opened[0] || ''),
     'raccourci Portfolio ouvert pour de vrai'
   );
+
+  /* analyse réelle d'une page de résultats DuckDuckGo (aucun réseau requis) */
+  {
+    const html = [
+      '<div class="result__body"><h2><a rel="nofollow" class="result__a"',
+      ' href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fghidra-sre.org%2F&amp;rut=x">Ghidra &amp; SRE</a></h2>',
+      '<a class="result__snippet" href="y">Le framework <b>Ghidra</b> de la NSA.</a></div>',
+      '<div class="result__body"><h2><a class="result__a" href="https://github.com/NationalSecurityAgency/ghidra">GitHub</a></h2></div>'
+    ].join('');
+    const parsed = parseDuckDuckGo(html);
+    check(parsed.length === 2, 'analyse DDG : deux résultats');
+    check(parsed[0].url === 'https://ghidra-sre.org/', 'analyse DDG : lien « uddg » décodé');
+    check(parsed[0].title === 'Ghidra & SRE', 'analyse DDG : entités HTML décodées');
+    check(parsed[0].host === 'ghidra-sre.org', 'analyse DDG : domaine extrait');
+    check(/framework Ghidra/.test(parsed[0].snippet), 'analyse DDG : extrait nettoyé');
+  }
 
   log('\n8b. Navigateur : plus rien de simulé');
   check(!browser.querySelector('.site-nav, .ext-card, .proj-hero, .live-grid'), 'ni pages, ni fiches simulées');
@@ -753,6 +811,18 @@ try {
   check(
     (doc.querySelector('.wp-card.active') || {}).textContent?.includes('Neon Parrot'),
     'autre fond activé'
+  );
+  check(
+    JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}').prevWallpaper === 'parrot75',
+    'fond quitté mémorisé (prevWallpaper)'
+  );
+  const undoWall = settings.querySelector('.wp-undo button');
+  check(!!undoWall && /ParrotOS 7\.5/.test(undoWall.textContent), 'bouton « Revenir au fond précédent »');
+  click(undoWall);
+  await wait(160);
+  check(
+    (doc.querySelector('.wp-card.active') || {}).textContent?.includes('ParrotOS 7.5'),
+    'fond précédent rétabli en un clic'
   );
   const auroraCard = [...settings.querySelectorAll('.wp-card')].find((c) => c.textContent.includes('Aurore'));
   click(auroraCard.querySelector('.wp-del'));
