@@ -1438,6 +1438,11 @@ try {
       mesh.uvs.length === 32 && mesh.normals.length === 48 && mesh.indices.length === 54,
       'Photo 3D : maillage complet (texture, normales, triangles)'
     );
+    /* sans ce tampon lié, drawElements ne dessine rien (écran noir) */
+    check(
+      /idxBuf,\s*\n\s*count:/.test(p3dSrc) && /bindBuffer\(gl\.ELEMENT_ARRAY_BUFFER, buffers\.idxBuf\)/.test(p3dSrc),
+      'Photo 3D : tampon d’indices conservé et relié avant le dessin'
+    );
     check(
       field.h[0] >= 0 && field.h[0] <= 1 && field.h[0] !== field.h[15],
       'Photo 3D : la luminance devient la hauteur'
