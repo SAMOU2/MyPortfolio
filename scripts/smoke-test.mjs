@@ -556,6 +556,7 @@ try {
 
   log('\n3. Phrase d’accueil sur le bureau');
   const intro = $('.intro');
+  const introCssEarly = fs.readFileSync('src/styles/os.css', 'utf8');
   check(!$('.win.app-welcome'), 'plus de fenêtre « Bienvenue » au démarrage');
   check(!!intro, 'phrase de présentation posée sur le bureau');
   check(
@@ -563,8 +564,13 @@ try {
     'la phrase d’accueil porte la présentation réelle'
   );
   check(
-    !!$('.intro .intro-dot'),
-    'phrase d’accueil : pastille d’accent, pas de fenêtre'
+    !$('.intro .intro-dot') && !/intro-dot/.test(introCssEarly),
+    'phrase d’accueil : pas de pastille ni de bulle, texte posé sur le fond'
+  );
+  check(
+    /\.intro \{[\s\S]{0,260}?top: 50%/.test(introCssEarly) &&
+      /\.intro p \{[\s\S]{0,200}?text-align: center/.test(introCssEarly),
+    'phrase d’accueil : centrée, texte blanc (comme la maquette)'
   );
   /* la phrase s'évapore lettre par lettre */
   check(
