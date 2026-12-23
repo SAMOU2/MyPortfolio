@@ -2216,7 +2216,13 @@ kbd {
   padding: 0;
   color: #ffffff;
   font-weight: 500;
-  cursor: pointer;
+  background: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  /* elle part d'elle-même : elle ne capte ni clic ni survol */
+  pointer-events: none;
+  user-select: none;
   transform: translate(-50%, -50%);
   animation: introIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

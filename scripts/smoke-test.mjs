@@ -591,6 +591,11 @@ try {
     /\.intro\.partie \{[^}]*visibility: hidden/.test(introCss),
     'phrase : la bulle s’efface après la dernière lettre'
   );
+  check(
+    /\.intro \{[\s\S]{0,600}?border: 0[\s\S]{0,200}?pointer-events: none/.test(introCssEarly) &&
+      !/onClick/.test(introSrc),
+    'phrase : aucun cadre, aucun clic — elle part d’elle-même'
+  );
   const introDismiss = await waitFor(() => !$('.intro'), 9000);
   check(introDismiss, 'la phrase se dissipe toute seule après quelques secondes');
   check(
