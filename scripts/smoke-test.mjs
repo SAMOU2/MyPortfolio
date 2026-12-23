@@ -566,6 +566,25 @@ try {
     !!$('.intro .intro-dot'),
     'phrase d’accueil : pastille d’accent, pas de fenêtre'
   );
+  /* la phrase s'évapore lettre par lettre */
+  check(
+    intro.querySelectorAll('.intro .lettre').length > 80,
+    'phrase : découpée en lettres'
+  );
+  const introSrc = fs.readFileSync('src/components/Intro.jsx', 'utf8');
+  const introCss = fs.readFileSync('src/styles/os.css', 'utf8');
+  check(
+    introSrc.includes("'--x'") && introSrc.includes("'--y'") && introSrc.includes("'--r'"),
+    'phrase : chaque lettre part dans sa propre direction'
+  );
+  check(
+    /\.intro\.evapore \.lettre \{[^}]*opacity: 0[^}]*blur\(8px\)[^}]*translate\(var\(--x\), var\(--y\)\)/.test(introCss),
+    'phrase : évaporation (flou + dérive + rotation)'
+  );
+  check(
+    /\.intro\.partie \{[^}]*visibility: hidden/.test(introCss),
+    'phrase : la bulle s’efface après la dernière lettre'
+  );
   const introDismiss = await waitFor(() => !$('.intro'), 9000);
   check(introDismiss, 'la phrase se dissipe toute seule après quelques secondes');
   check(
