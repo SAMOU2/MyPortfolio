@@ -2222,11 +2222,11 @@ kbd {
 /* Petite présentation posée sur le bureau : elle se pose en fondu, reste le
    temps de la lire, puis se dissipe (flou + fondu) et disparaît du DOM. */
 /* la phrase, telle quelle sur le fond : pas de bulle, pas de pastille,
-   posée en haut du bureau, centrée en largeur */
+   posée en bas du bureau, centrée en largeur */
 .intro {
   position: absolute;
   left: 50%;
-  top: calc(var(--panel-top) + 28px);
+  bottom: calc(var(--panel-bottom) + 26px);
   z-index: 6;
   width: min(520px, calc(100vw - 48px));
   margin: 0;
@@ -2274,7 +2274,7 @@ kbd {
 .intro.partie { pointer-events: none; }
 
 @keyframes introIn {
-  from { opacity: 0; transform: translate(-50%, -12px); filter: blur(6px); }
+  from { opacity: 0; transform: translate(-50%, 12px); filter: blur(6px); }
   to { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
 }
 @media (prefers-reduced-motion: reduce) {
