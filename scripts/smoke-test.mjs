@@ -1369,6 +1369,26 @@ try {
     }
   }
 
+  /* icônes du bureau : aucun carré derrière le nom au survol */
+  check(
+    /\.dicon:hover[^}]*background: none/.test(fs.readFileSync('src/styles/os.css', 'utf8')) &&
+      /\.dicon-label \{[^}]*background: none/.test(fs.readFileSync('src/styles/os.css', 'utf8')),
+    'icônes du bureau : pas de carré derrière le nom'
+  );
+
+  /* contact : deux colonnes qui s'empilent quand la fenêtre se resserre */
+  {
+    const cssNow = fs.readFileSync('src/styles/os.css', 'utf8');
+    check(
+      /\.ct \{[^}]*display: flex[^}]*flex-wrap: wrap/.test(cssNow) &&
+        /\.ct-side \{[^}]*flex: 0 1 320px/.test(cssNow) &&
+        /\.ct-form-wrap \{[^}]*flex: 1 1 400px/.test(cssNow),
+      'contact : colonnes flexibles (elles s’empilent quand la fenêtre rétrécit)'
+    );
+    const contactSrc = fs.readFileSync('src/apps/Contact.jsx', 'utf8');
+    check(/noValidate/.test(contactSrc), 'contact : messages d’erreur du site, pas ceux du navigateur');
+  }
+
   log('\n12b. Panneaux et tiroirs');
   check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
   check(

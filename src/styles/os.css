@@ -1169,7 +1169,14 @@ kbd {
   border-radius: 8px;
   color: #fff;
 }
-.dicon:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.08); }
+/* aucun carré derrière le nom : le survol ne fait que souligner la tuile */
+.dicon:hover, .dicon:focus-visible { background: none; border-color: transparent; outline: none; }
+.dicon:hover .dicon-tile,
+.dicon:focus-visible .dicon-tile {
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.dicon-label { background: none; border: 0; box-shadow: none; }
 .dicon.sel { background: rgba(34, 211, 238, 0.18); border-color: rgba(34, 211, 238, 0.45); }
 .dicon-tile {
   width: 46px;
@@ -1963,7 +1970,11 @@ kbd {
 
 
 /* --------------------------------------------------------------- CONTACT */
-.ct { display: grid; grid-template-columns: 320px 1fr; height: 100%; overflow: auto; }
+/* deux colonnes qui s'empilent d'elles-mêmes quand la fenêtre se resserre
+   (portable, fenêtre réduite) : plus de formulaire écrasé */
+.ct { display: flex; flex-wrap: wrap; align-items: stretch; height: 100%; overflow: auto; }
+.ct-side { flex: 0 1 320px; min-width: 0; }
+.ct-form-wrap { flex: 1 1 400px; min-width: 0; }
 .ct-side { padding: 22px; background: rgba(0, 0, 0, 0.14); border-right: 1px solid rgba(255, 255, 255, 0.06); }
 .ct-kicker { font-size: 9px; letter-spacing: 0.16em; color: var(--accent); margin: 0 0 8px; }
 .ct-side h2 { margin: 0 0 8px; font-size: 20px; font-weight: 500; }
@@ -1982,6 +1993,12 @@ kbd {
 .ct-meet-head .ico { color: var(--accent); width: 15px; height: 15px; }
 .ct-meet p { margin: 0 0 9px; font-size: 10.5px; color: #93a8b0; line-height: 1.5; }
 .ct-form-wrap { padding: 24px; overflow: auto; }
+.ct .field input, .ct .field textarea { width: 100%; }
+.ct .field textarea { min-height: 104px; }
+@media (max-width: 720px) {
+  .ct-side, .ct-form-wrap { flex: 1 1 100%; }
+  .ct { flex-direction: column; }
+}
 .ct-form { max-width: 480px; }
 .ct-form-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .ct-form-head h3 { margin: 0; font-size: 17px; font-weight: 500; }
@@ -2441,7 +2458,6 @@ kbd {
     border-radius: 0;
   }
   .fm-side { display: none; }
-  .ct { grid-template-columns: 1fr; }
   .ct-side { border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
   .set { grid-template-columns: 1fr; overflow: auto; }
   .set-side { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 6px; }

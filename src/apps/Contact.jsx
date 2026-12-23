@@ -123,7 +123,7 @@ export default function Contact({ win }) {
             <small>{t('Le message a été transmis au service de Samou Megharba.')}</small>
           </div>
         ) : (
-          <form className="ct-form" onSubmit={submit}>
+          <form className="ct-form" onSubmit={submit} noValidate>
             <div className="ct-form-head">
               <h3>{t('Envoyer un message')}</h3>
             </div>
