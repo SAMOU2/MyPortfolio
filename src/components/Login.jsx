@@ -63,7 +63,8 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
         <div className="login-avatar">
           <img src={profile.photo} alt={profile.display} />
         </div>
-        <h1>{locked ? t('Session verrouillée') : t('Quel est votre nom ?')}</h1>
+        {/* pas de question au-dessus du champ : le libellé est dans le champ */}
+        {locked && <h1>{t('Session verrouillée')}</h1>}
         {locked ? (
           <div className="login-user">
             {getUserName() || profile.display} <span>@{profile.user}</span>
@@ -80,8 +81,8 @@ export default function Login({ onLogin, locked = false, onPowerOff }) {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t('Votre prénom')}
-                aria-label={t('Votre prénom')}
+                placeholder={t('Votre nom')}
+                aria-label={t('Votre nom')}
                 autoComplete="given-name"
                 maxLength={24}
                 spellCheck="false"

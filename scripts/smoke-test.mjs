@@ -1287,6 +1287,13 @@ try {
     'carte du serveur retirée, certificat du dépôt conservé'
   );
 
+  /* connexion : plus de question au-dessus du champ, seulement le libellé dedans */
+  const loginSrc = fs.readFileSync('src/components/Login.jsx', 'utf8');
+  check(
+    !/Quel est votre nom/.test(loginSrc) && /placeholder=\{t\('Votre nom'\)\}/.test(loginSrc),
+    'connexion : question retirée, « Votre nom » dans le champ'
+  );
+
   log('\n12. Assistant');
   const assistant = $('.win.app-assistant');
   if (assistant) {
