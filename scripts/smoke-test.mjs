@@ -1411,9 +1411,20 @@ try {
     const obj = objFromMesh(mesh);
     const lines = obj.split('\n');
     const vs = lines.filter((l) => l.startsWith('v '));
-    const fs = lines.filter((l) => l.startsWith('f '));
+    const faces = lines.filter((l) => l.startsWith('f '));
     check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : sommets colorés (OBJ v x y z r g b)');
-    check(fs.length === 9, 'Photo 3D : facettes quads calculées');
+    check(faces.length === 9, 'Photo 3D : facettes quads calculées');
+    /* relief lissé et normalisé : plus de grille en pointillés */
+    check(
+      Math.abs(Math.max(...field.h) - 1) < 1e-6 && Math.abs(Math.min(...field.h)) < 1e-6,
+      'Photo 3D : hauteurs normalisées sur toute la plage'
+    );
+    const cssP3 = fs.readFileSync('src/styles/os.css', 'utf8');
+    check(/\.p3d-src \{/.test(cssP3), 'Photo 3D : miniature de la photo d’origine');
+    check(
+      /ctx\.strokeStyle = fill/.test(fs.readFileSync('src/apps/Photo3D.jsx', 'utf8')),
+      'Photo 3D : coutures entre facettes fermées (plus de pointillés)'
+    );
     check(
       field.h[0] >= 0 && field.h[0] <= 1 && field.h[0] !== field.h[15],
       'Photo 3D : la luminance devient la hauteur'
