@@ -2227,6 +2227,22 @@ kbd {
   animation: introIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .intro p { margin: 0; font-size: 12px; line-height: 1.65; text-align: left; }
+/* la phrase s'évapore : un mot reste d'un bloc, chaque lettre part à son tour */
+.intro .mot { display: inline-block; white-space: nowrap; }
+.intro .lettre {
+  display: inline-block;
+  transition: transform 1.4s ease-out, opacity 1.4s ease-out, filter 1.4s ease-out;
+}
+.intro.evapore .lettre {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1.4);
+}
+.intro.partie { opacity: 0; visibility: hidden; transition: opacity 0.8s ease, visibility 0s 0.8s; }
+@media (prefers-reduced-motion: reduce) {
+  .intro .lettre { transition: opacity 0.8s linear; }
+  .intro.evapore .lettre { transform: none; filter: none; }
+}
 .intro-dot {
   width: 6px;
   height: 6px;
@@ -2236,20 +2252,14 @@ kbd {
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
 }
-.intro.leaving { animation: introOut 0.9s ease both; pointer-events: none; }
+.intro.partie { pointer-events: none; }
 
 @keyframes introIn {
   from { opacity: 0; transform: translate(-50%, 14px); filter: blur(6px); }
   to { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
 }
-@keyframes introOut {
-  0% { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
-  100% { opacity: 0; transform: translate(-50%, -10px); filter: blur(8px); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .intro, .intro.leaving { animation: none; }
-  .intro { opacity: 1; }
-  .intro.leaving { opacity: 0; transition: opacity 0.9s linear; }
+  .intro { animation: none; opacity: 1; }
 }
 
 /* --------------------------------------------------------------- ASSISTANT */
