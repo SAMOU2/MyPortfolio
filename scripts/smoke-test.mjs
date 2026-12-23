@@ -6,7 +6,7 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
-import { heightField, meshFromField, objFromMesh } from '../src/os/photo3d.js';
+import { heightField, meshFromField, objFromMesh, renderRelief, camera } from '../src/os/photo3d.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -1414,10 +1414,24 @@ try {
     const faces = lines.filter((l) => l.startsWith('f '));
     check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : sommets colorés (OBJ v x y z r g b)');
     check(faces.length === 9, 'Photo 3D : facettes quads calculées');
-    /* relief lissé et normalisé : plus de grille en pointillés */
+    /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
+    const big = 24;
+    const bigData = new Uint8ClampedArray(big * big * 4);
+    for (let i = 0; i < big * big; i += 1) {
+      const x = i % big;
+      const y = Math.floor(i / big);
+      const v = ((x * 7 + y * 5) % 17) * 14;
+      bigData[i * 4] = v;
+      bigData[i * 4 + 1] = 255 - v;
+      bigData[i * 4 + 2] = (v * 3) % 255;
+      bigData[i * 4 + 3] = 255;
+    }
+    const bigField = heightField({ data: bigData, width: big, height: big }, big);
+    const hMax = Math.max(...bigField.h);
+    const hMin = Math.min(...bigField.h);
     check(
-      Math.abs(Math.max(...field.h) - 1) < 1e-6 && Math.abs(Math.min(...field.h)) < 1e-6,
-      'Photo 3D : hauteurs normalisées sur toute la plage'
+      hMax <= 1 + 1e-6 && hMin >= -1e-6 && hMax - hMin > 0.2 && bigField.h[0] === 0.5,
+      'Photo 3D : hauteurs normalisées, bords de la photo laissés plats'
     );
     const cssP3 = fs.readFileSync('src/styles/os.css', 'utf8');
     check(/\.p3d-src \{/.test(cssP3), 'Photo 3D : miniature de la photo d’origine');
@@ -1443,9 +1457,26 @@ try {
       /idxBuf,\s*\n\s*count:/.test(p3dSrc) && /bindBuffer\(gl\.ELEMENT_ARRAY_BUFFER, buffers\.idxBuf\)/.test(p3dSrc),
       'Photo 3D : tampon d’indices conservé et relié avant le dessin'
     );
+    /* repli : si la carte graphique n'écrit rien, on rend la scène en JavaScript */
+    const cpuPixels = renderRelief(mesh, { data, width: w, height: h }, 80, 60, {
+      yaw: -0.18,
+      pitch: -0.16,
+      depth: 0.32
+    });
+    let painted = 0;
+    for (let i = 0; i < 80 * 60; i += 1) {
+      if (cpuPixels[i * 4] !== 7 || cpuPixels[i * 4 + 1] !== 11 || cpuPixels[i * 4 + 2] !== 15) painted += 1;
+    }
+    check(painted > 200, 'Photo 3D : rendu logiciel de secours (le relief est bien peint)');
     check(
-      field.h[0] >= 0 && field.h[0] <= 1 && field.h[0] !== field.h[15],
-      'Photo 3D : la luminance devient la hauteur'
+      /readPixels/.test(p3dSrc) && /setCpu\(true\)/.test(p3dSrc) && /camera\(/.test(p3dSrc),
+      'Photo 3D : bascule automatique vers le rendu logiciel si la carte ne dessine rien'
+    );
+    check(camera(1.6, 0, 0, 1).mvp.length === 16, 'Photo 3D : caméra partagée (une seule projection)');
+    check(
+      bigField.h.every((v) => v >= 0 && v <= 1) &&
+        new Set(Array.from(bigField.h).map((v) => v.toFixed(3))).size > 10,
+      'Photo 3D : la luminance devient la hauteur (relief varié)'
     );
   }
 
