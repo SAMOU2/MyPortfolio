@@ -13,6 +13,7 @@ const ITEMS = [
   { id: 'terminal', label: 'Terminal', icon: 'terminal', app: 'terminal', tint: 'term' },
   { id: 'cv', label: 'CV.pdf', icon: 'pdf', app: 'cv', tint: 'pdf' },
   { id: 'contact', label: 'Contact', icon: 'contact', app: 'contact', tint: 'contact' },
+  { id: 'photo3d', label: 'Photo 3D', icon: 'box', app: 'photo3d', tint: 'contact' },
   { id: 'network', label: 'Réseau', icon: 'network', app: 'network', tint: 'net' },
   { id: 'trash', label: 'Corbeille', icon: 'trash', app: 'files', args: { path: '/corbeille' }, tint: 'trash' }
 ];

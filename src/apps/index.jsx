@@ -13,6 +13,7 @@ import Assistant from './Assistant.jsx';
 import Network from './Network.jsx';
 import Media from './Media.jsx';
 import Terminal from './Terminal.jsx';
+import Photo3D from './Photo3D.jsx';
 
 const goTo = (win, path) =>
   window.dispatchEvent(new CustomEvent('samuel:files-goto', { detail: { id: win.id, path } }));
@@ -171,6 +172,10 @@ const apps = {
   contact: {
     title: 'Contact', icon: 'contact', width: 960, height: 640, group: 'Portfolio',
     component: Contact
+  },
+  photo3d: {
+    title: 'Photo 3D', icon: 'box', width: 980, height: 700, group: 'Portfolio',
+    component: Photo3D
   },
   editor: {
     title: 'Éditeur de texte', icon: 'text', width: 780, height: 600, group: 'Accessoires',

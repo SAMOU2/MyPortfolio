@@ -704,6 +704,28 @@ EN['Livré avec le portfolio'] = 'Shipped with the portfolio';
 
 EN['Veille'] = 'Sleep';
 EN['Réveiller la session'] = 'Wake the session';
+/* --- photo 3D --- */
+EN['Photo 3D'] = '3D photo';
+EN['Aperçu 3D de la photo'] = '3D preview of the photo';
+EN['Importez une photo : sa lumière devient du relief, en 3D.'] = 'Import a photo: its light becomes relief, in 3D.';
+EN['Importer une photo'] = 'Import a photo';
+EN['Conversion…'] = 'Converting…';
+EN['Relief'] = 'Relief';
+EN['Rotation auto'] = 'Auto rotation';
+EN['Rotation arrêtée'] = 'Rotation stopped';
+EN['Rotation automatique'] = 'Automatic rotation';
+EN['Vue de départ'] = 'Starting view';
+EN['Télécharger la 3D'] = 'Download the 3D';
+EN['Photo convertie en 3D'] = 'Photo converted to 3D';
+EN['Faites glisser pour tourner le relief.'] = 'Drag to rotate the relief.';
+EN['Choisissez une image (PNG, JPEG, WebP).'] = 'Choose an image (PNG, JPEG, WebP).';
+EN['Cette image ne peut pas être lue.'] = 'This image cannot be read.';
+EN['Rien à télécharger'] = 'Nothing to download';
+EN['Importez d’abord une photo.'] = 'Import a photo first.';
+EN['Modèle 3D téléchargé'] = '3D model downloaded';
+EN['{n} sommets, {f} facettes — fichier OBJ avec les couleurs.'] = '{n} vertices, {f} faces — OBJ file with colours.';
+EN['{n} sommets · {f} facettes · glissez pour tourner, molette non requise.'] = '{n} vertices · {f} faces · drag to rotate, no wheel needed.';
+EN['La photo reste sur votre appareil : rien n’est envoyé au serveur.'] = 'The photo stays on your device: nothing is sent to the server.';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
