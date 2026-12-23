@@ -1339,6 +1339,36 @@ try {
     log('  ✗ assistant non ouvert');
   }
 
+  /* suspendre : l'écran de veille doit vraiment s'afficher (il plantait :
+     `t` était un Date appelé comme une fonction) puis se réveiller au clic */
+  {
+    const systemBtn = $('.panel-btn.system-btn');
+    click(systemBtn);
+    await wait(140);
+    const sleepRow = [...doc.querySelectorAll('.menu-system .drop-row')].find((r) =>
+      /Suspendre/.test(r.textContent)
+    );
+    check(!!sleepRow, 'menu du panneau : entrée « Suspendre »');
+    if (sleepRow) {
+      click(sleepRow);
+      await wait(220);
+      const sleepScreen = $('.power-screen.sleep');
+      check(!!sleepScreen, 'suspendre : écran de veille affiché');
+      check(
+        !!sleepScreen && /Veille/.test(sleepScreen.textContent) && /\d{2}:\d{2}/.test(sleepScreen.textContent),
+        'écran de veille : titre et heure réelle'
+      );
+      if (sleepScreen) {
+        click(sleepScreen);
+        await wait(220);
+        check(!$('.power-screen.sleep'), 'un clic réveille la session');
+      }
+    } else {
+      click(systemBtn);
+      await wait(80);
+    }
+  }
+
   log('\n12b. Panneaux et tiroirs');
   check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
   check(

@@ -702,6 +702,8 @@ EN['{n} certificat(s) — dont {b} livré(s) avec le portfolio, visible(s) par t
   '{n} certificate(s) — {b} shipped with the portfolio, visible to every visitor.';
 EN['Livré avec le portfolio'] = 'Shipped with the portfolio';
 
+EN['Veille'] = 'Sleep';
+EN['Réveiller la session'] = 'Wake the session';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
