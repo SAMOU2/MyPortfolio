@@ -568,9 +568,9 @@ try {
     'phrase d’accueil : pas de pastille ni de bulle, texte posé sur le fond'
   );
   check(
-    /\.intro \{[\s\S]{0,260}?top: 50%/.test(introCssEarly) &&
-      /\.intro p \{[\s\S]{0,200}?text-align: center/.test(introCssEarly),
-    'phrase d’accueil : centrée, texte blanc (comme la maquette)'
+    /\.intro \{[\s\S]{0,300}?top: calc\(var\(--panel-top\) \+ 28px\)/.test(introCssEarly) &&
+      /\.intro p \{[\s\S]{0,220}?text-align: center/.test(introCssEarly),
+    'phrase d’accueil : en haut du bureau, centrée en largeur'
   );
   /* la phrase s'évapore lettre par lettre */
   check(
