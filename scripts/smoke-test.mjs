@@ -6,6 +6,7 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
+import { heightField, meshFromField, objFromMesh } from '../src/os/photo3d.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -1387,6 +1388,36 @@ try {
     );
     const contactSrc = fs.readFileSync('src/apps/Contact.jsx', 'utf8');
     check(/noValidate/.test(contactSrc), 'contact : messages d’erreur du site, pas ceux du navigateur');
+  }
+
+  /* Photo 3D : import d'une photo, relief calculé, export OBJ réel */
+  {
+    check(!!$('.win.app-photo3d'), 'Photo 3D ouverte');
+    const p3 = $('.win.app-photo3d');
+    check(!!p3.querySelector('.p3d-canvas') && !!p3.querySelector('input[type="file"]'), 'Photo 3D : aperçu et import');
+    check(!!p3.querySelector('.p3d-dl'), 'Photo 3D : bouton de téléchargement');
+    check(
+      certIcons.indexOf('Photo 3D') === certIcons.indexOf('Contact') + 1,
+      'icône « Photo 3D » juste sous « Contact » sur le bureau'
+    );
+    /* générateur pur : une image 4×4 → un vrai OBJ */
+    const w = 4, h = 4;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) {
+      data[i * 4] = 40 + i * 10; data[i * 4 + 1] = 90; data[i * 4 + 2] = 120; data[i * 4 + 3] = 255;
+    }
+    const field = heightField({ data, width: w, height: h }, 4);
+    const mesh = meshFromField(field);
+    const obj = objFromMesh(mesh);
+    const lines = obj.split('\n');
+    const vs = lines.filter((l) => l.startsWith('v '));
+    const fs = lines.filter((l) => l.startsWith('f '));
+    check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : sommets colorés (OBJ v x y z r g b)');
+    check(fs.length === 9, 'Photo 3D : facettes quads calculées');
+    check(
+      field.h[0] >= 0 && field.h[0] <= 1 && field.h[0] !== field.h[15],
+      'Photo 3D : la luminance devient la hauteur'
+    );
   }
 
   log('\n12b. Panneaux et tiroirs');
