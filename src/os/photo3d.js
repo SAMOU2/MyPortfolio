@@ -8,7 +8,7 @@
    Aucune bibliothèque : ni three.js, ni WebGL — seulement des maths.
    ========================================================================== */
 
-export const GRID_MAX = 120; // sommets par côté au maximum (poids du fichier)
+export const GRID_MAX = 84; // sommets par côté au maximum (poids du fichier)
 export const DEPTH = 0.42; // profondeur maximale du relief (fraction de la largeur)
 
 /* luminance perçue (0 → 1), pondération Rec. 601 */
