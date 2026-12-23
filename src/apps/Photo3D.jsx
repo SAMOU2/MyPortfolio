@@ -44,45 +44,95 @@ const scaleM = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0
 const translateZ = (z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
 
 /* ------------------------------ shaders -------------------------------- */
-const VERT = `
-attribute vec3 aPos;
-attribute vec2 aUV;
-attribute vec3 aNrm;
-uniform mat4 uMVP;
-uniform mat3 uRot;
-uniform float uDepth;
-varying vec2 vUV;
-varying float vLit;
-varying float vSpec;
-void main() {
-  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);
-  vUV = aUV;
-  vec3 n = normalize(uRot * aNrm);
-  vec3 L = normalize(vec3(-0.45, 0.65, 0.85));
-  vec3 V = vec3(0.0, 0.0, 1.0);
-  vLit = clamp(dot(n, L), 0.0, 1.0);
-  /* léger reflet : la surface se lit comme un relief verni */
-  vSpec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 26.0);
-}`;
+/* sources en ASCII pur : certains pilotes refusent les accents dans un shader */
+const VERT = [
+  'attribute vec3 aPos;',
+  'attribute vec2 aUV;',
+  'attribute vec3 aNrm;',
+  'uniform mat4 uMVP;',
+  'uniform mat3 uRot;',
+  'uniform float uDepth;',
+  'varying vec2 vUV;',
+  'varying float vLit;',
+  'varying float vSpec;',
+  'void main() {',
+  '  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
+  '  vUV = aUV;',
+  '  vec3 n = normalize(uRot * aNrm);',
+  '  vec3 L = normalize(vec3(-0.45, 0.65, 0.85));',
+  '  vec3 V = vec3(0.0, 0.0, 1.0);',
+  '  vLit = clamp(dot(n, L), 0.0, 1.0);',
+  '  vSpec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 26.0);',
+  '}'
+].join('\n');
 
-const FRAG = `
-precision mediump float;
-uniform sampler2D uTex;
-varying vec2 vUV;
-varying float vLit;
-varying float vSpec;
-void main() {
-  vec4 c = texture2D(uTex, vUV);
-  /* la photo reste lisible : lumière douce + reflet discret */
-  vec3 col = c.rgb * (0.72 + 0.46 * vLit) + vec3(vSpec * 0.30);
-  gl_FragColor = vec4(col, 1.0);
-}`;
+const FRAG = [
+  'precision mediump float;',
+  'uniform sampler2D uTex;',
+  'varying vec2 vUV;',
+  'varying float vLit;',
+  'varying float vSpec;',
+  'void main() {',
+  '  vec4 c = texture2D(uTex, vUV);',
+  '  vec3 col = c.rgb * (0.72 + 0.46 * vLit) + vec3(vSpec * 0.30);',
+  '  gl_FragColor = vec4(col, 1.0);',
+  '}'
+].join('\n');
 
-const compile = (gl, type, source) => {
-  const sh = gl.createShader(type);
-  gl.shaderSource(sh, source);
-  gl.compileShader(sh);
-  return sh;
+/* version de secours, encore plus simple : texture + relief, sans eclairage */
+const VERT_SIMPLE = [
+  'attribute vec3 aPos;',
+  'attribute vec2 aUV;',
+  'uniform mat4 uMVP;',
+  'uniform float uDepth;',
+  'varying vec2 vUV;',
+  'void main() {',
+  '  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
+  '  vUV = aUV;',
+  '}'
+].join('\n');
+
+const FRAG_SIMPLE = [
+  'precision mediump float;',
+  'uniform sampler2D uTex;',
+  'varying vec2 vUV;',
+  'void main() {',
+  '  gl_FragColor = vec4(texture2D(uTex, vUV).rgb * 0.95, 1.0);',
+  '}'
+].join('\n');
+
+/* compile + link, en gardant le journal pour pouvoir l'afficher si ca casse */
+const buildProgram = (gl) => {
+  const make = (type, source) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      return { shader: null, log: String(gl.getShaderInfoLog(sh) || 'shader refuse') };
+    }
+    return { shader: sh, log: '' };
+  };
+  const link = (vsrc, fsrc) => {
+    const vs = make(gl.VERTEX_SHADER, vsrc);
+    if (!vs.shader) return { prog: null, log: 'vertex: ' + vs.log };
+    const fs = make(gl.FRAGMENT_SHADER, fsrc);
+    if (!fs.shader) return { prog: null, log: 'fragment: ' + fs.log };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs.shader);
+    gl.attachShader(prog, fs.shader);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      return { prog: null, log: 'link: ' + String(gl.getProgramInfoLog(prog) || '') };
+    }
+    return { prog: prog, log: '' };
+  };
+  /* on essaie la version complète (éclairage), puis une version simple :
+     l'essentiel est de toujours voir le relief */
+  const full = link(VERT, FRAG);
+  if (full.prog) return { prog: full.prog, log: '', simple: false };
+  const basic = link(VERT_SIMPLE, FRAG_SIMPLE);
+  if (basic.prog) return { prog: basic.prog, log: full.log, simple: true };
+  return { prog: null, log: basic.log || full.log };
 };
 
 export default function Photo3D({ win }) {
@@ -104,7 +154,7 @@ export default function Photo3D({ win }) {
   const [depth, setDepth] = useState(START.depth);
   const [spin, setSpin] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [noGL, setNoGL] = useState(false);
+  const [glError, setGlError] = useState('');
 
   useEffect(() => {
     os.setWindowTitle(win.id, t('Photo 3D'));
@@ -128,20 +178,21 @@ export default function Photo3D({ win }) {
       gl = null;
     }
     if (!gl) {
-      setNoGL(true);
+      setGlError('WebGL indisponible');
       return undefined;
     }
-    setNoGL(false);
-
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
+    setGlError('');
+    const built = buildProgram(gl);
+    if (!built.prog) {
+      setGlError(built.log);
+      return undefined;
+    }
+    const prog = built.prog;
     gl.useProgram(prog);
 
     const aPos = gl.getAttribLocation(prog, 'aPos');
     const aUV = gl.getAttribLocation(prog, 'aUV');
-    const aNrm = gl.getAttribLocation(prog, 'aNrm');
+    const aNrm = gl.getAttribLocation(prog, 'aNrm'); // -1 en mode simplifié
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
@@ -166,6 +217,7 @@ export default function Photo3D({ win }) {
         posBuf,
         uvBuf,
         nrmBuf,
+        idxBuf,
         count: mesh.indices.length,
         type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
       };
@@ -215,16 +267,20 @@ export default function Photo3D({ win }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvBuf);
       gl.enableVertexAttribArray(aUV);
       gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
-      gl.enableVertexAttribArray(aNrm);
-      gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+      if (aNrm >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
+        gl.enableVertexAttribArray(aNrm);
+        gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+      }
 
       gl.uniformMatrix4fv(uMVP, false, mvp);
-      gl.uniformMatrix3fv(
-        uRot,
-        false,
-        new Float32Array([rot[0], rot[1], rot[2], rot[4], rot[5], rot[6], rot[8], rot[9], rot[10]])
-      );
+      if (uRot) {
+        gl.uniformMatrix3fv(
+          uRot,
+          false,
+          new Float32Array([rot[0], rot[1], rot[2], rot[4], rot[5], rot[6], rot[8], rot[9], rot[10]])
+        );
+      }
       gl.uniform1f(uDepth, v.depth);
       if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
 
@@ -377,9 +433,14 @@ export default function Photo3D({ win }) {
         role="img"
       />
 
-      {noGL && (
+      {glError && src && (
+        <img className="p3d-flat" src={src} alt={t('Photo d’origine')} />
+      )}
+
+      {glError && (
         <p className="p3d-nogl">
-          {t('Ce navigateur n’affiche pas la 3D. Le modèle OBJ reste téléchargeable.')}
+          {t('La 3D ne s’affiche pas sur ce navigateur. Le modèle OBJ reste téléchargeable.')}{' '}
+          <span className="p3d-gl-log">{glError}</span>
         </p>
       )}
 

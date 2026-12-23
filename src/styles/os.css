@@ -3304,6 +3304,14 @@ html {
 }
 /* navigateur sans WebGL : on le dit, sans casser l'application */
 .p3d-nogl { margin: 0; font-size: 11px; color: #e0b060; }
+.p3d-gl-log { color: #8b98a0; font-family: var(--mono, monospace); font-size: 10px; }
+/* sans WebGL : la photo reste visible, inclinée, au lieu d'un écran noir */
+.p3d-flat {
+  position: absolute; inset: 12px; margin: auto; max-width: 86%; max-height: 86%;
+  border-radius: 8px; object-fit: contain; pointer-events: none;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  transform: perspective(900px) rotateY(-13deg) rotateX(-7deg);
+}
 .p3d-canvas:active { cursor: grabbing; }
 .p3d-empty {
   position: absolute; inset: 12px 12px auto 12px; height: calc(100% - 96px);
