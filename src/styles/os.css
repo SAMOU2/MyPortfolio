@@ -1169,7 +1169,14 @@ kbd {
   border-radius: 8px;
   color: #fff;
 }
-.dicon:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.08); }
+/* aucun carré derrière le nom : le survol ne fait que souligner la tuile */
+.dicon:hover, .dicon:focus-visible { background: none; border-color: transparent; outline: none; }
+.dicon:hover .dicon-tile,
+.dicon:focus-visible .dicon-tile {
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.dicon-label { background: none; border: 0; box-shadow: none; }
 .dicon.sel { background: rgba(34, 211, 238, 0.18); border-color: rgba(34, 211, 238, 0.45); }
 .dicon-tile {
   width: 46px;

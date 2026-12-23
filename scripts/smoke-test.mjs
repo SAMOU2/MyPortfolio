@@ -1369,6 +1369,13 @@ try {
     }
   }
 
+  /* icônes du bureau : aucun carré derrière le nom au survol */
+  check(
+    /\.dicon:hover[^}]*background: none/.test(fs.readFileSync('src/styles/os.css', 'utf8')) &&
+      /\.dicon-label \{[^}]*background: none/.test(fs.readFileSync('src/styles/os.css', 'utf8')),
+    'icônes du bureau : pas de carré derrière le nom'
+  );
+
   log('\n12b. Panneaux et tiroirs');
   check(!!$('.tray-pill'), 'barre d’état groupée en une pastille (façon panneau KDE)');
   check(
