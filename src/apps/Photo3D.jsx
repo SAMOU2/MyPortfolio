@@ -17,6 +17,8 @@ export default function Photo3D({ win }) {
   const fileRef = useRef(null);
   const frame = useRef(0);
   const drag = useRef(null);
+  const quadColors = useRef(null);
+  const dirty = useRef(true);
 
   const [mesh, setMesh] = useState(null);
   const [name, setName] = useState('');
@@ -37,7 +39,7 @@ export default function Photo3D({ win }) {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.scale(dpr, dpr);
@@ -75,6 +77,19 @@ export default function Photo3D({ win }) {
         pts[k * 3 + 1] = py;
         pts[k * 3 + 2] = pz;
       }
+      /* couleurs de facette calculées une seule fois par maillage
+         (10 000 chaînes rgb par image coûtaient cher en mémoire) */
+      if (!quadColors.current || quadColors.current.cols !== cols) {
+        const list = new Array((cols - 1) * (rows - 1));
+        for (let j = 0; j < rows - 1; j += 1) {
+          for (let i = 0; i < cols - 1; i += 1) {
+            const k = (j * cols + i) * 3;
+            list[j * (cols - 1) + i] = `rgb(${colors[k]},${colors[k + 1]},${colors[k + 2]})`;
+          }
+        }
+        quadColors.current = { cols, list };
+      }
+
       /* facettes triées de la plus lointaine à la plus proche */
       const quads = [];
       for (let j = 0; j < rows - 1; j += 1) {
@@ -88,34 +103,49 @@ export default function Photo3D({ win }) {
       }
       quads.sort((p, q) => q[4] - p[4]);
 
+      /* profondeur : un seul dégradé posé par-dessus, au lieu d'un calcul
+         de teinte par facette (bien plus léger) */
       for (const [a, b, c, d] of quads) {
-        const k = a * 3;
-        const shade = 0.62 + 0.38 * (1 - Math.min(1, Math.max(0, (pts[k + 2] + 0.5) / 1.4)));
-        const fill = `rgb(${Math.round(colors[k] * shade)},${Math.round(
-          colors[k + 1] * shade
-        )},${Math.round(colors[k + 2] * shade)})`;
-        ctx.fillStyle = fill;
+        /* chaque facette est très légèrement agrandie : les quatre coins se
+           recouvrent, donc plus aucun trou en pointillés entre elles */
+        const gx = (pts[a * 3] + pts[b * 3] + pts[c * 3] + pts[d * 3]) / 4;
+        const gy = (pts[a * 3 + 1] + pts[b * 3 + 1] + pts[c * 3 + 1] + pts[d * 3 + 1]) / 4;
+        const grow = (x, y) => [x + (x - gx) * 0.02, y + (y - gy) * 0.02];
+        const qi = Math.floor(a / cols) * (cols - 1) + (a % cols);
+        ctx.fillStyle = quadColors.current.list[qi];
         ctx.beginPath();
-        ctx.moveTo(pts[a * 3], pts[a * 3 + 1]);
-        ctx.lineTo(pts[b * 3], pts[b * 3 + 1]);
-        ctx.lineTo(pts[d * 3], pts[d * 3 + 1]);
-        ctx.lineTo(pts[c * 3], pts[c * 3 + 1]);
+        const P1 = grow(pts[a * 3], pts[a * 3 + 1]);
+        const P2 = grow(pts[b * 3], pts[b * 3 + 1]);
+        const P3 = grow(pts[d * 3], pts[d * 3 + 1]);
+        const P4 = grow(pts[c * 3], pts[c * 3 + 1]);
+        ctx.moveTo(P1[0], P1[1]);
+        ctx.lineTo(P2[0], P2[1]);
+        ctx.lineTo(P3[0], P3[1]);
+        ctx.lineTo(P4[0], P4[1]);
         ctx.closePath();
         ctx.fill();
-        /* un contour de la même couleur ferme les coutures entre facettes
-           (sinon la grille apparaît en pointillés) */
-        ctx.strokeStyle = fill;
-        ctx.lineWidth = 1;
-        ctx.lineJoin = 'round';
-        ctx.stroke();
       }
+
+      /* voile de profondeur : sombre sur les bords, clair au centre */
+      const veil = ctx.createRadialGradient(cx, cy, scale * 0.15, cx, cy, scale * 0.95);
+      veil.addColorStop(0, 'rgba(255,255,255,0.05)');
+      veil.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, W, H);
     };
 
-    const loop = () => {
-      if (spin) angle += 0.006;
-      draw();
+    /* pas de boucle à 60 im/s inutile : on ne redessine que si la scène bouge */
+    let last = 0;
+    const loop = (now) => {
       raf = requestAnimationFrame(loop);
+      if (!spin && !dirty.current) return;
+      if (now - last < 33) return; // ~30 images par seconde
+      last = now;
+      if (spin) angle += 0.01;
+      dirty.current = false;
+      draw();
     };
+    dirty.current = true;
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [mesh, yaw, pitch, depth, spin]);
