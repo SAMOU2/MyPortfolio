@@ -3297,26 +3297,20 @@ html {
 
 /* ---------------------------------------------------------------- PHOTO 3D */
 .p3d { position: relative; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 12px; }
+/* la scène : les deux canevas (carte graphique et repli) sont superposés */
+.p3d-stage {
+  position: relative; flex: 1 1 auto; min-height: 180px; border-radius: 10px;
+  overflow: hidden; background: #070b0f; border: 1px solid rgba(255, 255, 255, 0.08);
+}
 .p3d-canvas {
-  display: block; width: 100%; flex: 1 1 auto; min-height: 180px;
-  border-radius: 10px; cursor: grab; background: #070d12;
-  border: 1px solid rgba(255, 255, 255, 0.08); touch-action: none;
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  cursor: grab; background: transparent; touch-action: none;
 }
-/* navigateur sans WebGL : on le dit, sans casser l'application */
-.p3d-nogl { margin: 0; font-size: 11px; color: #e0b060; }
-.p3d-gl-log { color: #8b98a0; font-family: var(--mono, monospace); font-size: 10px; }
-/* sans WebGL : la photo reste visible, inclinée, au lieu d'un écran noir */
-.p3d-flat {
-  position: absolute; inset: 12px; margin: auto; max-width: 86%; max-height: 86%;
-  border-radius: 8px; object-fit: contain; pointer-events: none;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
-  transform: perspective(900px) rotateY(-13deg) rotateX(-7deg);
-}
+.p3d-canvas.off { visibility: hidden; }
 .p3d-canvas:active { cursor: grabbing; }
 .p3d-empty {
-  position: absolute; inset: 12px 12px auto 12px; height: calc(100% - 96px);
-  display: grid; place-items: center; gap: 10px; text-align: center;
-  color: #8ea3ab; font-size: 12px; pointer-events: none;
+  position: absolute; inset: 0; display: grid; place-items: center; gap: 10px;
+  text-align: center; color: #8ea3ab; font-size: 12px; pointer-events: none;
 }
 .p3d-empty .ico { width: 40px; height: 40px; color: #4a6672; }
 .p3d-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

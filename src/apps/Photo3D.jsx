@@ -2,46 +2,31 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { useLang } from '../os/i18n.js';
-import { GRID_MAX, DEPTH, heightField, meshFromField, objFromMesh } from '../os/photo3d.js';
+import {
+  GRID_MAX,
+  DEPTH,
+  camera,
+  heightField,
+  meshFromField,
+  objFromMesh,
+  renderRelief
+} from '../os/photo3d.js';
 
-/* Photo 3D : on importe une photo, sa lumière devient un relief, la carte
-   graphique le dessine en une seule fois (texture + maillage) — donc une image
-   lisse et nette, pas une mosaïque de facettes. « Télécharger » donne le vrai
-   modèle OBJ, couleurs comprises. */
-const TEX_MAX = 1024; // taille maximale de la texture envoyée à la carte
-const CAM_DIST = 2.6;
-const FOV = (40 * Math.PI) / 180;
+/* Photo 3D : on importe une photo, sa lumière devient un relief, et on la fait
+   tourner à la souris. « Télécharger » donne le vrai modèle OBJ, couleurs
+   comprises.
+
+   Le rendu passe d'abord par la carte graphique (WebGL) : un seul appel de
+   dessin, donc aucune couture entre les facettes. Si le pilote refuse de
+   dessiner — on le vérifie en relisant les pixels — la même scène est rendue
+   en JavaScript (src/os/photo3d.js) : l'application montre toujours la photo. */
+const TEX_MAX = 1024; // taille maximale de la texture
+const CPU_MAX = 620; // largeur maximale du rendu logiciel
 const START = { yaw: -0.18, pitch: -0.16, depth: DEPTH };
-
-/* ------------------------- petites matrices 4×4 ------------------------- */
-const perspective = (fovy, aspect, near, far) => {
-  const f = 1 / Math.tan(fovy / 2);
-  const nf = 1 / (near - far);
-  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
-};
-const mul = (a, b) => {
-  const o = new Float32Array(16);
-  for (let c = 0; c < 4; c += 1) {
-    for (let r = 0; r < 4; r += 1) {
-      let s = 0;
-      for (let k = 0; k < 4; k += 1) s += a[k * 4 + r] * b[c * 4 + k];
-      o[c * 4 + r] = s;
-    }
-  }
-  return o;
-};
-const rotY = (a) => {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
-};
-const rotX = (a) => {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]);
-};
-const scaleM = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
-const translateZ = (z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
+const CLEAR = [7, 11, 15]; // couleur de fond du canevas
+/* rotation automatique : un balancement de ±20° qui montre le relief sans
+   jamais présenter la photo de profil (où elle disparaîtrait) */
+const sway = (t) => Math.sin(t) * 0.35;
 
 /* ------------------------------ shaders -------------------------------- */
 /* sources en ASCII pur : certains pilotes refusent les accents dans un shader */
@@ -79,29 +64,6 @@ const FRAG = [
   '}'
 ].join('\n');
 
-/* version de secours, encore plus simple : texture + relief, sans eclairage */
-const VERT_SIMPLE = [
-  'attribute vec3 aPos;',
-  'attribute vec2 aUV;',
-  'uniform mat4 uMVP;',
-  'uniform float uDepth;',
-  'varying vec2 vUV;',
-  'void main() {',
-  '  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
-  '  vUV = aUV;',
-  '}'
-].join('\n');
-
-const FRAG_SIMPLE = [
-  'precision mediump float;',
-  'uniform sampler2D uTex;',
-  'varying vec2 vUV;',
-  'void main() {',
-  '  gl_FragColor = vec4(texture2D(uTex, vUV).rgb * 0.95, 1.0);',
-  '}'
-].join('\n');
-
-/* compile + link, en gardant le journal pour pouvoir l'afficher si ca casse */
 const buildProgram = (gl) => {
   const make = (type, source) => {
     const sh = gl.createShader(type);
@@ -112,40 +74,33 @@ const buildProgram = (gl) => {
     }
     return { shader: sh, log: '' };
   };
-  const link = (vsrc, fsrc) => {
-    const vs = make(gl.VERTEX_SHADER, vsrc);
-    if (!vs.shader) return { prog: null, log: 'vertex: ' + vs.log };
-    const fs = make(gl.FRAGMENT_SHADER, fsrc);
-    if (!fs.shader) return { prog: null, log: 'fragment: ' + fs.log };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs.shader);
-    gl.attachShader(prog, fs.shader);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      return { prog: null, log: 'link: ' + String(gl.getProgramInfoLog(prog) || '') };
-    }
-    return { prog: prog, log: '' };
-  };
-  /* on essaie la version complète (éclairage), puis une version simple :
-     l'essentiel est de toujours voir le relief */
-  const full = link(VERT, FRAG);
-  if (full.prog) return { prog: full.prog, log: '', simple: false };
-  const basic = link(VERT_SIMPLE, FRAG_SIMPLE);
-  if (basic.prog) return { prog: basic.prog, log: full.log, simple: true };
-  return { prog: null, log: basic.log || full.log };
+  const vs = make(gl.VERTEX_SHADER, VERT);
+  if (!vs.shader) return { prog: null, log: vs.log };
+  const fs = make(gl.FRAGMENT_SHADER, FRAG);
+  if (!fs.shader) return { prog: null, log: fs.log };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs.shader);
+  gl.attachShader(prog, fs.shader);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    return { prog: null, log: String(gl.getProgramInfoLog(prog) || 'link') };
+  }
+  return { prog, log: '' };
 };
 
 export default function Photo3D({ win }) {
   const os = useOS();
   const { t } = useLang();
-  const canvasRef = useRef(null);
+  const glCanvasRef = useRef(null);
+  const cpuCanvasRef = useRef(null);
   const fileRef = useRef(null);
   const drag = useRef(null);
   const view = useRef({ yaw: START.yaw, pitch: START.pitch, depth: START.depth, spin: true });
   const phase = useRef(0); // rotation automatique (sans re-rendu React)
   const dirty = useRef(true);
 
-  const [mesh, setMesh] = useState(null);
+  const [mesh, setMesh] = useState(null); // maillage fin (affichage + OBJ)
+  const [cpuMesh, setCpuMesh] = useState(null); // maillage allégé (rendu logiciel)
   const [tex, setTex] = useState(null);
   const [name, setName] = useState('');
   const [src, setSrc] = useState('');
@@ -154,7 +109,7 @@ export default function Photo3D({ win }) {
   const [depth, setDepth] = useState(START.depth);
   const [spin, setSpin] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [glError, setGlError] = useState('');
+  const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
 
   useEffect(() => {
     os.setWindowTitle(win.id, t('Photo 3D'));
@@ -169,7 +124,8 @@ export default function Photo3D({ win }) {
 
   /* ----------------------------- rendu WebGL ----------------------------- */
   useEffect(() => {
-    const canvas = canvasRef.current;
+    if (cpu) return undefined;
+    const canvas = glCanvasRef.current;
     if (!canvas) return undefined;
     let gl = null;
     try {
@@ -178,13 +134,13 @@ export default function Photo3D({ win }) {
       gl = null;
     }
     if (!gl) {
-      setGlError('WebGL indisponible');
+      setCpu(true); // pas de carte graphique : on rendra en JavaScript
       return undefined;
     }
-    setGlError('');
+
     const built = buildProgram(gl);
     if (!built.prog) {
-      setGlError(built.log);
+      setCpu(true);
       return undefined;
     }
     const prog = built.prog;
@@ -192,24 +148,28 @@ export default function Photo3D({ win }) {
 
     const aPos = gl.getAttribLocation(prog, 'aPos');
     const aUV = gl.getAttribLocation(prog, 'aUV');
-    const aNrm = gl.getAttribLocation(prog, 'aNrm'); // -1 en mode simplifié
+    const aNrm = gl.getAttribLocation(prog, 'aNrm');
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
     const uTex = gl.getUniformLocation(prog, 'uTex');
+    if (aPos < 0 || aUV < 0) {
+      setCpu(true);
+      return undefined;
+    }
 
-    /* maillage : trois tampons + un tampon d'indices, téléversés une fois */
+    /* maillage : trois tampons de sommets et le tampon d'indices */
     let buffers = null;
     if (mesh) {
-      const posBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-      const uvBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.uvs, gl.STATIC_DRAW);
-      const nrmBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+      const make = (data) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        return b;
+      };
+      const posBuf = make(mesh.vertices);
+      const uvBuf = make(mesh.uvs);
+      const nrmBuf = make(mesh.normals);
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -223,7 +183,7 @@ export default function Photo3D({ win }) {
       };
     }
 
-    /* texture : la photo elle-même, en pleine résolution (≤ 1024 px) */
+    /* texture : la photo elle-même (≤ 1024 px) */
     let texture = null;
     if (tex) {
       texture = gl.createTexture();
@@ -240,7 +200,7 @@ export default function Photo3D({ win }) {
 
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    gl.clearColor(0.027, 0.043, 0.059, 1);
+    gl.clearColor(CLEAR[0] / 255, CLEAR[1] / 255, CLEAR[2] / 255, 1);
 
     const draw = () => {
       const w = canvas.width || 1;
@@ -250,15 +210,7 @@ export default function Photo3D({ win }) {
       if (!buffers) return;
 
       const v = view.current;
-      const aspect = w / h;
-      const visH = 2 * CAM_DIST * Math.tan(FOV / 2);
-      const visW = visH * aspect;
-      const s = Math.min(visW * 0.86, (visH * 0.84) / mesh.ratio);
-      const rot = mul(rotX(v.pitch), rotY(v.yaw + phase.current));
-      const mvp = mul(
-        perspective(FOV, aspect, 0.1, 20),
-        mul(translateZ(-CAM_DIST), mul(rot, scaleM(s)))
-      );
+      const { mvp, rot } = camera(w / h, v.yaw + sway(phase.current), v.pitch, mesh.ratio);
 
       gl.useProgram(prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
@@ -288,7 +240,44 @@ export default function Photo3D({ win }) {
       gl.drawElements(gl.TRIANGLES, buffers.count, buffers.type, 0);
     };
 
-    /* taille du dessin = taille réelle à l'écran (net sur écran dense) */
+    /* vérification : si la carte graphique n'a rien écrit, on passe au
+       rendu logiciel plutôt que de laisser un rectangle noir */
+    let checked = false;
+    const verify = () => {
+      if (checked || !buffers) return;
+      checked = true;
+      const w = canvas.width || 0;
+      const h = canvas.height || 0;
+      if (w < 16 || h < 16) return;
+      try {
+        const size = 48;
+        const px = new Uint8Array(size * size * 4);
+        gl.readPixels(
+          Math.max(0, Math.floor(w / 2) - size / 2),
+          Math.max(0, Math.floor(h / 2) - size / 2),
+          size,
+          size,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          px
+        );
+        let drawn = false;
+        for (let i = 0; i < px.length; i += 4) {
+          if (
+            Math.abs(px[i] - CLEAR[0]) > 6 ||
+            Math.abs(px[i + 1] - CLEAR[1]) > 6 ||
+            Math.abs(px[i + 2] - CLEAR[2]) > 6
+          ) {
+            drawn = true;
+            break;
+          }
+        }
+        if (!drawn) setCpu(true);
+      } catch {
+        setCpu(true);
+      }
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
@@ -305,13 +294,16 @@ export default function Photo3D({ win }) {
     window.addEventListener('resize', resize);
 
     let raf = 0;
+    let frames = 0;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const v = view.current;
       if (!v.spin && !dirty.current) return; // rien ne bouge : aucun calcul
       dirty.current = false;
-      if (v.spin) phase.current += 0.006;
+      if (v.spin) phase.current += 0.012;
       draw();
+      frames += 1;
+      if (frames === 2) verify();
     };
     dirty.current = true;
     raf = requestAnimationFrame(loop);
@@ -329,7 +321,97 @@ export default function Photo3D({ win }) {
       if (texture) gl.deleteTexture(texture);
       gl.deleteProgram(prog);
     };
-  }, [mesh, tex]);
+  }, [mesh, tex, cpu]);
+
+  /* ---------------------- rendu logiciel (repli) ------------------------- */
+  useEffect(() => {
+    if (!cpu) return undefined;
+    const canvas = cpuCanvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    const photo = tex && tex.getContext ? tex.getContext('2d') : null;
+    let pixels = null;
+    if (photo && tex.width && tex.height) {
+      try {
+        pixels = photo.getImageData(0, 0, tex.width, tex.height);
+      } catch {
+        pixels = null;
+      }
+    }
+
+    const off = document.createElement('canvas');
+    const octx = off.getContext('2d');
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
+      const h = Math.max(1, Math.round((canvas.clientHeight || 400) * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      dirty.current = true;
+    };
+    resize();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    if (observer) observer.observe(canvas);
+    window.addEventListener('resize', resize);
+
+    const draw = () => {
+      const v = view.current;
+      const aspect = (canvas.clientWidth || 640) / (canvas.clientHeight || 400);
+      const w = Math.max(80, Math.min(CPU_MAX, Math.round(canvas.clientWidth || CPU_MAX)));
+      const h = Math.max(60, Math.round(w / aspect));
+      off.width = w;
+      off.height = h;
+      const data = renderRelief(cpuMesh, pixels, w, h, {
+        yaw: v.yaw + sway(phase.current),
+        pitch: v.pitch,
+        depth: v.depth
+      });
+      if (!octx || !octx.putImageData) return;
+      let image = null;
+      if (typeof ImageData === 'function') {
+        try {
+          image = new ImageData(data, w, h);
+        } catch {
+          image = null;
+        }
+      }
+      if (!image && octx.createImageData) {
+        image = octx.createImageData(w, h);
+        if (image && image.data) image.data.set(data);
+      }
+      if (!image || !image.data) return; // navigateur sans manipulation d'images
+      octx.putImageData(image, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
+    };
+
+    let raf = 0;
+    let last = 0;
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const v = view.current;
+      if (!v.spin && !dirty.current) return;
+      if (now - last < 70) return; // le rendu logiciel est plus lent : ~14 im/s
+      last = now;
+      dirty.current = false;
+      if (v.spin) phase.current += 0.05;
+      draw();
+    };
+    dirty.current = true;
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', resize);
+    };
+  }, [cpu, cpuMesh, tex]);
 
   /* ------------------------------ import ------------------------------- */
   const importPhoto = (file) => {
@@ -357,6 +439,8 @@ export default function Photo3D({ win }) {
       const data = tctx.getImageData(0, 0, cw, ch);
       const cols = Math.min(GRID_MAX, Math.max(48, Math.round(cw / 7)));
       setMesh(meshFromField(heightField(data, cols)));
+      /* maillage allégé, pour le rendu logiciel */
+      setCpuMesh(meshFromField(heightField(data, Math.min(96, cols))));
       setTex(texCanvas);
       try {
         setSrc(texCanvas.toDataURL('image/jpeg', 0.82));
@@ -422,34 +506,34 @@ export default function Photo3D({ win }) {
 
   return (
     <div className="p3d">
-      <canvas
-        ref={canvasRef}
-        className="p3d-canvas"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerLeave={onUp}
-        aria-label={t('Aperçu 3D de la photo')}
-        role="img"
-      />
-
-      {glError && src && (
-        <img className="p3d-flat" src={src} alt={t('Photo d’origine')} />
-      )}
-
-      {glError && (
-        <p className="p3d-nogl">
-          {t('La 3D ne s’affiche pas sur ce navigateur. Le modèle OBJ reste téléchargeable.')}{' '}
-          <span className="p3d-gl-log">{glError}</span>
-        </p>
-      )}
-
-      {!mesh && (
-        <div className="p3d-empty">
-          <Icon name="box" />
-          <p>{t('Importez une photo : sa lumière devient du relief, en 3D.')}</p>
-        </div>
-      )}
+      <div className="p3d-stage">
+        <canvas
+          ref={glCanvasRef}
+          className={'p3d-canvas' + (cpu ? ' off' : '')}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerLeave={onUp}
+          aria-label={t('Aperçu 3D de la photo')}
+          role="img"
+        />
+        <canvas
+          ref={cpuCanvasRef}
+          className={'p3d-canvas p3d-cpu' + (cpu ? '' : ' off')}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerLeave={onUp}
+          aria-label={t('Aperçu 3D de la photo')}
+          role="img"
+        />
+        {!mesh && (
+          <div className="p3d-empty">
+            <Icon name="box" />
+            <p>{t('Importez une photo : sa lumière devient du relief, en 3D.')}</p>
+          </div>
+        )}
+      </div>
 
       <div className="p3d-bar">
         {src && (
@@ -479,9 +563,9 @@ export default function Photo3D({ win }) {
           {t('Relief')}
           <input
             type="range"
-            min="0.05"
-            max="0.8"
-            step="0.01"
+            min="0.02"
+            max="0.35"
+            step="0.005"
             value={depth}
             onChange={(e) => setDepth(Number(e.target.value))}
           />

@@ -729,8 +729,6 @@ EN['La photo reste sur votre appareil : rien n’est envoyé au serveur.'] = 'Th
 EN['Photo d’origine'] = 'Source photo';
 EN['Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.'] =
   'The relief follows the light: bright areas stand out, dark ones sink in.';
-EN['La 3D ne s’affiche pas sur ce navigateur. Le modèle OBJ reste téléchargeable.'] =
-  '3D cannot be displayed in this browser. The OBJ model can still be downloaded.';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },
