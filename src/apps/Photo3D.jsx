@@ -2,153 +2,278 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../os/icons.jsx';
 import { useOS } from '../os/os.jsx';
 import { useLang } from '../os/i18n.js';
-import { GRID_MAX, heightField, meshFromField, objFromMesh, project } from '../os/photo3d.js';
+import { GRID_MAX, DEPTH, heightField, meshFromField, objFromMesh } from '../os/photo3d.js';
 
-/* Photo 3D : on importe une photo, elle devient un relief en trois dimensions
-   (sa luminance sert de hauteur), qu'on fait tourner à la souris — et qu'on
-   peut télécharger en vrai modèle OBJ, couleurs comprises. */
-const W = 960;
-const H = 560;
+/* Photo 3D : on importe une photo, sa lumière devient un relief, la carte
+   graphique le dessine en une seule fois (texture + maillage) — donc une image
+   lisse et nette, pas une mosaïque de facettes. « Télécharger » donne le vrai
+   modèle OBJ, couleurs comprises. */
+const TEX_MAX = 1024; // taille maximale de la texture envoyée à la carte
+const CAM_DIST = 2.6;
+const FOV = (40 * Math.PI) / 180;
+const START = { yaw: -0.18, pitch: -0.16, depth: DEPTH };
+
+/* ------------------------- petites matrices 4×4 ------------------------- */
+const perspective = (fovy, aspect, near, far) => {
+  const f = 1 / Math.tan(fovy / 2);
+  const nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+};
+const mul = (a, b) => {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c += 1) {
+    for (let r = 0; r < 4; r += 1) {
+      let s = 0;
+      for (let k = 0; k < 4; k += 1) s += a[k * 4 + r] * b[c * 4 + k];
+      o[c * 4 + r] = s;
+    }
+  }
+  return o;
+};
+const rotY = (a) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+};
+const rotX = (a) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]);
+};
+const scaleM = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
+const translateZ = (z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
+
+/* ------------------------------ shaders -------------------------------- */
+const VERT = `
+attribute vec3 aPos;
+attribute vec2 aUV;
+attribute vec3 aNrm;
+uniform mat4 uMVP;
+uniform mat3 uRot;
+uniform float uDepth;
+varying vec2 vUV;
+varying float vLit;
+varying float vSpec;
+void main() {
+  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);
+  vUV = aUV;
+  vec3 n = normalize(uRot * aNrm);
+  vec3 L = normalize(vec3(-0.45, 0.65, 0.85));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vLit = clamp(dot(n, L), 0.0, 1.0);
+  /* léger reflet : la surface se lit comme un relief verni */
+  vSpec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 26.0);
+}`;
+
+const FRAG = `
+precision mediump float;
+uniform sampler2D uTex;
+varying vec2 vUV;
+varying float vLit;
+varying float vSpec;
+void main() {
+  vec4 c = texture2D(uTex, vUV);
+  /* la photo reste lisible : lumière douce + reflet discret */
+  vec3 col = c.rgb * (0.72 + 0.46 * vLit) + vec3(vSpec * 0.30);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const compile = (gl, type, source) => {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, source);
+  gl.compileShader(sh);
+  return sh;
+};
 
 export default function Photo3D({ win }) {
   const os = useOS();
   const { t } = useLang();
   const canvasRef = useRef(null);
   const fileRef = useRef(null);
-  const frame = useRef(0);
   const drag = useRef(null);
-  const quadColors = useRef(null);
+  const view = useRef({ yaw: START.yaw, pitch: START.pitch, depth: START.depth, spin: true });
+  const phase = useRef(0); // rotation automatique (sans re-rendu React)
   const dirty = useRef(true);
 
   const [mesh, setMesh] = useState(null);
+  const [tex, setTex] = useState(null);
   const [name, setName] = useState('');
   const [src, setSrc] = useState('');
-  const [yaw, setYaw] = useState(-0.18);
-  const [pitch, setPitch] = useState(-0.16);
-  const [depth, setDepth] = useState(0.42);
+  const [yaw, setYaw] = useState(START.yaw);
+  const [pitch, setPitch] = useState(START.pitch);
+  const [depth, setDepth] = useState(START.depth);
   const [spin, setSpin] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [noGL, setNoGL] = useState(false);
 
   useEffect(() => {
     os.setWindowTitle(win.id, t('Photo 3D'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ---------------- rendu : peintre, du fond vers l'avant ---------------- */
+  /* l'état des réglages alimente la boucle de rendu sans la relancer */
+  useEffect(() => {
+    view.current = { yaw, pitch, depth, spin };
+    dirty.current = true;
+  }, [yaw, pitch, depth, spin]);
+
+  /* ----------------------------- rendu WebGL ----------------------------- */
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const ctx = canvas.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    ctx.scale(dpr, dpr);
+    let gl = null;
+    try {
+      gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true });
+    } catch {
+      gl = null;
+    }
+    if (!gl) {
+      setNoGL(true);
+      return undefined;
+    }
+    setNoGL(false);
 
-    let raf = 0;
-    let angle = yaw;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const aPos = gl.getAttribLocation(prog, 'aPos');
+    const aUV = gl.getAttribLocation(prog, 'aUV');
+    const aNrm = gl.getAttribLocation(prog, 'aNrm');
+    const uMVP = gl.getUniformLocation(prog, 'uMVP');
+    const uRot = gl.getUniformLocation(prog, 'uRot');
+    const uDepth = gl.getUniformLocation(prog, 'uDepth');
+    const uTex = gl.getUniformLocation(prog, 'uTex');
+
+    /* maillage : trois tampons + un tampon d'indices, téléversés une fois */
+    let buffers = null;
+    if (mesh) {
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+      const uvBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.uvs, gl.STATIC_DRAW);
+      const nrmBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+      const idxBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      buffers = {
+        posBuf,
+        uvBuf,
+        nrmBuf,
+        count: mesh.indices.length,
+        type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
+      };
+    }
+
+    /* texture : la photo elle-même, en pleine résolution (≤ 1024 px) */
+    let texture = null;
+    if (tex) {
+      texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(uTex, 0);
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(0.027, 0.043, 0.059, 1);
 
     const draw = () => {
-      ctx.clearRect(0, 0, W, H);
-      /* fond discret, pour que le relief se détache */
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#0a1218');
-      grad.addColorStop(1, '#070d12');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+      const w = canvas.width || 1;
+      const h = canvas.height || 1;
+      gl.viewport(0, 0, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (!buffers) return;
 
-      if (!mesh) return;
-      const { cols, rows, ratio, vertices, colors } = mesh;
-      const scale = Math.min(W * 0.62, (H * 0.78) / ratio);
-      const cx = W / 2;
-      const cy = H / 2;
-      const pts = new Float32Array(cols * rows * 3);
-      for (let k = 0; k < cols * rows; k += 1) {
-        const [px, py, pz] = project(
-          vertices[k * 3],
-          vertices[k * 3 + 1],
-          (vertices[k * 3 + 2] / 0.42) * depth,
-          angle,
-          pitch,
-          scale,
-          cx,
-          cy
-        );
-        pts[k * 3] = px;
-        pts[k * 3 + 1] = py;
-        pts[k * 3 + 2] = pz;
-      }
-      /* couleurs de facette calculées une seule fois par maillage
-         (10 000 chaînes rgb par image coûtaient cher en mémoire) */
-      if (!quadColors.current || quadColors.current.cols !== cols) {
-        const list = new Array((cols - 1) * (rows - 1));
-        for (let j = 0; j < rows - 1; j += 1) {
-          for (let i = 0; i < cols - 1; i += 1) {
-            const k = (j * cols + i) * 3;
-            list[j * (cols - 1) + i] = `rgb(${colors[k]},${colors[k + 1]},${colors[k + 2]})`;
-          }
-        }
-        quadColors.current = { cols, list };
-      }
+      const v = view.current;
+      const aspect = w / h;
+      const visH = 2 * CAM_DIST * Math.tan(FOV / 2);
+      const visW = visH * aspect;
+      const s = Math.min(visW * 0.86, (visH * 0.84) / mesh.ratio);
+      const rot = mul(rotX(v.pitch), rotY(v.yaw + phase.current));
+      const mvp = mul(
+        perspective(FOV, aspect, 0.1, 20),
+        mul(translateZ(-CAM_DIST), mul(rot, scaleM(s)))
+      );
 
-      /* facettes triées de la plus lointaine à la plus proche */
-      const quads = [];
-      for (let j = 0; j < rows - 1; j += 1) {
-        for (let i = 0; i < cols - 1; i += 1) {
-          const a = j * cols + i;
-          const b = a + 1;
-          const c = a + cols;
-          const d = c + 1;
-          quads.push([a, b, d, c, (pts[a * 3 + 2] + pts[b * 3 + 2] + pts[c * 3 + 2] + pts[d * 3 + 2]) / 4]);
-        }
-      }
-      quads.sort((p, q) => q[4] - p[4]);
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvBuf);
+      gl.enableVertexAttribArray(aUV);
+      gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
+      gl.enableVertexAttribArray(aNrm);
+      gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
 
-      /* profondeur : un seul dégradé posé par-dessus, au lieu d'un calcul
-         de teinte par facette (bien plus léger) */
-      for (const [a, b, c, d] of quads) {
-        /* chaque facette est très légèrement agrandie : les quatre coins se
-           recouvrent, donc plus aucun trou en pointillés entre elles */
-        const gx = (pts[a * 3] + pts[b * 3] + pts[c * 3] + pts[d * 3]) / 4;
-        const gy = (pts[a * 3 + 1] + pts[b * 3 + 1] + pts[c * 3 + 1] + pts[d * 3 + 1]) / 4;
-        const grow = (x, y) => [x + (x - gx) * 0.02, y + (y - gy) * 0.02];
-        const qi = Math.floor(a / cols) * (cols - 1) + (a % cols);
-        ctx.fillStyle = quadColors.current.list[qi];
-        ctx.beginPath();
-        const P1 = grow(pts[a * 3], pts[a * 3 + 1]);
-        const P2 = grow(pts[b * 3], pts[b * 3 + 1]);
-        const P3 = grow(pts[d * 3], pts[d * 3 + 1]);
-        const P4 = grow(pts[c * 3], pts[c * 3 + 1]);
-        ctx.moveTo(P1[0], P1[1]);
-        ctx.lineTo(P2[0], P2[1]);
-        ctx.lineTo(P3[0], P3[1]);
-        ctx.lineTo(P4[0], P4[1]);
-        ctx.closePath();
-        ctx.fill();
-      }
+      gl.uniformMatrix4fv(uMVP, false, mvp);
+      gl.uniformMatrix3fv(
+        uRot,
+        false,
+        new Float32Array([rot[0], rot[1], rot[2], rot[4], rot[5], rot[6], rot[8], rot[9], rot[10]])
+      );
+      gl.uniform1f(uDepth, v.depth);
+      if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
 
-      /* voile de profondeur : sombre sur les bords, clair au centre */
-      const veil = ctx.createRadialGradient(cx, cy, scale * 0.15, cx, cy, scale * 0.95);
-      veil.addColorStop(0, 'rgba(255,255,255,0.05)');
-      veil.addColorStop(1, 'rgba(0,0,0,0.42)');
-      ctx.fillStyle = veil;
-      ctx.fillRect(0, 0, W, H);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.idxBuf);
+      gl.drawElements(gl.TRIANGLES, buffers.count, buffers.type, 0);
     };
 
-    /* pas de boucle à 60 im/s inutile : on ne redessine que si la scène bouge */
-    let last = 0;
-    const loop = (now) => {
+    /* taille du dessin = taille réelle à l'écran (net sur écran dense) */
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
+      const h = Math.max(1, Math.round((canvas.clientHeight || 400) * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      dirty.current = true;
+    };
+    resize();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    if (observer) observer.observe(canvas);
+    window.addEventListener('resize', resize);
+
+    let raf = 0;
+    const loop = () => {
       raf = requestAnimationFrame(loop);
-      if (!spin && !dirty.current) return;
-      if (now - last < 33) return; // ~30 images par seconde
-      last = now;
-      if (spin) angle += 0.01;
+      const v = view.current;
+      if (!v.spin && !dirty.current) return; // rien ne bouge : aucun calcul
       dirty.current = false;
+      if (v.spin) phase.current += 0.006;
       draw();
     };
     dirty.current = true;
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [mesh, yaw, pitch, depth, spin]);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', resize);
+      if (buffers) {
+        gl.deleteBuffer(buffers.posBuf);
+        gl.deleteBuffer(buffers.uvBuf);
+        gl.deleteBuffer(buffers.nrmBuf);
+        gl.deleteBuffer(buffers.idxBuf);
+      }
+      if (texture) gl.deleteTexture(texture);
+      gl.deleteProgram(prog);
+    };
+  }, [mesh, tex]);
 
   /* ------------------------------ import ------------------------------- */
   const importPhoto = (file) => {
@@ -158,21 +283,30 @@ export default function Photo3D({ win }) {
       return;
     }
     setBusy(true);
-    /* la miniature de la photo d'origine aide à comprendre le relief */
-    const reader = new FileReader();
-    reader.onload = () => setSrc(String(reader.result || ''));
-    reader.readAsDataURL(file);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const cols = Math.min(GRID_MAX, Math.max(32, Math.round(img.width / 6)));
-      const small = document.createElement('canvas');
-      small.width = cols;
-      small.height = Math.max(2, Math.round((cols * img.height) / img.width));
-      const sctx = small.getContext('2d');
-      sctx.drawImage(img, 0, 0, small.width, small.height);
-      const data = sctx.getImageData(0, 0, small.width, small.height);
+      /* la photo est réduite à 1024 px : assez net à l'écran, et légère */
+      const k = Math.min(1, TEX_MAX / Math.max(img.width, img.height));
+      const cw = Math.max(2, Math.round(img.width * k));
+      const ch = Math.max(2, Math.round(img.height * k));
+      const texCanvas = document.createElement('canvas');
+      texCanvas.width = cw;
+      texCanvas.height = ch;
+      const tctx = texCanvas.getContext('2d');
+      tctx.imageSmoothingQuality = 'high';
+      tctx.drawImage(img, 0, 0, cw, ch);
+
+      /* le relief se calcule sur cette même image, aucun envoi au serveur */
+      const data = tctx.getImageData(0, 0, cw, ch);
+      const cols = Math.min(GRID_MAX, Math.max(48, Math.round(cw / 7)));
       setMesh(meshFromField(heightField(data, cols)));
+      setTex(texCanvas);
+      try {
+        setSrc(texCanvas.toDataURL('image/jpeg', 0.82));
+      } catch {
+        setSrc('');
+      }
       setName(file.name);
       URL.revokeObjectURL(url);
       setBusy(false);
@@ -192,12 +326,8 @@ export default function Photo3D({ win }) {
       os.toast(t('Rien à télécharger'), t('Importez d’abord une photo.'), 'warning');
       return;
     }
-    /* le fichier reprend la profondeur réglée à l'écran */
-    const scaled = {
-      ...mesh,
-      vertices: mesh.vertices.map((v, i) => (i % 3 === 2 ? (v / 0.42) * depth : v))
-    };
-    const obj = objFromMesh(scaled);
+    /* le fichier reprend le relief réglé à l'écran */
+    const obj = objFromMesh(mesh, { depth });
     const blob = new Blob([obj], { type: 'model/obj' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -216,12 +346,17 @@ export default function Photo3D({ win }) {
 
   /* ------------------------------ rotation ------------------------------ */
   const onDown = (e) => {
-    drag.current = { x: e.clientX, y: e.clientY, yaw, pitch };
+    drag.current = { x: e.clientX, y: e.clientY, yaw: view.current.yaw, pitch: view.current.pitch };
+    if (spin) {
+      /* on fige la rotation en cours : la vue ne saute pas */
+      setYaw(view.current.yaw + phase.current);
+      phase.current = 0;
+      setSpin(false);
+    }
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e) => {
     if (!drag.current) return;
-    setSpin(false);
     setYaw(drag.current.yaw + (e.clientX - drag.current.x) * 0.008);
     setPitch(Math.max(-1.1, Math.min(1.1, drag.current.pitch + (e.clientY - drag.current.y) * 0.006)));
   };
@@ -234,7 +369,6 @@ export default function Photo3D({ win }) {
       <canvas
         ref={canvasRef}
         className="p3d-canvas"
-        style={{ width: '100%', height: 'auto', aspectRatio: W + ' / ' + H }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -242,6 +376,12 @@ export default function Photo3D({ win }) {
         aria-label={t('Aperçu 3D de la photo')}
         role="img"
       />
+
+      {noGL && (
+        <p className="p3d-nogl">
+          {t('Ce navigateur n’affiche pas la 3D. Le modèle OBJ reste téléchargeable.')}
+        </p>
+      )}
 
       {!mesh && (
         <div className="p3d-empty">
@@ -279,7 +419,7 @@ export default function Photo3D({ win }) {
           <input
             type="range"
             min="0.05"
-            max="0.9"
+            max="0.8"
             step="0.01"
             value={depth}
             onChange={(e) => setDepth(Number(e.target.value))}
@@ -297,9 +437,10 @@ export default function Photo3D({ win }) {
         <button
           className="btn btn-sm btn-ghost"
           onClick={() => {
-            setYaw(-0.18);
-            setPitch(-0.16);
-            setDepth(0.42);
+            phase.current = 0;
+            setYaw(START.yaw);
+            setPitch(START.pitch);
+            setDepth(START.depth);
           }}
         >
           <Icon name="back" /> {t('Vue de départ')}

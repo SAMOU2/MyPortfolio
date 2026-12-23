@@ -2,14 +2,15 @@
    Photo 3D — d'une photo à un modèle 3D.
    • la photo est lue pixel par pixel : sa **luminance** devient une hauteur,
      donc un relief (les zones claires ressortent, les sombres s'enfoncent) ;
-   • le relief est rendu en 3D dans la fenêtre (rotation à la souris) ;
+   • le relief est dessiné par la carte graphique (WebGL) : une seule image
+     texturée, lisse, sans quadrillage — et bien plus légère à l'écran ;
    • « Télécharger » écrit un vrai fichier **OBJ** (sommets + couleurs),
      lisible dans Blender, MeshLab, Windows 3D Viewer, etc.
-   Aucune bibliothèque : ni three.js, ni WebGL — seulement des maths.
+   Aucune bibliothèque : ni three.js, ni dépendance — seulement des maths.
    ========================================================================== */
 
-export const GRID_MAX = 84; // sommets par côté au maximum (poids du fichier)
-export const DEPTH = 0.42; // profondeur maximale du relief (fraction de la largeur)
+export const GRID_MAX = 200; // sommets par côté au maximum (finesse du relief)
+export const DEPTH = 0.32; // profondeur par défaut du relief (fraction de la largeur)
 
 /* luminance perçue (0 → 1), pondération Rec. 601 */
 export function luminance(r, g, b) {
@@ -55,7 +56,7 @@ export function heightField(image, cols = GRID_MAX) {
 }
 
 /* lissage séparable : une photo brute donne un relief bruité (effet « pointillés ») */
-function blurHeights(h, cols, rows, passes = 2) {
+function blurHeights(h, cols, rows, passes = 3) {
   const tmp = new Float32Array(h.length);
   for (let pass = 0; pass < passes; pass += 1) {
     /* horizontal */
@@ -92,24 +93,66 @@ function normalizeHeights(h) {
   for (let i = 0; i < h.length; i += 1) h[i] = (h[i] - min) / span;
 }
 
-/* grille → sommets 3D, centrés, dans un cube de côté 1 (x → 1, y → ratio agrandi) */
+/* grille → maillage prêt pour la carte graphique :
+   sommets (x, y, z), coordonnées de texture, normales et triangles */
 export function meshFromField(field, depth = DEPTH) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
-  const vertices = new Float32Array(cols * rows * 3);
+  const n = cols * rows;
+  const vertices = new Float32Array(n * 3);
+  const uvs = new Float32Array(n * 2);
+  const normals = new Float32Array(n * 3);
+  const indices = new (n > 65535 ? Uint32Array : Uint16Array)((cols - 1) * (rows - 1) * 6);
+  const stepX = 1 / Math.max(1, cols - 1);
+  const stepY = ratio / Math.max(1, rows - 1);
+
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const k = j * cols + i;
-      vertices[k * 3] = i / (cols - 1) - 0.5;
-      vertices[k * 3 + 1] = 0.5 - j / (rows - 1);
-      vertices[k * 3 + 2] = (h[k] - 0.5) * depth;
+      vertices[k * 3] = i * stepX - 0.5;
+      vertices[k * 3 + 1] = (0.5 - j / Math.max(1, rows - 1)) * ratio;
+      vertices[k * 3 + 2] = h[k] - 0.5;
+      uvs[k * 2] = i / Math.max(1, cols - 1);
+      uvs[k * 2 + 1] = j / Math.max(1, rows - 1); // 0 = haut de la photo
+
+      /* normale = pente de la hauteur (la lumière venant de la gauche,
+         les faces tournées vers elle s'éclairent) */
+      const hl = h[j * cols + Math.max(0, i - 1)];
+      const hr = h[j * cols + Math.min(cols - 1, i + 1)];
+      const hu = h[Math.max(0, j - 1) * cols + i];
+      const hd = h[Math.min(rows - 1, j + 1) * cols + i];
+      const clamp = (v) => (v > 2.5 ? 2.5 : v < -2.5 ? -2.5 : v);
+      const sx = clamp(((hr - hl) / (2 * stepX)) * depth);
+      const sy = clamp(((hd - hu) / (2 * stepY)) * depth);
+      const len = Math.hypot(sx, sy, 1) || 1;
+      normals[k * 3] = -sx / len;
+      normals[k * 3 + 1] = sy / len;
+      normals[k * 3 + 2] = 1 / len;
     }
   }
-  return { cols, rows, ratio, depth, vertices, colors: c, heights: h };
+
+  let t = 0;
+  for (let j = 0; j < rows - 1; j += 1) {
+    for (let i = 0; i < cols - 1; i += 1) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c2 = a + cols;
+      const d = c2 + 1;
+      indices[t] = a;
+      indices[t + 1] = c2;
+      indices[t + 2] = b;
+      indices[t + 3] = b;
+      indices[t + 4] = c2;
+      indices[t + 5] = d;
+      t += 6;
+    }
+  }
+
+  return { cols, rows, ratio, depth, vertices, uvs, normals, indices, colors: c, heights: h };
 }
 
 /* fichier OBJ : sommets colorés (v x y z r g b) + facettes quads */
-export function objFromMesh(mesh, { scale = 240 } = {}) {
+export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } = {}) {
   const { cols, rows, vertices, colors } = mesh;
   const out = [
     '# Photo 3D — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)',
@@ -121,7 +164,7 @@ export function objFromMesh(mesh, { scale = 240 } = {}) {
   for (let k = 0; k < cols * rows; k += 1) {
     out.push(
       `v ${fmt(vertices[k * 3] * scale)} ${fmt(vertices[k * 3 + 1] * scale)} ${fmt(
-        vertices[k * 3 + 2] * scale
+        vertices[k * 3 + 2] * depth * scale
       )} ${(colors[k * 3] / 255).toFixed(3)} ${(colors[k * 3 + 1] / 255).toFixed(3)} ${(
         colors[k * 3 + 2] / 255
       ).toFixed(3)}`
@@ -137,19 +180,4 @@ export function objFromMesh(mesh, { scale = 240 } = {}) {
     }
   }
   return out.join('\n') + '\n';
-}
-
-/* projection : yaw (tour), pitch (inclinaison), renvoie [x, y, profondeur] écran */
-export function project(x, y, z, yaw, pitch, scale, cx, cy) {
-  const cy1 = Math.cos(yaw);
-  const sy1 = Math.sin(yaw);
-  const x1 = x * cy1 + z * sy1;
-  const z1 = -x * sy1 + z * cy1;
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const y2 = y * cp - z1 * sp;
-  const z2 = y * sp + z1 * cp;
-  /* perspective douce : plus c'est loin, plus c'est petit */
-  const f = 1.9 / (1.9 + z2);
-  return [cx + x1 * scale * f, cy - y2 * scale * f, z2];
 }
