@@ -3314,3 +3314,6 @@ html {
 .p3d-depth input { width: 110px; accent-color: var(--accent); }
 .p3d-dl { margin-left: auto; }
 .p3d-note { margin: 0; font-size: 10px; color: #7f939b; }
+.p3d-src-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.p3d-src { width: 34px; height: 26px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.16); }
+.p3d-arrow { color: #6f8891; font-size: 12px; }

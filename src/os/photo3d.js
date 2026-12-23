@@ -48,7 +48,48 @@ export function heightField(image, cols = GRID_MAX) {
       field.c[k * 3 + 2] = b;
     }
   }
+  /* relief lisible : deux passes de lissage puis normalisation du contraste */
+  blurHeights(field.h, cols, rows);
+  normalizeHeights(field.h);
   return field;
+}
+
+/* lissage séparable : une photo brute donne un relief bruité (effet « pointillés ») */
+function blurHeights(h, cols, rows, passes = 2) {
+  const tmp = new Float32Array(h.length);
+  for (let pass = 0; pass < passes; pass += 1) {
+    /* horizontal */
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const a = h[j * cols + Math.max(0, i - 1)];
+        const b = h[j * cols + i];
+        const c = h[j * cols + Math.min(cols - 1, i + 1)];
+        tmp[j * cols + i] = (a + 2 * b + c) / 4;
+      }
+    }
+    /* vertical */
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const a = tmp[Math.max(0, j - 1) * cols + i];
+        const b = tmp[j * cols + i];
+        const c = tmp[Math.min(rows - 1, j + 1) * cols + i];
+        h[j * cols + i] = (a + 2 * b + c) / 4;
+      }
+    }
+  }
+}
+
+/* étale les hauteurs sur toute la plage : le relief se voit sur une photo terne */
+function normalizeHeights(h) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < h.length; i += 1) {
+    if (h[i] < min) min = h[i];
+    if (h[i] > max) max = h[i];
+  }
+  const span = max - min;
+  if (span < 0.02) return;
+  for (let i = 0; i < h.length; i += 1) h[i] = (h[i] - min) / span;
 }
 
 /* grille → sommets 3D, centrés, dans un cube de côté 1 (x → 1, y → ratio agrandi) */

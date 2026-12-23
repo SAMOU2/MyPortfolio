@@ -726,6 +726,9 @@ EN['Modèle 3D téléchargé'] = '3D model downloaded';
 EN['{n} sommets, {f} facettes — fichier OBJ avec les couleurs.'] = '{n} vertices, {f} faces — OBJ file with colours.';
 EN['{n} sommets · {f} facettes · glissez pour tourner, molette non requise.'] = '{n} vertices · {f} faces · drag to rotate, no wheel needed.';
 EN['La photo reste sur votre appareil : rien n’est envoyé au serveur.'] = 'The photo stays on your device: nothing is sent to the server.';
+EN['Photo d’origine'] = 'Source photo';
+EN['Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.'] =
+  'The relief follows the light: bright areas stand out, dark ones sink in.';
 
 export const LANGUAGES = [
   { id: 'fr', label: 'Français', flag: 'FR' },

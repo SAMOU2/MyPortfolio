@@ -20,8 +20,9 @@ export default function Photo3D({ win }) {
 
   const [mesh, setMesh] = useState(null);
   const [name, setName] = useState('');
-  const [yaw, setYaw] = useState(-0.35);
-  const [pitch, setPitch] = useState(-0.28);
+  const [src, setSrc] = useState('');
+  const [yaw, setYaw] = useState(-0.18);
+  const [pitch, setPitch] = useState(-0.16);
   const [depth, setDepth] = useState(0.42);
   const [spin, setSpin] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,9 +91,10 @@ export default function Photo3D({ win }) {
       for (const [a, b, c, d] of quads) {
         const k = a * 3;
         const shade = 0.62 + 0.38 * (1 - Math.min(1, Math.max(0, (pts[k + 2] + 0.5) / 1.4)));
-        ctx.fillStyle = `rgb(${Math.round(colors[k] * shade)},${Math.round(
+        const fill = `rgb(${Math.round(colors[k] * shade)},${Math.round(
           colors[k + 1] * shade
         )},${Math.round(colors[k + 2] * shade)})`;
+        ctx.fillStyle = fill;
         ctx.beginPath();
         ctx.moveTo(pts[a * 3], pts[a * 3 + 1]);
         ctx.lineTo(pts[b * 3], pts[b * 3 + 1]);
@@ -100,6 +102,12 @@ export default function Photo3D({ win }) {
         ctx.lineTo(pts[c * 3], pts[c * 3 + 1]);
         ctx.closePath();
         ctx.fill();
+        /* un contour de la même couleur ferme les coutures entre facettes
+           (sinon la grille apparaît en pointillés) */
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = 1;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
       }
     };
 
@@ -120,6 +128,10 @@ export default function Photo3D({ win }) {
       return;
     }
     setBusy(true);
+    /* la miniature de la photo d'origine aide à comprendre le relief */
+    const reader = new FileReader();
+    reader.onload = () => setSrc(String(reader.result || ''));
+    reader.readAsDataURL(file);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -209,6 +221,14 @@ export default function Photo3D({ win }) {
       )}
 
       <div className="p3d-bar">
+        {src && (
+          <span className="p3d-src-wrap" title={t('Photo d’origine')}>
+            <img className="p3d-src" src={src} alt={t('Photo d’origine')} />
+            <span className="p3d-arrow" aria-hidden="true">
+              →
+            </span>
+          </span>
+        )}
         <label className="btn btn-sm btn-primary">
           <Icon name="upload" /> {busy ? t('Conversion…') : t('Importer une photo')}
           <input
@@ -247,8 +267,8 @@ export default function Photo3D({ win }) {
         <button
           className="btn btn-sm btn-ghost"
           onClick={() => {
-            setYaw(-0.35);
-            setPitch(-0.28);
+            setYaw(-0.18);
+            setPitch(-0.16);
             setDepth(0.42);
           }}
         >
@@ -267,6 +287,7 @@ export default function Photo3D({ win }) {
               f: (mesh.cols - 1) * (mesh.rows - 1)
             })
           : t('La photo reste sur votre appareil : rien n’est envoyé au serveur.')}
+        {mesh && ' ' + t('Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.')}
       </p>
     </div>
   );
