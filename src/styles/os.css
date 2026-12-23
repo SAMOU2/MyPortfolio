@@ -3298,9 +3298,12 @@ html {
 /* ---------------------------------------------------------------- PHOTO 3D */
 .p3d { position: relative; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 12px; }
 .p3d-canvas {
-  flex: 1 1 auto; min-height: 0; border-radius: 10px; cursor: grab;
-  background: #070d12; border: 1px solid rgba(255, 255, 255, 0.08); touch-action: none;
+  display: block; width: 100%; flex: 1 1 auto; min-height: 180px;
+  border-radius: 10px; cursor: grab; background: #070d12;
+  border: 1px solid rgba(255, 255, 255, 0.08); touch-action: none;
 }
+/* navigateur sans WebGL : on le dit, sans casser l'application */
+.p3d-nogl { margin: 0; font-size: 11px; color: #e0b060; }
 .p3d-canvas:active { cursor: grabbing; }
 .p3d-empty {
   position: absolute; inset: 12px 12px auto 12px; height: calc(100% - 96px);

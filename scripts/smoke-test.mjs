@@ -1421,18 +1421,22 @@ try {
     );
     const cssP3 = fs.readFileSync('src/styles/os.css', 'utf8');
     check(/\.p3d-src \{/.test(cssP3), 'Photo 3D : miniature de la photo d’origine');
-    check(
-      /const grow = \(x, y\)/.test(fs.readFileSync('src/apps/Photo3D.jsx', 'utf8')),
-      'Photo 3D : facettes recouvertes aux coins (plus de pointillés)'
-    );
-    /* budget mémoire et rendu : grille bornée, ~30 im/s, pas de calcul par facette */
     const p3dSrc = fs.readFileSync('src/apps/Photo3D.jsx', 'utf8');
     check(
-      /GRID_MAX = 84/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
-        /now - last < 33/.test(p3dSrc) &&
-        /devicePixelRatio \|\| 1, 1\.25/.test(p3dSrc) &&
-        !/strokeStyle/.test(p3dSrc),
-      'Photo 3D : rendu économe (grille bornée, 30 im/s, pas de contour par facette)'
+      /getContext\('webgl'/.test(p3dSrc) && /gl\.drawElements\(gl\.TRIANGLES/.test(p3dSrc),
+      'Photo 3D : relief dessiné par la carte graphique (une seule passe, aucun quadrillage)'
+    );
+    /* budget : texture bornée, maillage borné, et aucun calcul quand rien ne bouge */
+    check(
+      /const TEX_MAX = 1024/.test(p3dSrc) &&
+        /GRID_MAX = 200/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
+        /!v\.spin && !dirty\.current\) return/.test(p3dSrc) &&
+        !/ctx\.fillStyle/.test(p3dSrc),
+      'Photo 3D : rendu économe (texture ≤ 1024 px, rien à recalculer à l’arrêt)'
+    );
+    check(
+      mesh.uvs.length === 32 && mesh.normals.length === 48 && mesh.indices.length === 54,
+      'Photo 3D : maillage complet (texture, normales, triangles)'
     );
     check(
       field.h[0] >= 0 && field.h[0] <= 1 && field.h[0] !== field.h[15],
