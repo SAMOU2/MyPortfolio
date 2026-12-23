@@ -66,7 +66,6 @@ export default function Intro() {
       aria-live="polite"
       onClick={() => phase === 'in' && setPhase('evap')}
     >
-      <span className="intro-dot" aria-hidden="true" />
       <p aria-label={text}>
         {words.map((w, wi) => (
           <React.Fragment key={w.key}>
