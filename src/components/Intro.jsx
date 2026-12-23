@@ -5,8 +5,8 @@ import { profile } from '../os/data.js';
 /* Petite phrase de présentation posée sur le bureau au premier regard :
    elle se pose en fondu, reste le temps de la lire, puis **s'évapore lettre
    par lettre** (chaque caractère part avec son propre angle, un léger flou et
-   un peu de retard) avant que la bulle ne s'efface. Aucune fenêtre à fermer —
-   un clic la renvoie tout de suite. */
+   un peu de retard) et disparaît **d'elle-même**. Rien à toucher : elle ne
+   capte aucun clic, et aucun cadre ne l'entoure. */
 const HOLD = 4000; // temps de lecture
 const STAGGER = 12; // retard cumulé entre deux lettres (ms)
 const LETTER = 1400; // durée de l'évaporation d'une lettre (doit suivre le CSS)
@@ -64,7 +64,6 @@ export default function Intro() {
       }
       role="status"
       aria-live="polite"
-      onClick={() => phase === 'in' && setPhase('evap')}
     >
       <p aria-label={text}>
         {words.map((w, wi) => (

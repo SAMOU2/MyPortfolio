@@ -568,9 +568,9 @@ try {
     'phrase d’accueil : pas de pastille ni de bulle, texte posé sur le fond'
   );
   check(
-    /\.intro \{[\s\S]{0,260}?top: 50%/.test(introCssEarly) &&
-      /\.intro p \{[\s\S]{0,200}?text-align: center/.test(introCssEarly),
-    'phrase d’accueil : centrée, texte blanc (comme la maquette)'
+    /\.intro \{[\s\S]{0,300}?top: calc\(var\(--panel-top\) \+ 28px\)/.test(introCssEarly) &&
+      /\.intro p \{[\s\S]{0,220}?text-align: center/.test(introCssEarly),
+    'phrase d’accueil : en haut du bureau, centrée en largeur'
   );
   /* la phrase s'évapore lettre par lettre */
   check(
@@ -590,6 +590,11 @@ try {
   check(
     /\.intro\.partie \{[^}]*visibility: hidden/.test(introCss),
     'phrase : la bulle s’efface après la dernière lettre'
+  );
+  check(
+    /\.intro \{[\s\S]{0,600}?border: 0[\s\S]{0,200}?pointer-events: none/.test(introCssEarly) &&
+      !/onClick/.test(introSrc),
+    'phrase : aucun cadre, aucun clic — elle part d’elle-même'
   );
   const introDismiss = await waitFor(() => !$('.intro'), 9000);
   check(introDismiss, 'la phrase se dissipe toute seule après quelques secondes');
@@ -1332,6 +1337,36 @@ try {
   } else {
     failures.push('assistant non ouvert');
     log('  ✗ assistant non ouvert');
+  }
+
+  /* suspendre : l'écran de veille doit vraiment s'afficher (il plantait :
+     `t` était un Date appelé comme une fonction) puis se réveiller au clic */
+  {
+    const systemBtn = $('.panel-btn.system-btn');
+    click(systemBtn);
+    await wait(140);
+    const sleepRow = [...doc.querySelectorAll('.menu-system .drop-row')].find((r) =>
+      /Suspendre/.test(r.textContent)
+    );
+    check(!!sleepRow, 'menu du panneau : entrée « Suspendre »');
+    if (sleepRow) {
+      click(sleepRow);
+      await wait(220);
+      const sleepScreen = $('.power-screen.sleep');
+      check(!!sleepScreen, 'suspendre : écran de veille affiché');
+      check(
+        !!sleepScreen && /Veille/.test(sleepScreen.textContent) && /\d{2}:\d{2}/.test(sleepScreen.textContent),
+        'écran de veille : titre et heure réelle'
+      );
+      if (sleepScreen) {
+        click(sleepScreen);
+        await wait(220);
+        check(!$('.power-screen.sleep'), 'un clic réveille la session');
+      }
+    } else {
+      click(systemBtn);
+      await wait(80);
+    }
   }
 
   log('\n12b. Panneaux et tiroirs');
