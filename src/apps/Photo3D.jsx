@@ -95,7 +95,7 @@ export default function Photo3D({ win }) {
   const cpuCanvasRef = useRef(null);
   const fileRef = useRef(null);
   const drag = useRef(null);
-  const view = useRef({ yaw: START.yaw, pitch: START.pitch, depth: START.depth, spin: true });
+  const view = useRef({ yaw: START.yaw, pitch: START.pitch, depth: START.depth, spin: true, zoom: 1 });
   const phase = useRef(0); // rotation automatique (sans re-rendu React)
   const dirty = useRef(true);
 
@@ -108,6 +108,7 @@ export default function Photo3D({ win }) {
   const [pitch, setPitch] = useState(START.pitch);
   const [depth, setDepth] = useState(START.depth);
   const [spin, setSpin] = useState(true);
+  const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
   const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
 
@@ -118,9 +119,9 @@ export default function Photo3D({ win }) {
 
   /* l'état des réglages alimente la boucle de rendu sans la relancer */
   useEffect(() => {
-    view.current = { yaw, pitch, depth, spin };
+    view.current = { yaw, pitch, depth, spin, zoom };
     dirty.current = true;
-  }, [yaw, pitch, depth, spin]);
+  }, [yaw, pitch, depth, spin, zoom]);
 
   /* ----------------------------- rendu WebGL ----------------------------- */
   useEffect(() => {
@@ -210,7 +211,7 @@ export default function Photo3D({ win }) {
       if (!buffers) return;
 
       const v = view.current;
-      const { mvp, rot } = camera(w / h, v.yaw + sway(phase.current), v.pitch, mesh.ratio);
+      const { mvp, rot } = camera(w / h, v.yaw + sway(phase.current), v.pitch, mesh.ratio, v.zoom);
 
       gl.useProgram(prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
@@ -369,7 +370,8 @@ export default function Photo3D({ win }) {
       const data = renderRelief(cpuMesh, pixels, w, h, {
         yaw: v.yaw + sway(phase.current),
         pitch: v.pitch,
-        depth: v.depth
+        depth: v.depth,
+        zoom: v.zoom
       });
       if (!octx || !octx.putImageData) return;
       let image = null;
@@ -484,6 +486,21 @@ export default function Photo3D({ win }) {
     );
   };
 
+  /* -------------------------------- zoom -------------------------------- */
+  /* la molette zoome directement sur la photo : aucun bouton à chercher */
+  const stageRef = useRef(null);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const step = Math.exp(-e.deltaY * 0.0016);
+      setZoom((z) => Math.max(0.45, Math.min(2.8, z * step)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
   /* ------------------------------ rotation ------------------------------ */
   const onDown = (e) => {
     drag.current = { x: e.clientX, y: e.clientY, yaw: view.current.yaw, pitch: view.current.pitch };
@@ -506,7 +523,7 @@ export default function Photo3D({ win }) {
 
   return (
     <div className="p3d">
-      <div className="p3d-stage">
+      <div className="p3d-stage" ref={stageRef}>
         <canvas
           ref={glCanvasRef}
           className={'p3d-canvas' + (cpu ? ' off' : '')}
@@ -586,6 +603,7 @@ export default function Photo3D({ win }) {
             setYaw(START.yaw);
             setPitch(START.pitch);
             setDepth(START.depth);
+            setZoom(1);
           }}
         >
           <Icon name="back" /> {t('Vue de départ')}
@@ -598,7 +616,7 @@ export default function Photo3D({ win }) {
 
       <p className="p3d-note">
         {mesh
-          ? t('{n} sommets · {f} facettes · glissez pour tourner, molette non requise.', {
+          ? t('{n} sommets · {f} facettes · glissez pour tourner, molette pour zoomer.', {
               n: mesh.cols * mesh.rows,
               f: (mesh.cols - 1) * (mesh.rows - 1)
             })
