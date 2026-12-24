@@ -3300,7 +3300,9 @@ html {
 /* la scène : les deux canevas (carte graphique et repli) sont superposés */
 .p3d-stage {
   position: relative; flex: 1 1 auto; min-height: 180px; border-radius: 10px;
-  overflow: hidden; background: #070b0f; border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08);
+  /* studio : le même dégradé radial que le canevas (et visible avant lui) */
+  background: radial-gradient(circle at 50% 46%, #141c24 0%, #0b0f14 58%, #070a0e 100%);
 }
 .p3d-canvas {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
