@@ -56,7 +56,8 @@ export default function SystemApp({ win }) {
   }, []);
 
   const uptime = host && host.host ? duration(host.host.uptime) : '—';
-  const cpuPercent = host && host.cpu ? host.cpu.percent : 0;
+  const cpuPercent = host && host.cpu ? Number(host.cpu.percent) || 0 : 0;
+  const cpuText = cpuPercent.toLocaleString(undefined, { maximumFractionDigits: 1 });
   const memPercent = host && host.memory ? host.memory.percent : 0;
   const diskPercent = host && host.disk ? host.disk.percent : 0;
   const coreCount = host && host.cpu ? host.cpu.cores : 0;
@@ -100,8 +101,8 @@ export default function SystemApp({ win }) {
           <h3><Icon name="cpu" />{t('Ressources mesurées')}</h3>
           <div className="meters">
             <div className="meter">
-              <div className="meter-head"><span>{t('Processeur')}</span><b>{cpuPercent} %</b></div>
-              <div className="meter-bar"><i style={{ width: cpuPercent + '%' }} /></div>
+              <div className="meter-head"><span>{t('Processeur')}</span><b>{cpuText} %</b></div>
+              <div className="meter-bar"><i style={{ width: Math.max(0, Math.min(100, cpuPercent)) + '%' }} /></div>
               <small>
                 {host ? `${host.cpu.model} · ${coreCount} cœurs · charge ${host.cpu.load.join(' / ')}` : hostError || '—'}
               </small>

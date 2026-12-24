@@ -321,6 +321,25 @@ const checkServer = async () => {
     check(st.status === 200 && /^Node /.test(st.body.stack || ''), '/api/status expose une pile réelle');
     const sys = await get('/api/system');
     check(sys.status === 200 && !!sys.body.host?.distro, '/api/system renvoie une mesure réelle');
+    /* processeur : un vrai taux d'occupation (la charge moyenne d'un conteneur
+       reste souvent à 0 / 0 / 0 et faisait afficher « 0 % ») */
+    const busyUntil = Date.now() + 400;
+    while (Date.now() < busyUntil) {
+      /* par tranches : la boucle de démarrage de la page continue de tourner */
+      const slice = Date.now() + 20;
+      while (Date.now() < slice) Math.sqrt(Math.random());
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    const sysBusy = await get('/api/system');
+    const c = sysBusy.body.cpu || {};
+    check(
+      typeof c.percent === 'number' && c.percent >= 0 && c.percent <= 100,
+      'processeur : pourcentage mesuré entre 0 et 100'
+    );
+    check(
+      process.platform !== 'linux' || (c.source === 'proc' && c.percent > 0),
+      'processeur : mesuré par écart de /proc/stat (plus de « 0 % » figé)'
+    );
 
     /* corbeille réelle : suppression réversible, restauration, effacement */
     const call = (route, method) =>
@@ -458,8 +477,14 @@ try {
   check(/uname -srm/.test(bootLog) && /xdpyinfo/.test(bootLog), 'commandes bash exécutées au démarrage');
   check(/LANG=/.test(bootLog), 'console : langue réelle du navigateur');
   check(/Time zone: /.test(bootLog), 'console : fuseau horaire réel');
-  await wait(900);
-  const bootFull = $('.bash-body')?.textContent || '';
+  /* on attend le texte plutôt qu'un délai fixe : la séquence de démarrage
+     peut être retardée par les mesures du serveur faites juste avant */
+  let bootFull = '';
+  for (let i = 0; i < 120; i += 1) {
+    bootFull = $('.bash-body')?.textContent || '';
+    if (/cœurs logiques/.test(bootFull) && /networkctl status/.test(bootFull)) break;
+    await wait(50);
+  }
   check(/cœurs logiques/.test(bootFull) && /networkctl status/.test(bootFull), 'console : cœurs et réseau réels du visiteur');
   await wait(2400);
 
