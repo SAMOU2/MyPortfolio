@@ -140,9 +140,22 @@ function windowsReducer(state, action) {
       x = Math.max(6, Math.min(x, vw - w - 6));
       y = Math.max(topH + 6, Math.min(y, vh - botH - h - 6));
 
-      const rect = mobile
-        ? { x: 4, y: topH + 4, w: vw - 8, h: vh - topH - botH - 8 }
-        : { x, y, w, h };
+      /* version portable (petit écran) : la fenêtre s'ouvre RÉDUITE et
+         flottante, avec une marge de bureau autour — jamais plein écran.
+         Elle s'agrandit au besoin depuis ses boutons. */
+      let rect = { x, y, w, h };
+      if (mobile) {
+        const capW = Math.round((vw - 16) * 0.92);
+        const capH = Math.round((vh - topH - botH - 16) * 0.92);
+        const mw = Math.max(240, Math.min(opts.w || meta.width || 900, capW));
+        const mh = Math.max(220, Math.min(opts.h || meta.height || 580, capH));
+        rect = {
+          x: Math.max(8, Math.round((vw - mw) / 2)),
+          y: topH + Math.max(8, Math.round((vh - topH - botH - mh) / 2)),
+          w: mw,
+          h: mh
+        };
+      }
 
       const win = {
         id: 'w' + (state.seq + 1),
@@ -152,7 +165,7 @@ function windowsReducer(state, action) {
         ...rect,
         z,
         minimized: false,
-        maximized: mobile,
+        maximized: false,
         ws,
         title: meta.title
       };

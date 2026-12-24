@@ -47,7 +47,6 @@ export default function Window({ win }) {
 
   const startDrag = (e) => {
     if (e.button !== 0 || e.target.closest('button') || win.maximized) return;
-    if (window.innerWidth < 760) return;
     e.preventDefault();
     os.focusWindow(win.id);
     drag.current = { sx: e.clientX, sy: e.clientY, x: win.x, y: win.y };
@@ -66,9 +65,11 @@ export default function Window({ win }) {
       document.body.classList.remove('dragging');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const startResize = (e) => {
