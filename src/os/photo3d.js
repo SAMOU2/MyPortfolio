@@ -13,7 +13,7 @@
    Aucune bibliothèque : ni three.js, ni dépendance — seulement des maths.
    ========================================================================== */
 
-export const GRID_MAX = 200; // sommets par côté au maximum (finesse du relief)
+export const GRID_MAX = 256; // sommets par côté au maximum (finesse du relief et de la silhouette)
 export const DEPTH = 0.12; // profondeur par défaut : un objet lisible, photo fidèle
 /* dos plat : z avant échelle. Le shader multiplie par « relief » — l'épaisseur
    de l'objet suit donc le réglage, et le dos reste parfaitement plan. */
@@ -32,7 +32,9 @@ export function luminance(r, g, b) {
    photo reste une plaque complète : jamais de trou inventé.
    -------------------------------------------------------------------------- */
 export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
-  const { step = 14, tol = 46 } = opts;
+  /* pas local : à la nouvelle grille (4 px par cellule), le ciel lisse
+     (écarts ~3) passe, la mer houleuse (écarts ~9) est bloquée */
+  const { step = 8, tol = 46 } = opts;
   const n = cols * rows;
   if (!colors || n < 16) return null;
   const ring = Math.max(1, Math.min(2, Math.floor(Math.min(cols, rows) / 3)));
@@ -63,6 +65,45 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
       Math.abs(colors[k * 3 + 2] - b)
     );
 
+  /* texture locale (écart-type d'une fenêtre 5×5) : le fond lisse est
+     semé, une surface texturée du tour (mer, gravier) ne l'est pas —
+     sinon le fond houleux serait mangé avec le ciel */
+  const sigma = new Float32Array(n);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      let sr2 = 0;
+      let sg2 = 0;
+      let sb2 = 0;
+      let sr2b = 0;
+      let sg2b = 0;
+      let sb2b = 0;
+      let m = 0;
+      for (let dj = -2; dj <= 2; dj += 1) {
+        for (let di = -2; di <= 2; di += 1) {
+          const x = i + di;
+          const y = j + dj;
+          if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+          const q = (y * cols + x) * 3;
+          const r = colors[q];
+          const g = colors[q + 1];
+          const b = colors[q + 2];
+          sr2 += r;
+          sg2 += g;
+          sb2 += b;
+          sr2b += r * r;
+          sg2b += g * g;
+          sb2b += b * b;
+          m += 1;
+        }
+      }
+      if (m < 4) continue;
+      const vr = sr2b / m - (sr2 / m) * (sr2 / m);
+      const vg = sg2b / m - (sg2 / m) * (sg2 / m);
+      const vb = sb2b / m - (sb2 / m) * (sb2 / m);
+      sigma[j * cols + i] = Math.sqrt(Math.max(0, (vr + vg + vb) / 3));
+    }
+  }
+
   const bg = new Uint8Array(n);
   const queue = new Int32Array(n);
   let head = 0;
@@ -74,14 +115,15 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
     tail += 1;
   };
 
-  /* graines : le tour de la photo proche de la couleur moyenne, et tout
-     pixel transparent (PNG découpé d'avance) */
+  /* graines : le tour de la photo proche de la couleur moyenne ET lisse,
+     ou tout pixel transparent (PNG découpé d'avance) */
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const k = j * cols + i;
       const outside = i < ring || i >= cols - ring || j < ring || j >= rows - ring;
       const transparent = alpha && alpha[k] < 120;
-      if (transparent || (outside && diff(k, mr, mg, mb) <= tol)) push(k);
+      const smooth = sigma[k] <= 12;
+      if (transparent || (outside && smooth && diff(k, mr, mg, mb) <= tol)) push(k);
     }
   }
 
@@ -136,6 +178,159 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
     }
     cur = next;
   }
+
+  /* ouverture (érosion puis dilatation) : les fins filaments tombent —
+     un morceau de ciel collé aux cheveux n'a que deux cellules de large —
+     tandis que les masses (sujet, plage) sont restaurées à l'identique */
+  {
+    const er = new Uint8Array(n);
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const k = j * cols + i;
+        if (!cur[k]) continue;
+        let keep = 1;
+        if (i === 0 || j === 0 || i === cols - 1 || j === rows - 1) keep = 0;
+        else if (!cur[k - 1] || !cur[k + 1] || !cur[k - cols] || !cur[k + cols]) keep = 0;
+        er[k] = keep;
+      }
+    }
+    const di = new Uint8Array(n);
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const k = j * cols + i;
+        if (er[k]) {
+          di[k] = 1;
+          continue;
+        }
+        if (i > 0 && er[k - 1]) di[k] = 1;
+        else if (i < cols - 1 && er[k + 1]) di[k] = 1;
+        else if (j > 0 && er[k - cols]) di[k] = 1;
+        else if (j < rows - 1 && er[k + cols]) di[k] = 1;
+      }
+    }
+    cur = di;
+  }
+
+  /* couleur du fond : tout ce qui a la couleur du tour de la photo, de
+     texture LISSE et qui touche le fond devient fond — un morceau de ciel
+     collé à la tête disparaît, la mer (texturée) et le sujet restent. */
+  {
+    const q = new Int32Array(n);
+    let head = 0;
+    let tail = 0;
+    for (let k = 0; k < n; k += 1) {
+      if (!cur[k]) continue;
+      q[tail] = k;
+      tail += 1;
+    }
+    while (head < tail) {
+      const k = q[head];
+      head += 1;
+      const ki = k % cols;
+      const kj = (k / cols) | 0;
+      const around = [
+        [ki + 1, kj],
+        [ki - 1, kj],
+        [ki, kj + 1],
+        [ki, kj - 1]
+      ];
+      for (let a = 0; a < 4; a += 1) {
+        const ni = around[a][0];
+        const nj = around[a][1];
+        if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+        const nk = nj * cols + ni;
+        if (cur[nk]) continue;
+        if (diff(nk, mr, mg, mb) <= tol && sigma[nk] <= 12) {
+          cur[nk] = 1;
+          q[tail] = nk;
+          tail += 1;
+        }
+      }
+    }
+  }
+
+  /* les tout petits trous fermés sont des artefacts de nettoyage : on les
+     rebouche. Les grands trous (l'espace entre le bras et le corps) restent
+     des trous — on voit à travers, comme sur l'objet réel */
+  {
+    const reach = new Uint8Array(n);
+    const q = new Int32Array(n);
+    let head = 0;
+    let tail = 0;
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const k = j * cols + i;
+        const border = i === 0 || j === 0 || i === cols - 1 || j === rows - 1;
+        if (cur[k] && border && !reach[k]) {
+          reach[k] = 1;
+          q[tail] = k;
+          tail += 1;
+        }
+      }
+    }
+    while (head < tail) {
+      const k = q[head];
+      head += 1;
+      const ki = k % cols;
+      const kj = (k / cols) | 0;
+      const around = [
+        [ki + 1, kj],
+        [ki - 1, kj],
+        [ki, kj + 1],
+        [ki, kj - 1]
+      ];
+      for (let a = 0; a < 4; a += 1) {
+        const ni = around[a][0];
+        const nj = around[a][1];
+        if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+        const nk = nj * cols + ni;
+        if (!cur[nk] || reach[nk]) continue;
+        reach[nk] = 1;
+        q[tail] = nk;
+        tail += 1;
+      }
+    }
+    /* composantes de fond enfermées */
+    const seen = new Uint8Array(n);
+    const small = Math.max(4, Math.round(n * 0.015));
+    for (let start = 0; start < n; start += 1) {
+      if (!cur[start] || reach[start] || seen[start]) continue;
+      const part = [];
+      let top = 0;
+      const st = [start];
+      seen[start] = 1;
+      top = 1;
+      while (top > 0) {
+        top -= 1;
+        const k = st[top];
+        part.push(k);
+        const ki = k % cols;
+        const kj = (k / cols) | 0;
+        const around = [
+          [ki + 1, kj],
+          [ki - 1, kj],
+          [ki, kj + 1],
+          [ki, kj - 1]
+        ];
+        for (let a = 0; a < 4; a += 1) {
+          const ni = around[a][0];
+          const nj = around[a][1];
+          if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+          const nk = nj * cols + ni;
+          if (!cur[nk] || reach[nk] || seen[nk]) continue;
+          seen[nk] = 1;
+          st[top] = nk;
+          top += 1;
+        }
+      }
+      if (part.length <= small) for (let i2 = 0; i2 < part.length; i2 += 1) cur[part[i2]] = 0;
+    }
+  }
+
+  /* découpe trop petite pour compter : on garde la plaque complète */
+  let bgCount = 0;
+  for (let k = 0; k < n; k += 1) if (cur[k]) bgCount += 1;
+  if (bgCount < n * 0.08) return null;
 
   /* une seule pièce : un morceau de fond séparé (bande de ciel, reflet)
      ne devient pas un îlot qui flotte à côté de l'objet */
@@ -242,6 +437,8 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX) {
   blurHeights(field.h, cols, rows);
   normalizeHeights(field.h, field.mask);
   flattenBorders(field.h, cols, rows);
+  /* bords du sujet nets : le relief ne déforme pas la silhouette */
+  if (field.mask) flattenCutEdges(field.h, cols, rows, field.mask);
   return field;
 }
 
@@ -298,7 +495,9 @@ function normalizeHeights(h, mask) {
     if (h[i] > max) max = h[i];
   }
   const span = max - min;
-  if (span >= 0.02) {
+  /* seuil bas : même une photo terne (ciel voilé, capture claire) doit
+     donner un relief lisible — sinon elle s'affiche « sans 3D » */
+  if (span > 0.006) {
     for (let i = 0; i < h.length; i += 1) h[i] = (h[i] - min) / span;
   }
   if (mask) {
@@ -306,6 +505,54 @@ function normalizeHeights(h, mask) {
       if (h[i] < 0) h[i] = 0;
       else if (h[i] > 1) h[i] = 1;
     }
+  }
+}
+
+/* le long de la découpe, le relief s'aplatit en douceur : la photo garde
+   une silhouette nette au lieu d'un bord ondulé par les hauteurs */
+function flattenCutEdges(h, cols, rows, mask, reach = 3) {
+  const n = cols * rows;
+  const dist = new Int32Array(n).fill(-1);
+  const q = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  for (let k = 0; k < n; k += 1) {
+    if (mask[k]) continue;
+    dist[k] = 0;
+    q[tail] = k;
+    tail += 1;
+  }
+  if (!tail) return; // pas de découpe : les bords rectangulaires sont gérés ailleurs
+  while (head < tail) {
+    const k = q[head];
+    head += 1;
+    const ki = k % cols;
+    const kj = (k / cols) | 0;
+    const d = dist[k] + 1;
+    const around = [
+      [ki + 1, kj],
+      [ki - 1, kj],
+      [ki, kj + 1],
+      [ki, kj - 1]
+    ];
+    for (let a = 0; a < 4; a += 1) {
+      const ni = around[a][0];
+      const nj = around[a][1];
+      if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+      const nk = nj * cols + ni;
+      if (!mask[nk] || dist[nk] >= 0) continue;
+      dist[nk] = d;
+      q[tail] = nk;
+      tail += 1;
+    }
+  }
+  const smooth = (t) => t * t * (3 - 2 * t);
+  for (let k = 0; k < n; k += 1) {
+    if (!mask[k]) continue;
+    const d = dist[k];
+    if (d < 1 || d >= reach) continue;
+    const m = smooth(d / reach);
+    h[k] = 0.5 + (h[k] - 0.5) * m;
   }
 }
 
