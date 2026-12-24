@@ -2019,7 +2019,14 @@ try {
   await wait(120);
   click([...doc.querySelectorAll('.app-tile')].find((t) => t.textContent.trim() === 'Terminal'));
   await wait(200);
-  check($('.win.app-terminal')?.className.includes('max'), 'fenêtre plein écran sur mobile');
+  const mwin = $('.win.app-terminal');
+  check(!!mwin && !mwin.className.includes('max'), 'fenêtre réduite sur mobile (jamais plein écran)');
+  const mwinW = parseFloat(mwin?.style.width || '0');
+  const mwinX = parseFloat(mwin?.style.left || '0');
+  check(
+    mwinW > 0 && mwinW <= Math.round((390 - 16) * 0.92) + 1 && mwinX >= 8,
+    'fenêtre de mobile centrée avec une marge de bureau'
+  );
 
   // feuille de style : paliers responsive attendus (jsdom ne calcule pas la mise en page)
   const css = fs.readFileSync('src/styles/os.css', 'utf8');
