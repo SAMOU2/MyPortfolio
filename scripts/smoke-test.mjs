@@ -1472,7 +1472,7 @@ try {
     /* budget : texture bornée, maillage borné, et aucun calcul quand rien ne bouge */
     check(
       /const TEX_MAX = 1024/.test(p3dSrc) &&
-        /GRID_MAX = 200/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
+        /GRID_MAX = 256/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
         /!v\.spin && !dirty\.current\) return/.test(p3dSrc) &&
         !/ctx\.fillStyle/.test(p3dSrc),
       'Photo 3D : rendu économe (texture ≤ 1024 px, rien à recalculer à l’arrêt)'
@@ -1517,6 +1517,19 @@ try {
     }
     const gField = heightField({ data: gData, width: sN, height: sN }, sN);
     check(gField.mask === null, 'Photo 3D : sans silhouette nette, la plaque reste complète');
+    /* photo terne : le relief doit rester lisible (sinon « pas de 3D ») */
+    const lcN = 64;
+    const lcData = new Uint8ClampedArray(lcN * lcN * 4);
+    for (let i = 0; i < lcN * lcN; i += 1) {
+      const v = 100 + (i % 13);
+      lcData[i * 4] = v;
+      lcData[i * 4 + 1] = v;
+      lcData[i * 4 + 2] = v;
+      lcData[i * 4 + 3] = 255;
+    }
+    const lcField = heightField({ data: lcData, width: lcN, height: lcN }, 32);
+    const lcAmp = Math.max(...lcField.h) - Math.min(...lcField.h);
+    check(lcAmp > 0.4, 'Photo 3D : même une photo terne devient un relief lisible (pas de « 3D » absente)');
     check(
       silhouetteMask(4, 4, new Uint8Array(4 * 4 * 3)) === null,
       'Photo 3D : découpe refusée quand tout se ressemble (plaque complète)'

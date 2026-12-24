@@ -24,7 +24,7 @@ import {
    dessiner — on le vérifie en relisant les pixels — la même scène est rendue
    en JavaScript (src/os/photo3d.js) : l'application montre toujours la photo. */
 const TEX_MAX = 1024; // taille maximale de la texture
-const CPU_MAX = 620; // largeur maximale du rendu logiciel
+const CPU_MAX = 900; // largeur maximale du rendu logiciel (net, même sans carte graphique)
 const START = { yaw: -0.18, pitch: -0.16, depth: DEPTH };
 const CLEAR = [7, 11, 15]; // couleur d'effacement (le fond studio est dessiné par-dessus)
 /* rotation automatique : un tourne-disque lent — on fait le tour de l'objet,
@@ -495,7 +495,7 @@ export default function Photo3D({ win }) {
       raf = requestAnimationFrame(loop);
       const v = view.current;
       if (!v.spin && !dirty.current) return;
-      if (now - last < 70) return; // le rendu logiciel est plus lent : ~14 im/s
+      if (now - last < 50) return; // le rendu logiciel est plus lent : ~20 im/s
       last = now;
       dirty.current = false;
       if (v.spin) phase.current += SPIN_CPU;
@@ -522,6 +522,13 @@ export default function Photo3D({ win }) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
+      /* image trop petite ou illisible (SVG sans taille…) : pas de 3D bidon */
+      if (img.width < 4 || img.height < 4) {
+        URL.revokeObjectURL(url);
+        setBusy(false);
+        os.toast(t('Import impossible'), t('Cette image ne peut pas être lue.'), 'warning');
+        return;
+      }
       /* la photo est réduite à 1024 px : assez net à l'écran, et légère */
       const k = Math.min(1, TEX_MAX / Math.max(img.width, img.height));
       const cw = Math.max(2, Math.round(img.width * k));
@@ -535,10 +542,11 @@ export default function Photo3D({ win }) {
 
       /* le relief se calcule sur cette même image, aucun envoi au serveur */
       const data = tctx.getImageData(0, 0, cw, ch);
-      const cols = Math.min(GRID_MAX, Math.max(48, Math.round(cw / 7)));
+      /* grille fine : la silhouette ne marche pas en escalier */
+      const cols = Math.min(GRID_MAX, Math.max(64, Math.round(cw / 4)));
       setMesh(meshFromField(heightField(data, cols)));
-      /* maillage allégé, pour le rendu logiciel (96² cellules au plus) */
-      setCpuMesh(meshFromField(heightField(data, Math.min(96, cols), 96 * 96)));
+      /* maillage allégé, pour le rendu logiciel (128² cellules au plus) */
+      setCpuMesh(meshFromField(heightField(data, Math.min(128, cols), 128 * 128)));
       setTex(texCanvas);
       try {
         setSrc(texCanvas.toDataURL('image/jpeg', 0.82));
