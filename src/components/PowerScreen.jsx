@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import Icon from '../os/icons.jsx';
-import { profile } from '../os/data.js';
 import { useLang } from '../os/i18n.js';
 
 export function OffScreen() {
@@ -14,8 +13,6 @@ export function OffScreen() {
         <button className="btn btn-primary" onClick={() => window.location.reload()}>
           <Icon name="power" /> Rallumer
         </button>
-        <a className="btn btn-ghost" href={'mailto:' + profile.email}>
-          <Icon name="mail" />{t('Écrire à Samuel')}</a>
       </div>
     </div>
   );

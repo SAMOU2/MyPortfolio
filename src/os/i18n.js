@@ -446,7 +446,6 @@ EN['Écouter le volume actuel'] = 'Listen to the current volume';
 EN['Rythme des relevés du moniteur'] = 'Monitor reading interval';
 EN['Système arrêté'] = 'System halted';
 EN['Merci de votre visite. Il est maintenant possible de fermer cet onglet.'] = 'Thanks for visiting. You can close this tab now.';
-EN['Écrire à Samuel'] = 'Write to Samuel';
 EN['Cliquez n’importe où pour réveiller la session.'] = 'Click anywhere to wake the session.';
 EN['Chargement'] = 'Loading';
 EN['Assistant Samuel — posez votre question'] = 'Samuel assistant — ask your question';
