@@ -97,17 +97,74 @@ export function memory() {
   };
 }
 
-export function cpu() {
+/* /proc/stat : temps passé par la machine (en ticks). La charge moyenne d'un
+   conteneur reste souvent à 0 même quand la machine travaille : on mesure donc
+   l'écart entre deux relevés pour obtenir un vrai taux d'occupation. */
+function readCpuTicks() {
+  const line = readText('/proc/stat').split('\n')[0] || '';
+  if (!line.startsWith('cpu ')) return null;
+  const parts = line
+    .trim()
+    .split(/\s+/)
+    .slice(1)
+    .map(Number);
+  if (parts.length < 4 || parts.some((n) => !Number.isFinite(n))) return null;
+  const idle = parts[3] + (parts[4] || 0); // idle + attente d'entrées/sorties
+  const total = parts.reduce((a, b) => a + b, 0);
+  return { idle, total };
+}
+
+let lastTicks = readCpuTicks(); // référence prise au démarrage du serveur
+let lastPercent = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* écart entre deux relevés → pourcentage d'occupation (null si trop court) */
+function occupancy(before, after) {
+  if (!before || !after) return null;
+  const dTotal = after.total - before.total;
+  const dIdle = Math.max(0, after.idle - before.idle);
+  if (dTotal < 4) return null;
+  /* une décimale : un serveur au repos tourne autour de 1-3 %, pas de 0 figé */
+  return Math.max(0, Math.min(100, Math.round((1 - dIdle / dTotal) * 1000) / 10));
+}
+
+export async function cpu() {
   const info = readText('/proc/cpuinfo');
   const model = (info.match(/^model name\s*:\s*(.+)$/m) || [])[1] || (os.cpus()[0] || {}).model || 'CPU';
   const threads = (info.match(/^processor\s*:/gm) || []).length || os.cpus().length || 1;
   const load = os.loadavg();
+
+  /* 1) mesure réelle : occupation du processeur entre deux relevés */
+  let ticks = readCpuTicks();
+  let percent = occupancy(lastTicks, ticks);
+  let source = 'proc';
+  if (percent == null) {
+    /* premier appel, ou deux mesures trop rapprochées : on refait un relevé
+       après 80 ms — le pourcentage reste une vraie mesure, jamais un 0 figé */
+    await sleep(80);
+    const after = readCpuTicks();
+    percent = occupancy(ticks, after) ?? occupancy(lastTicks, after);
+    ticks = after || ticks;
+  }
+  if (percent == null) {
+    percent = lastPercent;
+    source = lastPercent == null ? 'charge' : 'proc';
+  }
+  lastPercent = percent;
+  if (ticks) lastTicks = ticks;
+
+  /* 2) repli (macOS, Windows, /proc absent) : charge moyenne ramenée en % */
+  if (percent == null) {
+    percent = Math.min(100, Math.round((load[0] / Math.max(1, threads)) * 100));
+    source = 'charge';
+  }
+
   return {
     model: model.replace(/\s+/g, ' ').trim(),
     cores: threads,
     load: load.map((n) => Math.round(n * 100) / 100),
-    /* charge instantanée ramenée en % de la machine (1 min) */
-    percent: Math.min(100, Math.round((load[0] / Math.max(1, threads)) * 100))
+    percent,
+    source
   };
 }
 
@@ -317,7 +374,7 @@ export async function processes(limit = 8) {
 
 export async function systemReport() {
   const [ifaces, space, bt, procs] = await Promise.all([interfaces(), disk(), bluetooth(), processes()]);
-  const c = cpu();
+  const c = await cpu();
   const mem = memory();
   return {
     ok: true,
