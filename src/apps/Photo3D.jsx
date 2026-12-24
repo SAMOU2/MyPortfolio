@@ -9,12 +9,15 @@ import {
   heightField,
   meshFromField,
   objFromMesh,
-  renderRelief
+  renderRelief,
+  studioColor
 } from '../os/photo3d.js';
 
-/* Photo 3D : on importe une photo, sa lumière devient un relief, et on la fait
-   tourner à la souris. « Télécharger » donne le vrai modèle OBJ, couleurs
-   comprises.
+/* Photo 3D : on importe une photo, sa lumière devient un relief — et si le
+   fond est uniforme, la silhouette est découpée : l'objet a un dos plat et
+   des parois, on tourne autour de lui comme dans un vrai visionneur 3D
+   (fond en dégradé, ombre douce, lumière de studio). « Télécharger » donne
+   le vrai modèle OBJ, couleurs comprises.
 
    Le rendu passe d'abord par la carte graphique (WebGL) : un seul appel de
    dessin, donc aucune couture entre les facettes. Si le pilote refuse de
@@ -23,13 +26,15 @@ import {
 const TEX_MAX = 1024; // taille maximale de la texture
 const CPU_MAX = 620; // largeur maximale du rendu logiciel
 const START = { yaw: -0.18, pitch: -0.16, depth: DEPTH };
-const CLEAR = [7, 11, 15]; // couleur de fond du canevas
-/* rotation automatique : un balancement de ±20° qui montre le relief sans
-   jamais présenter la photo de profil (où elle disparaîtrait) */
-const sway = (t) => Math.sin(t) * 0.35;
+const CLEAR = [7, 11, 15]; // couleur d'effacement (le fond studio est dessiné par-dessus)
+/* rotation automatique : un tourne-disque lent — on fait le tour de l'objet,
+   dos plat et parois compris (le réglage « Rotation auto » l'arrête) */
+const SPIN_GPU = 0.008; // radian par image (~13 s par tour)
+const SPIN_CPU = 0.034; // le rendu logiciel tourne ~4 fois moins souvent
 
 /* ------------------------------ shaders -------------------------------- */
 /* sources en ASCII pur : certains pilotes refusent les accents dans un shader */
+/* uMode : 0 = l'objet, 1 = l'ombre douce, 2 = le fond du studio */
 const VERT = [
   'attribute vec3 aPos;',
   'attribute vec2 aUV;',
@@ -37,30 +42,59 @@ const VERT = [
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
+  'uniform float uMode;',
+  'uniform float uYBot;',
   'varying vec2 vUV;',
   'varying float vLit;',
   'varying float vSpec;',
   'void main() {',
-  '  gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
-  '  vUV = aUV;',
-  '  vec3 n = normalize(uRot * aNrm);',
-  '  vec3 L = normalize(vec3(-0.45, 0.65, 0.85));',
-  '  vec3 V = vec3(0.0, 0.0, 1.0);',
-  '  vLit = clamp(dot(n, L), 0.0, 1.0);',
-  '  vSpec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 26.0);',
+  '  if (uMode > 1.5) {',
+  '    gl_Position = vec4(aPos.xy, 0.0, 1.0);',
+  '    vUV = aPos.xy * 0.5 + 0.5;',
+  '    vLit = 1.0;',
+  '    vSpec = 0.0;',
+  '  } else if (uMode > 0.5) {',
+  '    gl_Position = uMVP * vec4(aPos.x, uYBot, aPos.z, 1.0);',
+  '    vUV = aUV;',
+  '    vLit = 1.0;',
+  '    vSpec = 0.0;',
+  '  } else {',
+  '    gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
+  '    vUV = aUV;',
+  '    vec3 n = normalize(uRot * aNrm);',
+  '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
+  '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
+  '    vec3 V = vec3(0.0, 0.0, 1.0);',
+  '    float d1 = max(dot(n, L1), 0.0);',
+  '    float d2 = max(dot(n, L2), 0.0);',
+  '    vLit = 0.55 + 0.52 * d1 + 0.16 * d2;',
+  '    vSpec = pow(max(dot(n, normalize(L1 + V)), 0.0), 30.0);',
+  '  }',
   '}'
 ].join('\n');
 
 const FRAG = [
   'precision mediump float;',
   'uniform sampler2D uTex;',
+  'uniform float uMode;',
   'varying vec2 vUV;',
   'varying float vLit;',
   'varying float vSpec;',
   'void main() {',
-  '  vec4 c = texture2D(uTex, vUV);',
-  '  vec3 col = c.rgb * (0.72 + 0.46 * vLit) + vec3(vSpec * 0.30);',
-  '  gl_FragColor = vec4(col, 1.0);',
+  '  if (uMode > 1.5) {',
+  '    float d = length(vUV - vec2(0.5)) / 0.62;',
+  '    float t = clamp(d, 0.0, 1.0);',
+  '    t = t * t * (3.0 - 2.0 * t);',
+  '    gl_FragColor = vec4(mix(vec3(0.07843, 0.10980, 0.14118), vec3(0.02745, 0.03922, 0.05490), t), 1.0);',
+  '  } else if (uMode > 0.5) {',
+  '    float r = length(vUV - vec2(0.5)) * 2.0;',
+  '    float t = clamp((r - 0.15) / 0.85, 0.0, 1.0);',
+  '    t = t * t * (3.0 - 2.0 * t);',
+  '    gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - t) * 0.45);',
+  '  } else {',
+  '    vec4 c = texture2D(uTex, vUV);',
+  '    gl_FragColor = vec4(c.rgb * vLit + vec3(vSpec * 0.22), 1.0);',
+  '  }',
   '}'
 ].join('\n');
 
@@ -153,21 +187,42 @@ export default function Photo3D({ win }) {
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
+    const uMode = gl.getUniformLocation(prog, 'uMode');
+    const uYBot = gl.getUniformLocation(prog, 'uYBot');
     const uTex = gl.getUniformLocation(prog, 'uTex');
     if (aPos < 0 || aUV < 0) {
       setCpu(true);
       return undefined;
     }
 
+    const make = (data) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      return b;
+    };
+
+    /* fond du studio : deux triangles en coordonnées écran */
+    const bgBuf = make(
+      new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0])
+    );
+    /* ombre douce : losange horizontal sous l'objet (y piloté par uYBot) */
+    const shPos = make(
+      new Float32Array([
+        -0.95, 0, -0.45, 0.95, 0, -0.45, 0.95, 0, 0.45, -0.95, 0, -0.45, 0.95, 0, 0.45, -0.95, 0, 0.45
+      ])
+    );
+    const shUV = make(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]));
+
     /* maillage : trois tampons de sommets et le tampon d'indices */
     let buffers = null;
     if (mesh) {
-      const make = (data) => {
-        const b = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, b);
-        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-        return b;
-      };
+      /* dessiner plus de 65 535 sommets demande l'extension 32 bits ;
+         sans elle, on passe au repli logiciel plutôt qu'à un écran vide */
+      if (mesh.indices instanceof Uint32Array && !gl.getExtension('OES_element_index_uint')) {
+        setCpu(true);
+        return undefined;
+      }
       const posBuf = make(mesh.vertices);
       const uvBuf = make(mesh.uvs);
       const nrmBuf = make(mesh.normals);
@@ -208,21 +263,55 @@ export default function Photo3D({ win }) {
       const h = canvas.height || 1;
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (!buffers) return;
+      gl.useProgram(prog);
+      gl.enableVertexAttribArray(aPos);
+      gl.enableVertexAttribArray(aUV);
+
+      /* 1) le fond du studio : dégradé radial, sans profondeur */
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.BLEND);
+      if (uMode) gl.uniform1f(uMode, 2);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       const v = view.current;
-      const { mvp, rot } = camera(w / h, v.yaw + sway(phase.current), v.pitch, mesh.ratio, v.zoom);
+      const aspect = w / h;
 
-      gl.useProgram(prog);
+      /* 2) l'ombre douce sous l'objet (l'objet sera dessiné par-dessus) */
+      if (mesh) {
+        const yBot = -(mesh.ratio / 2) * Math.cos(v.pitch) - 0.06;
+        const ground = camera(aspect, 0, 0, mesh.ratio, v.zoom);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        if (uMode) gl.uniform1f(uMode, 1);
+        gl.uniformMatrix4fv(uMVP, false, ground.mvp);
+        if (uYBot) gl.uniform1f(uYBot, yBot);
+        gl.bindBuffer(gl.ARRAY_BUFFER, shPos);
+        gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, shUV);
+        gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+      }
+
+      /* 3) l'objet : le relief de la photo, éclairé par le studio */
+      if (!buffers || !mesh) return;
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      const { mvp, rot } = camera(aspect, v.yaw + phase.current, v.pitch, mesh.ratio, v.zoom);
+      if (uMode) gl.uniform1f(uMode, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
-      gl.enableVertexAttribArray(aPos);
       gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvBuf);
-      gl.enableVertexAttribArray(aUV);
       gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 0, 0);
       if (aNrm >= 0) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
         gl.enableVertexAttribArray(aNrm);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
         gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
       }
 
@@ -252,23 +341,27 @@ export default function Photo3D({ win }) {
       if (w < 16 || h < 16) return;
       try {
         const size = 48;
+        const x0 = Math.max(0, Math.floor(w / 2) - size / 2);
+        const y0 = Math.max(0, Math.floor(h / 2) - size / 2);
         const px = new Uint8Array(size * size * 4);
-        gl.readPixels(
-          Math.max(0, Math.floor(w / 2) - size / 2),
-          Math.max(0, Math.floor(h / 2) - size / 2),
-          size,
-          size,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          px
-        );
+        gl.readPixels(x0, y0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
         let drawn = false;
-        for (let i = 0; i < px.length; i += 4) {
-          if (
-            Math.abs(px[i] - CLEAR[0]) > 6 ||
-            Math.abs(px[i + 1] - CLEAR[1]) > 6 ||
-            Math.abs(px[i + 2] - CLEAR[2]) > 6
-          ) {
+        for (let i = 0; i < size * size; i += 1) {
+          const gx = (i % size) + x0;
+          const gy = Math.floor(i / size) + y0;
+          /* ce que le fond DU STUDIO devrait produire à ce pixel (lecture
+             par le bas, mais le dégradé est symétrique) */
+          const bgc = studioColor((gx + 0.5) / w, (gy + 0.5) / h);
+          const o = i * 4;
+          const isBg =
+            Math.abs(px[o] - bgc[0]) <= 6 &&
+            Math.abs(px[o + 1] - bgc[1]) <= 6 &&
+            Math.abs(px[o + 2] - bgc[2]) <= 6;
+          const isClear =
+            Math.abs(px[o] - CLEAR[0]) <= 6 &&
+            Math.abs(px[o + 1] - CLEAR[1]) <= 6 &&
+            Math.abs(px[o + 2] - CLEAR[2]) <= 6;
+          if (!isBg && !isClear) {
             drawn = true;
             break;
           }
@@ -301,7 +394,7 @@ export default function Photo3D({ win }) {
       const v = view.current;
       if (!v.spin && !dirty.current) return; // rien ne bouge : aucun calcul
       dirty.current = false;
-      if (v.spin) phase.current += 0.012;
+      if (v.spin) phase.current += SPIN_GPU;
       draw();
       frames += 1;
       if (frames === 2) verify();
@@ -319,6 +412,9 @@ export default function Photo3D({ win }) {
         gl.deleteBuffer(buffers.nrmBuf);
         gl.deleteBuffer(buffers.idxBuf);
       }
+      gl.deleteBuffer(bgBuf);
+      gl.deleteBuffer(shPos);
+      gl.deleteBuffer(shUV);
       if (texture) gl.deleteTexture(texture);
       gl.deleteProgram(prog);
     };
@@ -368,7 +464,7 @@ export default function Photo3D({ win }) {
       off.width = w;
       off.height = h;
       const data = renderRelief(cpuMesh, pixels, w, h, {
-        yaw: v.yaw + sway(phase.current),
+        yaw: v.yaw + phase.current,
         pitch: v.pitch,
         depth: v.depth,
         zoom: v.zoom
@@ -402,7 +498,7 @@ export default function Photo3D({ win }) {
       if (now - last < 70) return; // le rendu logiciel est plus lent : ~14 im/s
       last = now;
       dirty.current = false;
-      if (v.spin) phase.current += 0.05;
+      if (v.spin) phase.current += SPIN_CPU;
       draw();
     };
     dirty.current = true;
@@ -441,8 +537,8 @@ export default function Photo3D({ win }) {
       const data = tctx.getImageData(0, 0, cw, ch);
       const cols = Math.min(GRID_MAX, Math.max(48, Math.round(cw / 7)));
       setMesh(meshFromField(heightField(data, cols)));
-      /* maillage allégé, pour le rendu logiciel */
-      setCpuMesh(meshFromField(heightField(data, Math.min(96, cols))));
+      /* maillage allégé, pour le rendu logiciel (96² cellules au plus) */
+      setCpuMesh(meshFromField(heightField(data, Math.min(96, cols), 96 * 96)));
       setTex(texCanvas);
       try {
         setSrc(texCanvas.toDataURL('image/jpeg', 0.82));
@@ -479,8 +575,8 @@ export default function Photo3D({ win }) {
     os.toast(
       t('Modèle 3D téléchargé'),
       t('{n} sommets, {f} facettes — fichier OBJ avec les couleurs.', {
-        n: mesh.cols * mesh.rows,
-        f: (mesh.cols - 1) * (mesh.rows - 1)
+        n: mesh.vcount,
+        f: mesh.indices.length / 3
       }),
       'download'
     );
@@ -620,8 +716,8 @@ export default function Photo3D({ win }) {
       <p className="p3d-note">
         {mesh
           ? t('{n} sommets · {f} facettes · glissez pour tourner, molette pour zoomer.', {
-              n: mesh.cols * mesh.rows,
-              f: (mesh.cols - 1) * (mesh.rows - 1)
+              n: mesh.vcount,
+              f: mesh.indices.length / 3
             })
           : t('La photo reste sur votre appareil : rien n’est envoyé au serveur.')}
         {mesh && ' ' + t('Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.')}

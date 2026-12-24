@@ -6,7 +6,7 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
-import { heightField, meshFromField, objFromMesh, renderRelief, camera } from '../src/os/photo3d.js';
+import { heightField, meshFromField, objFromMesh, renderRelief, camera, studioColor, silhouetteMask } from '../src/os/photo3d.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -1437,8 +1437,12 @@ try {
     const lines = obj.split('\n');
     const vs = lines.filter((l) => l.startsWith('v '));
     const faces = lines.filter((l) => l.startsWith('f '));
-    check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : sommets colorés (OBJ v x y z r g b)');
-    check(faces.length === 9, 'Photo 3D : facettes quads calculées');
+    /* objet fermé : 16 devant + 16 dos + 48 parois (12 bords × 4 sommets) */
+    check(vs.length === 80 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 80 sommets colorés (v x y z r g b)');
+    check(faces.length === 60 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 60 facettes triangulaires');
+    let zMin = Infinity;
+    for (let k = 2; k < mesh.vertices.length; k += 3) if (mesh.vertices[k] < zMin) zMin = mesh.vertices[k];
+    check(zMin === -1, 'Photo 3D : dos plat extrudé derrière la photo (épaisseur visible)');
     /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
     const big = 24;
     const bigData = new Uint8ClampedArray(big * big * 4);
@@ -1474,8 +1478,48 @@ try {
       'Photo 3D : rendu économe (texture ≤ 1024 px, rien à recalculer à l’arrêt)'
     );
     check(
-      mesh.uvs.length === 32 && mesh.normals.length === 48 && mesh.indices.length === 54,
+      mesh.uvs.length === (mesh.vertices.length / 3) * 2 &&
+        mesh.normals.length === mesh.vertices.length &&
+        mesh.indices.length === 180 &&
+        mesh.vcount === 80,
       'Photo 3D : maillage complet (texture, normales, triangles)'
+    );
+    /* silhouette : un fond uniforme se découpe, un dégradé ne triche pas */
+    const sN = 16;
+    const sData = new Uint8ClampedArray(sN * sN * 4);
+    for (let j = 0; j < sN; j += 1) {
+      for (let i = 0; i < sN; i += 1) {
+        const k = (j * sN + i) * 4;
+        const on = Math.hypot(i - 7.5, j - 7.5) <= 4.5;
+        sData[k] = on ? 30 : 210;
+        sData[k + 1] = on ? 40 : 210;
+        sData[k + 2] = on ? 60 : 210;
+        sData[k + 3] = 255;
+      }
+    }
+    const sField = heightField({ data: sData, width: sN, height: sN }, sN);
+    let sFg = 0;
+    if (sField.mask) for (let k = 0; k < sN * sN; k += 1) if (sField.mask[k]) sFg += 1;
+    check(
+      !!sField.mask && sFg > sN * sN * 0.15 && sFg < sN * sN * 0.6,
+      'Photo 3D : silhouette découpée (le disque sombre sort du fond gris)'
+    );
+    const gData = new Uint8ClampedArray(sN * sN * 4);
+    for (let j = 0; j < sN; j += 1) {
+      for (let i = 0; i < sN; i += 1) {
+        const k = (j * sN + i) * 4;
+        const v = Math.round((i * 200) / 15);
+        gData[k] = v;
+        gData[k + 1] = v;
+        gData[k + 2] = v;
+        gData[k + 3] = 255;
+      }
+    }
+    const gField = heightField({ data: gData, width: sN, height: sN }, sN);
+    check(gField.mask === null, 'Photo 3D : sans silhouette nette, la plaque reste complète');
+    check(
+      silhouetteMask(4, 4, new Uint8Array(4 * 4 * 3)) === null,
+      'Photo 3D : découpe refusée quand tout se ressemble (plaque complète)'
     );
     /* sans ce tampon lié, drawElements ne dessine rien (écran noir) */
     check(
@@ -1490,9 +1534,22 @@ try {
     });
     let painted = 0;
     for (let i = 0; i < 80 * 60; i += 1) {
-      if (cpuPixels[i * 4] !== 7 || cpuPixels[i * 4 + 1] !== 11 || cpuPixels[i * 4 + 2] !== 15) painted += 1;
+      const u = ((i % 80) + 0.5) / 80;
+      const v = (Math.floor(i / 80) + 0.5) / 60;
+      const bgc = studioColor(u, v);
+      if (
+        Math.abs(cpuPixels[i * 4] - bgc[0]) > 10 ||
+        Math.abs(cpuPixels[i * 4 + 1] - bgc[1]) > 10 ||
+        Math.abs(cpuPixels[i * 4 + 2] - bgc[2]) > 10
+      ) {
+        painted += 1;
+      }
     }
-    check(painted > 200, 'Photo 3D : rendu logiciel de secours (le relief est bien peint)');
+    check(painted > 200, 'Photo 3D : rendu logiciel de secours (l’objet et son ombre sont peints)');
+    check(
+      /uMode/.test(p3dSrc) && /studioColor/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')),
+      'Photo 3D : studio — dégradé de fond et ombre douce sous l’objet'
+    );
     check(
       /readPixels/.test(p3dSrc) && /setCpu\(true\)/.test(p3dSrc) && /camera\(/.test(p3dSrc),
       'Photo 3D : bascule automatique vers le rendu logiciel si la carte ne dessine rien'
@@ -1501,7 +1558,7 @@ try {
     /* zoom à la molette, sans bouton : la caméra grossit le relief */
     check(
       /addEventListener\('wheel', onWheel, \{ passive: false \}\)/.test(p3dSrc) &&
-        /camera\(w \/ h, v\.yaw \+ sway\(phase\.current\), v\.pitch, mesh\.ratio, v\.zoom\)/.test(p3dSrc),
+        /camera\(aspect, v\.yaw \+ phase\.current, v\.pitch, mesh\.ratio, v\.zoom\)/.test(p3dSrc),
       'Photo 3D : zoom à la molette (aucun bouton)'
     );
     check(
