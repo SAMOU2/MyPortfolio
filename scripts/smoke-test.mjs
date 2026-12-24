@@ -1473,6 +1473,16 @@ try {
       'Photo 3D : bascule automatique vers le rendu logiciel si la carte ne dessine rien'
     );
     check(camera(1.6, 0, 0, 1).mvp.length === 16, 'Photo 3D : caméra partagée (une seule projection)');
+    /* zoom à la molette, sans bouton : la caméra grossit le relief */
+    check(
+      /addEventListener\('wheel', onWheel, \{ passive: false \}\)/.test(p3dSrc) &&
+        /camera\(w \/ h, v\.yaw \+ sway\(phase\.current\), v\.pitch, mesh\.ratio, v\.zoom\)/.test(p3dSrc),
+      'Photo 3D : zoom à la molette (aucun bouton)'
+    );
+    check(
+      camera(1.6, 0, 0, 1, 2).mvp[0] > camera(1.6, 0, 0, 1, 1).mvp[0],
+      'Photo 3D : le zoom agrandit bien la scène'
+    );
     check(
       bigField.h.every((v) => v >= 0 && v <= 1) &&
         new Set(Array.from(bigField.h).map((v) => v.toFixed(3))).size > 10,

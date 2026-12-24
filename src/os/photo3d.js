@@ -250,11 +250,11 @@ export const scaleM = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 
 export const translateZ = (z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
 
 /* caméra : place le relief au centre, à la bonne taille pour la fenêtre */
-export function camera(aspect, yaw, pitch, ratio) {
+export function camera(aspect, yaw, pitch, ratio, zoom = 1) {
   const rot = mul4(rotX(pitch), rotY(yaw));
   const visH = 2 * CAM_DIST * Math.tan(FOV / 2);
   const visW = visH * aspect;
-  const s = Math.min(visW * 0.82, (visH * 0.80) / Math.max(0.05, ratio));
+  const s = Math.min(visW * 0.82, (visH * 0.80) / Math.max(0.05, ratio)) * zoom;
   const mvp = mul4(perspective(FOV, aspect, 0.1, 20), mul4(translateZ(-CAM_DIST), mul4(rot, scaleM(s))));
   return { mvp, rot };
 }
@@ -263,7 +263,7 @@ export function camera(aspect, yaw, pitch, ratio) {
 const LIGHT = [-0.45, 0.65, 0.85];
 
 /* rendu logiciel : triangles texturés, triés par profondeur, dans une image RGBA */
-export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = DEPTH }) {
+export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = DEPTH, zoom = 1 }) {
   const out = new Uint8ClampedArray(width * height * 4);
   out.fill(0);
   for (let i = 0; i < width * height; i += 1) {
@@ -274,7 +274,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   }
   if (!mesh || !photo || !width || !height) return out;
 
-  const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio);
+  const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom);
   const { vertices, uvs, normals, indices, colors, cols, rows } = mesh;
   const n = cols * rows;
   const sx = new Float32Array(n);
