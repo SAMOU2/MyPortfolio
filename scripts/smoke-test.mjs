@@ -1508,6 +1508,13 @@ try {
       camera(1.6, 0, 0, 1, 2).mvp[0] > camera(1.6, 0, 0, 1, 1).mvp[0],
       'Photo 3D : le zoom agrandit bien la scène'
     );
+    /* curseur de relief : piste remplie, curseur rond, valeur en clair */
+    check(
+      /\.p3d-depth input\[type="range"\]::-webkit-slider-thumb/.test(cssP3) &&
+        /--val/.test(p3dSrc) &&
+        /\.p3d-depth-val/.test(cssP3),
+      'Photo 3D : curseur de relief soigné (piste remplie, curseur rond, pourcentage)'
+    );
     check(
       bigField.h.every((v) => v >= 0 && v <= 1) &&
         new Set(Array.from(bigField.h).map((v) => v.toFixed(3))).size > 10,

@@ -576,16 +576,19 @@ export default function Photo3D({ win }) {
           />
         </label>
 
-        <label className="p3d-depth">
-          {t('Relief')}
+        <label className="p3d-depth" title={t('Profondeur du relief')}>
+          <span className="p3d-depth-name">{t('Relief')}</span>
           <input
             type="range"
             min="0.02"
             max="0.35"
             step="0.005"
             value={depth}
+            style={{ '--val': Math.round(((depth - 0.02) / 0.33) * 100) }}
             onChange={(e) => setDepth(Number(e.target.value))}
+            aria-label={t('Profondeur du relief')}
           />
+          <span className="p3d-depth-val">{Math.round(((depth - 0.02) / 0.33) * 100)} %</span>
         </label>
 
         <button

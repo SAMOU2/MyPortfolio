@@ -711,6 +711,7 @@ EN['Importez une photo : sa lumière devient du relief, en 3D.'] = 'Import a pho
 EN['Importer une photo'] = 'Import a photo';
 EN['Conversion…'] = 'Converting…';
 EN['Relief'] = 'Relief';
+EN['Profondeur du relief'] = 'Relief depth';
 EN['Rotation auto'] = 'Auto rotation';
 EN['Rotation arrêtée'] = 'Rotation stopped';
 EN['Rotation automatique'] = 'Automatic rotation';
