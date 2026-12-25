@@ -384,8 +384,41 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
 }
 
 /* ImageData → grille de hauteurs, de couleurs et de silhouette (cols × rows) */
-export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX) {
+/* carte (profondeur, luminosité…) -> grille de cellules du maillage, bilinéaire,
+   centres alignés : `depth` vient du modèle, `null` garde la luminance de la photo */
+export function resampleMap(map, sw, sh, cols, rows) {
+  const out = new Float32Array(cols * rows);
+  if (sw === cols && sh === rows) {
+    out.set(map);
+    return out;
+  }
+  for (let j = 0; j < rows; j += 1) {
+    const sy = Math.min(sh - 1, Math.max(0, ((j + 0.5) / rows) * sh - 0.5));
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const fy = sy - y0;
+    for (let i = 0; i < cols; i += 1) {
+      const sx = Math.min(sw - 1, Math.max(0, ((i + 0.5) / cols) * sw - 0.5));
+      const x0 = Math.floor(sx);
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const fx = sx - x0;
+      const a = map[y0 * sw + x0];
+      const b = map[y0 * sw + x1];
+      const c = map[y1 * sw + x0];
+      const d = map[y1 * sw + x1];
+      out[j * cols + i] = (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+    }
+  }
+  return out;
+}
+
+/* `depth` : carte de profondeur { data, width, height } issue du modèle local
+   (src/os/depth.js) — le relief suit la géométrie réelle de la scène au lieu de
+   suivre la clarté. Absente ou invalide, on retombe sur la luminance. */
+export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, depth = null) {
   const { data, width, height } = image;
+  const dmap =
+    depth && depth.data && depth.width > 1 && depth.height > 1 ? depth : null;
   /* grille bornée en cellules, ratio de la photo préservé */
   let grid = Math.max(2, Math.round(cols));
   let rows = Math.max(2, Math.round((grid * height) / Math.max(1, width)));
@@ -431,10 +464,15 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX) {
       field.c[k * 3 + 2] = b;
     }
   }
+  /* profondeur mesurée par le modèle : elle remplace la luminance comme hauteur,
+     tout le reste du pipeline (silhouette, lissage, aplatissements) s'applique pareil */
+  if (dmap) field.h.set(resampleMap(dmap.data, dmap.width, dmap.height, cols, rows));
   /* silhouette du sujet (null = garder le rectangle) */
   field.mask = silhouetteMask(cols, rows, field.c, alpha);
-  /* relief lisible : lissage puis normalisation du contraste */
-  blurHeights(field.h, cols, rows);
+  /* relief lisible : lissage puis normalisation du contraste.
+     la carte du modèle est rendue par niveaux (sortie quantifiée) : deux passes
+     de plus cassent ces paliers sans effacer le galbe des surfaces */
+  blurHeights(field.h, cols, rows, dmap ? 5 : 3);
   normalizeHeights(field.h, field.mask);
   flattenBorders(field.h, cols, rows);
   /* bords du sujet nets : le relief ne déforme pas la silhouette */

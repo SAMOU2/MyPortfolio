@@ -12,6 +12,7 @@ import {
   renderRelief,
   studioColor
 } from '../os/photo3d.js';
+import { estimateDepth, depthErrorMessage } from '../os/depth.js';
 
 /* Photo 3D : on importe une photo, sa lumière devient un relief — et si le
    fond est nettement distinct du sujet, la silhouette se détache : le sujet
@@ -20,6 +21,11 @@ import {
    tourne autour de lui comme dans un vrai visionneur 3D (fond en dégradé,
    ombre douce, lumière de studio). « Télécharger » donne le vrai modèle
    OBJ, couleurs comprises.
+
+   Le bouton « Profondeur IA » remplace la clarté par la distance réelle des
+   objets, estimée sur l'appareil par un modèle de vision (src/os/depth.js) : le
+   modèle est téléchargé une fois depuis ce site, l'image n'est jamais envoyée,
+   et si l'estimation échoue on revient à la luminance en disant pourquoi.
 
    Le rendu passe d'abord par la carte graphique (WebGL) : un seul appel de
    dessin, donc aucune couture entre les facettes. Si le pilote refuse de
@@ -33,6 +39,16 @@ const CLEAR = [7, 11, 15]; // couleur d'effacement (le fond studio est dessiné 
    dos plat et parois compris (le réglage « Rotation auto » l'arrête) */
 const SPIN_GPU = 0.008; // radian par image (~13 s par tour)
 const SPIN_CPU = 0.034; // le rendu logiciel tourne ~4 fois moins souvent
+/* libellés de l'état d'analyse (t() les traduit à l'affichage) */
+const AI_LABEL = {
+  idle: 'Profondeur IA',
+  queue: 'Analyse…',
+  model: 'Chargement du modèle',
+  load: 'Préparation…',
+  run: 'Estimation…',
+  ok: 'Profondeur IA',
+  erreur: 'IA indisponible'
+};
 
 /* ------------------------------ shaders -------------------------------- */
 /* sources en ASCII pur : certains pilotes refusent les accents dans un shader */
@@ -155,6 +171,15 @@ export default function Photo3D({ win }) {
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
   const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
+  /* profondeur estimée localement (src/os/depth.js) : l'image est gardée pour
+     pouvoir recalculer le maillage avec ou sans le modèle */
+  const [ai, setAi] = useState(false);
+  const [aiState, setAiState] = useState('idle'); // idle | model | load | run | ok | erreur
+  const [aiPct, setAiPct] = useState(0); // téléchargement du modèle, en pourcentage réel
+  const [aiError, setAiError] = useState('');
+  const rawRef = useRef(null); // ImageData de la photo importée
+  const colsRef = useRef(GRID_MAX);
+  const depthRef = useRef(null); // carte { data, width, height } du modèle
 
   useEffect(() => {
     os.setWindowTitle(win.id, t('Photo 3D'));
@@ -529,6 +554,64 @@ export default function Photo3D({ win }) {
     };
   }, [cpu, cpuMesh, tex]);
 
+  /* --------------------------- maillage et IA ---------------------------- */
+  /* le même pipeline, avec ou sans la carte de profondeur : une seule source de
+     vérité pour le maillage affiché et téléchargé */
+  const rebuild = (map = depthRef.current) => {
+    const data = rawRef.current;
+    if (!data) return;
+    const cols = colsRef.current;
+    setMesh(meshFromField(heightField(data, cols, GRID_MAX * GRID_MAX, map)));
+    /* maillage allégé, pour le rendu logiciel (128² cellules au plus) */
+    setCpuMesh(meshFromField(heightField(data, Math.min(128, cols), 128 * 128, map)));
+  };
+
+  const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
+
+  /* l'image est analysée ici, par le modèle téléchargé depuis notre site :
+     aucun envoi, aucune photo sur un serveur */
+  const runAi = async () => {
+    const data = rawRef.current;
+    if (!data) return;
+    setAiState('queue');
+    setAiError('');
+    try {
+      const map = await estimateDepth(data, (p) => {
+        setAiState(p.state === 'done' ? 'ok' : p.state);
+        setAiPct(p.pct || 0);
+      });
+      depthRef.current = map;
+      rebuild(map);
+      setAiState('ok');
+      os.toast(t('Profondeur estimée'), t('Le relief suit la distance réelle des objets.'), 'check');
+    } catch (err) {
+      setAi(false);
+      setAiState('erreur');
+      const why = depthErrorMessage(err);
+      setAiError(why);
+      os.toast(
+        t('Profondeur IA indisponible'),
+        `${t(why)} ${t('Le relief suit de nouveau la clarté de la photo.')}`,
+        'warning'
+      );
+    }
+  };
+
+  const toggleAi = () => {
+    if (!rawRef.current) {
+      os.toast(t('Rien à analyser'), t('Importez d’abord une photo.'), 'warning');
+      return;
+    }
+    if (ai) {
+      setAi(false);
+      rebuild(null); /* retour à la luminance : instantané, rien à recalculer */
+      return;
+    }
+    setAi(true);
+    if (depthRef.current) rebuild(depthRef.current);
+    else runAi();
+  };
+
   /* ------------------------------ import ------------------------------- */
   const importPhoto = (file) => {
     if (!file) return;
@@ -561,10 +644,10 @@ export default function Photo3D({ win }) {
       /* le relief se calcule sur cette même image, aucun envoi au serveur */
       const data = tctx.getImageData(0, 0, cw, ch);
       /* grille fine : la silhouette ne marche pas en escalier */
-      const cols = Math.min(GRID_MAX, Math.max(64, Math.round(cw / 4)));
-      setMesh(meshFromField(heightField(data, cols)));
-      /* maillage allégé, pour le rendu logiciel (128² cellules au plus) */
-      setCpuMesh(meshFromField(heightField(data, Math.min(128, cols), 128 * 128)));
+      rawRef.current = data;
+      colsRef.current = Math.min(GRID_MAX, Math.max(64, Math.round(cw / 4)));
+      depthRef.current = null; /* photo nouvelle = profondeur à recalculer */
+      rebuild();
       setTex(texCanvas);
       try {
         setSrc(texCanvas.toDataURL('image/jpeg', 0.82));
@@ -575,6 +658,8 @@ export default function Photo3D({ win }) {
       URL.revokeObjectURL(url);
       setBusy(false);
       os.toast(t('Photo convertie en 3D'), t('Faites glisser pour tourner le relief.'), 'check');
+      /* le réglage « Profondeur IA » est resté activé : on l'applique à cette photo */
+      if (ai) runAi();
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -698,6 +783,20 @@ export default function Photo3D({ win }) {
           />
         </label>
 
+        <button
+          className={'btn btn-sm btn-ghost' + (ai ? ' on' : '')}
+          onClick={toggleAi}
+          disabled={aiRunning}
+          title={
+            aiError
+              ? t(aiError)
+              : t('Distance réelle des objets, estimée sur votre ordinateur — rien n’est envoyé')
+          }
+        >
+          <Icon name="bot" /> {t(AI_LABEL[aiState] || 'Profondeur IA')}
+          {aiState === 'model' && aiPct ? ` ${aiPct} %` : ''}
+        </button>
+
         <label className="p3d-depth" title={t('Profondeur du relief')}>
           <span className="p3d-depth-name">{t('Relief')}</span>
           <input
@@ -746,7 +845,11 @@ export default function Photo3D({ win }) {
               f: mesh.indices.length / 3
             })
           : t('La photo reste sur votre appareil : rien n’est envoyé au serveur.')}
-        {mesh && ' ' + t('Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.')}
+        {mesh &&
+          (ai && depthRef.current
+            ? ' ' + t('Le relief suit la distance réelle, estimée par le modèle sur votre appareil.')
+            : ' ' +
+              t('Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.'))}
       </p>
     </div>
   );

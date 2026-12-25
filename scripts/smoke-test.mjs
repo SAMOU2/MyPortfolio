@@ -7,6 +7,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
 import { heightField, meshFromField, objFromMesh, renderRelief, camera, studioColor, silhouetteMask } from '../src/os/photo3d.js';
+import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -1521,6 +1522,51 @@ try {
           pitMesh.ao[3 * 8 + 3] < 0.6 &&
           pitMesh.ao[0] > 0.9,
         'Photo 3D : ombres de contact (les creux s’assombrissent)'
+      );
+    }
+    /* profondeur estimée : la carte du modèle remplace la clarté comme relief */
+    {
+      const size = depthInputSize(1024, 684);
+      const spread = normalizeDepth(new Float32Array([2, 5, 2, 5]));
+      const flat = normalizeDepth(new Float32Array([3, 3, 3, 3]));
+      /* une photo uniforme : la clarté seule ne donne aucun relief */
+      const iw = 64;
+      const ih = 64;
+      const px = new Uint8ClampedArray(iw * ih * 4).fill(160);
+      for (let i = 3; i < px.length; i += 4) px[i] = 255;
+      const img = { data: px, width: iw, height: ih };
+      const plain = heightField(img, 16);
+      /* carte du modèle : le bas est proche, le haut est lointain */
+      const dw = 4;
+      const dh = 4;
+      const dep = new Float32Array(dw * dh);
+      for (let j = 0; j < dh; j += 1)
+        for (let i = 0; i < dw; i += 1) dep[j * dw + i] = j / (dh - 1);
+      const deep = heightField(img, 16, 16 * 16, { data: dep, width: dw, height: dh });
+      /* carte invalide (un seul point) : on retombe sur la clarté sans erreur */
+      const bad = heightField(img, 16, 16 * 16, { data: new Float32Array(1), width: 1, height: 1 });
+      const band = (f, a, b) => {
+        let s = 0;
+        let n = 0;
+        for (let j = a; j < b; j += 1)
+          for (let i = 0; i < f.cols; i += 1) {
+            s += f.h[j * f.cols + i];
+            n += 1;
+          }
+        return s / n;
+      };
+      check(
+        size.width % 14 === 0 &&
+          size.height % 14 === 0 &&
+          size.width <= 532 &&
+          spread[0] === 0 &&
+          spread[1] === 1 &&
+          flat.every((v) => v === 0) &&
+          Math.abs(band(plain, 2, 4) - band(plain, plain.rows - 4, plain.rows - 2)) < 0.05 &&
+          band(deep, deep.rows - 4, deep.rows - 2) - band(deep, 2, 4) > 0.25 &&
+          Math.abs(bad.h[8 * 16 + 8] - plain.h[8 * 16 + 8]) < 1e-6 &&
+          /connexion/i.test(depthErrorMessage(new TypeError('Failed to fetch'))),
+        'Photo 3D : la profondeur du modèle remplace la clarté (distance réelle)'
       );
     }
     /* silhouette : un fond uniforme se découpe, un dégradé ne triche pas */
