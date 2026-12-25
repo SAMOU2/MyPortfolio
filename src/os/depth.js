@@ -19,8 +19,15 @@ const STD = [0.229, 0.224, 0.225];
 const base = () =>
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 
+/* uniquement pour les tests hors navigateur (Node) : adresser le modèle et le
+   moteur ailleurs que sur le site ; en production, laisser vide */
+const overrides = {};
+export function configureDepth(opts = {}) {
+  Object.assign(overrides, opts);
+}
+
 /* le modèle est servi par le site lui-même (jamais un CDN : l'app reste autonome) */
-export const MODEL_URL = () => `${base()}models/depth-vits-q8.onnx`;
+export const MODEL_URL = () => overrides.modelUrl || `${base()}models/depth-vits-q8.onnx`;
 
 /* --------------------------- le calcul, sans dépendance ------------------ */
 
@@ -109,8 +116,13 @@ async function getOrt() {
     ortPromise = (async () => {
       const ort = await import('onnxruntime-web/wasm'); /* wasm seul : pas de WebGL/WebGPU inutiles, moitié moins de poids */
       const env = ort.env.wasm;
-      /* le bundler emballe le .wasm avec l'application : rien à configurer, le
-         fichier vient du même site que la page (aucun CDN) */
+      /* en production, le bundler a publié le .wasm avec l'application : rien à
+         configurer. En développement, c'est le serveur Vite qui sert le fichier
+         du paquet (sinon l'adresse calculée renvoie une page, pas du wasm). */
+      if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) {
+        env.wasmPaths = '/node_modules/onnxruntime-web/dist/';
+      }
+      if (overrides.wasmPaths) env.wasmPaths = overrides.wasmPaths;
       if (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) {
         /* threads si le navigateur les autorise (SharedArrayBuffer), sinon 1 */
         env.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency));
