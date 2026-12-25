@@ -720,6 +720,31 @@ EN['Photo convertie en 3D'] = 'Photo converted to 3D';
 EN['Faites glisser pour tourner le relief.'] = 'Drag to rotate the relief.';
 EN['Choisissez une image (PNG, JPEG, WebP).'] = 'Choose an image (PNG, JPEG, WebP).';
 EN['Cette image ne peut pas être lue.'] = 'This image cannot be read.';
+/* profondeur estimée localement (Photo 3D) */
+EN['Profondeur IA'] = 'AI depth';
+EN['Analyse…'] = 'Analyzing…';
+EN['Chargement du modèle'] = 'Loading the model';
+EN['Préparation…'] = 'Preparing…';
+EN['Estimation…'] = 'Estimating…';
+EN['IA indisponible'] = 'AI unavailable';
+EN['Rien à analyser'] = 'Nothing to analyze';
+EN['Distance réelle des objets, estimée sur votre ordinateur — rien n’est envoyé'] =
+  'Real distance of the objects, estimated on your computer — nothing is sent';
+EN['Profondeur estimée'] = 'Depth estimated';
+EN['Le relief suit la distance réelle des objets.'] = 'The relief now follows real distances.';
+EN['Profondeur IA indisponible'] = 'AI depth unavailable';
+EN['Le relief suit de nouveau la clarté de la photo.'] =
+  'The relief follows the photo brightness again.';
+EN['Le relief suit la distance réelle, estimée par le modèle sur votre appareil.'] =
+  'The relief follows real distances, estimated by the model on your device.';
+EN['Téléchargement du modèle impossible — vérifiez la connexion.'] =
+  'The model could not be downloaded — check your connection.';
+EN['Le moteur de calcul n’a pas pu démarrer sur ce navigateur.'] =
+  'The computation engine could not start in this browser.';
+EN['Mémoire insuffisante pour charger le modèle.'] =
+  'Not enough memory to load the model.';
+EN['Estimation de profondeur impossible.'] = 'Depth estimation failed.';
+EN['Le modèle n’a rien renvoyé.'] = 'The model returned nothing.';
 EN['Rien à télécharger'] = 'Nothing to download';
 EN['Importez d’abord une photo.'] = 'Import a photo first.';
 EN['Modèle 3D téléchargé'] = '3D model downloaded';
