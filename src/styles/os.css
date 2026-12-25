@@ -1237,6 +1237,10 @@ kbd {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
+  /* la fenêtre est son propre conteneur : les applications réagissent à SA
+     largeur (tablette, portable, fenêtre réduite), pas à celle de l'écran */
+  container-type: inline-size;
+  container-name: win;
   min-width: 360px;
   min-height: 240px;
   background: var(--win-bg);
@@ -1992,7 +1996,7 @@ kbd {
 .ct-meet-head { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 5px; }
 .ct-meet-head .ico { color: var(--accent); width: 15px; height: 15px; }
 .ct-meet p { margin: 0 0 9px; font-size: 10.5px; color: #93a8b0; line-height: 1.5; }
-.ct-form-wrap { padding: 24px; overflow: auto; }
+.ct-form-wrap { padding: 24px; overflow: visible; }
 .ct .field input, .ct .field textarea { width: 100%; }
 .ct .field textarea { min-height: 104px; }
 @media (max-width: 720px) {
@@ -2429,7 +2433,6 @@ kbd {
    ========================================================================== */
 @media (max-width: 1100px) {
   .sys-grid { grid-template-columns: 1fr; }
-  .ct { grid-template-columns: 280px 1fr; }
 }
 
 @media (max-width: 1200px) {
@@ -2448,6 +2451,32 @@ kbd {
   .sys-stats { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* ── Applications réactives à LA FENÊTRE (conteneur `win`) ──────────────
+   tablette, portable, fenêtre réduite : les sections/onglets restent
+   visibles — onglets de Paramètres qui passent en lignes (pas de barre
+   à défilement où « Fond d’écran » disparaît), sidebar d’Ordinateur
+   conservée tant qu’elle tient, Contact en une seule page qui défile. */
+@container win (max-width: 740px) {
+  .set { grid-template-columns: 1fr; overflow: auto; }
+  .set-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 6px;
+  }
+  .set-side-title { display: none; }
+  .set-main { overflow: visible; }
+  .set-nav { padding: 9px 11px; }
+}
+@container win (max-width: 600px) {
+  .fm-side { display: none; }
+}
+@container win (max-width: 720px) {
+  .ct-side { border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+}
+
 @media (max-width: 760px) {
   .win { min-width: 0; }
   .win.max {
@@ -2457,12 +2486,6 @@ kbd {
     height: calc(100vh - var(--panel-top) - var(--panel-bottom)) !important;
     border-radius: 0;
   }
-  .fm-side { display: none; }
-  .ct-side { border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
-  .set { grid-template-columns: 1fr; overflow: auto; }
-  .set-side { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 6px; }
-  .set-side-title { display: none; }
-  .set-main { overflow: visible; }
   /* petites largeurs : icônes en grille de 4 colonnes, défilement vertical
      interne au lieu d'un débordement sous la barre du bas */
   .desktop-icons {
