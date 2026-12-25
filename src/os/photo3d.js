@@ -18,6 +18,19 @@ export const DEPTH = 0.12; // profondeur par défaut : un objet lisible, photo f
 /* dos plat : z avant échelle. Le shader multiplie par « relief » — l'épaisseur
    de l'objet suit donc le réglage, et le dos reste parfaitement plan. */
 export const BACK_Z = -1;
+/* dos uni : un graphite sobre, sans photo. Recoller la photo à plat au dos
+   cassait l'illusion — on croyait voir deux objets différents en tournant. */
+export const BACK_HI = [64, 76, 94]; // haut du dos, il capte un peu de lumière
+export const BACK_LO = [42, 52, 66]; // bas du dos — reste visible sur le fond studio
+/* teinte du dos le long de la photo (v = 0 en haut) */
+export function backColor(v) {
+  const t = v < 0 ? 0 : v > 1 ? 1 : v;
+  return [
+    BACK_HI[0] + (BACK_LO[0] - BACK_HI[0]) * t,
+    BACK_HI[1] + (BACK_LO[1] - BACK_HI[1]) * t,
+    BACK_HI[2] + (BACK_LO[2] - BACK_HI[2]) * t
+  ];
+}
 
 /* luminance perçue (0 → 1), pondération Rec. 601 */
 export function luminance(r, g, b) {
@@ -602,9 +615,12 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
 
 /* grille → maillage d'OBJET fermant :
    • face avant  : le relief texturé de la photo, entière ;
-   • dos plat    : la photo à plat, à BACK_Z (deux triangles) ;
-   • parois      : le pourtour qui relie les deux — l'épaisseur se voit
-                   quand on tourne autour du modèle, sans jamais trou. */
+   • dos plat    : un graphite uni, à BACK_Z (deux triangles) — l'arrière
+                   d'un objet, pas une seconde impression de la photo ;
+   • parois      : le pourtour qui relie les deux, de la photo au graphite —
+                   l'épaisseur se voit quand on tourne, sans jamais de trou.
+   Le drapeau par sommet « tex » (1 = photo, 0 = dos uni) pilote le shader GPU,
+   le rendu logiciel et les couleurs de l'OBJ : les trois restent identiques. */
 export function meshFromField(field, depth = DEPTH) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
@@ -614,6 +630,7 @@ export function meshFromField(field, depth = DEPTH) {
   const C = [];
   const I = [];
   const AO = [];
+  const T = [];
   const front = new Int32Array(cols * rows).fill(-1);
   const stepX = 1 / Math.max(1, cols - 1);
   const stepY = ratio / Math.max(1, rows - 1);
@@ -622,12 +639,19 @@ export function meshFromField(field, depth = DEPTH) {
   const pu = (i) => i / Math.max(1, cols - 1);
   const pv = (j) => j / Math.max(1, rows - 1);
 
-  const push = (x, y, z, u, v, nx, ny, nz, k, a = 1) => {
+  /* t = 1 : sommet texturé (photo) ; t = 0 : sommet du dos uni, qui prend la
+     teinte graphite — l'OBJ exporté montre donc la même chose que l'écran */
+  const push = (x, y, z, u, v, nx, ny, nz, k, a = 1, t = 1) => {
     V.push(x, y, z);
     U.push(u, v);
     N.push(nx, ny, nz);
-    C.push(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]);
+    if (t > 0.5) C.push(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]);
+    else {
+      const bk = backColor(v);
+      C.push(bk[0], bk[1], bk[2]);
+    }
     AO.push(a);
+    T.push(t);
     return V.length / 3 - 1;
   };
 
@@ -685,10 +709,10 @@ export function meshFromField(field, depth = DEPTH) {
      constant, l'interpolation perspective donne le même rendu que la
      grille complète, pour un millième des facettes) */
   const backC = [
-    push(px(0), py(0), BACK_Z, 0, 0, 0, 0, -1, 0),
-    push(px(cols - 1), py(0), BACK_Z, 1, 0, 0, 0, -1, cols - 1),
-    push(px(0), py(rows - 1), BACK_Z, 0, 1, 0, 0, -1, (rows - 1) * cols),
-    push(px(cols - 1), py(rows - 1), BACK_Z, 1, 1, 0, 0, -1, rows * cols - 1)
+    push(px(0), py(0), BACK_Z, 0, 0, 0, 0, -1, 0, 1, 0),
+    push(px(cols - 1), py(0), BACK_Z, 1, 0, 0, 0, -1, cols - 1, 1, 0),
+    push(px(0), py(rows - 1), BACK_Z, 0, 1, 0, 0, -1, (rows - 1) * cols, 1, 0),
+    push(px(cols - 1), py(rows - 1), BACK_Z, 1, 1, 0, 0, -1, rows * cols - 1, 1, 0)
   ];
 
   /* faces avant : chaque cellule, sans exception — la surface est
@@ -745,8 +769,8 @@ export function meshFromField(field, depth = DEPTH) {
        l'ombre de contact suit le relief du bord, puis remise à 1 sur le dos */
     const w0 = push(x0, y0, z0, u0, v0, nx, ny, 0, k0, aoG[k0]);
     const w1 = push(x1, y1, z1, u1, v1, nx, ny, 0, k1, aoG[k1]);
-    const w2 = push(x1, y1, BACK_Z, u1, v1, nx, ny, 0, k1);
-    const w3 = push(x0, y0, BACK_Z, u0, v0, nx, ny, 0, k0);
+    const w2 = push(x1, y1, BACK_Z, u1, v1, nx, ny, 0, k1, 1, 0);
+    const w3 = push(x0, y0, BACK_Z, u0, v0, nx, ny, 0, k0, 1, 0);
     /* orientation : la normale géométrique doit pointer vers l'extérieur */
     const ax = x1 - x0;
     const ay = y1 - y0;
@@ -780,6 +804,7 @@ export function meshFromField(field, depth = DEPTH) {
     indices: new (I.length > 65535 ? Uint32Array : Uint16Array)(I),
     colors: new Uint8ClampedArray(C),
     ao: new Float32Array(AO),
+    tex: new Float32Array(T),
     heights: h,
     vcount: V.length / 3
   };
@@ -792,7 +817,7 @@ export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } =
   const out = [
     '# Photo 3D — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)',
     '# sommets : couleur par sommet (r g b dans 0-1), facettes : triangles',
-    '# objet ferme : face avant en relief, dos plat, parois = epaisseur',
+    '# objet ferme : face avant en relief, dos uni (graphite), parois = epaisseur',
     `# grille : ${cols} x ${rows} — ${vcount} sommets`,
     ''
   ];
@@ -994,6 +1019,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
   const aoA = mesh.ao && mesh.ao.length === n ? mesh.ao : null;
+  const texA = mesh.tex && mesh.tex.length === n ? mesh.tex : null;
   const key = norm3(KEY);
   const fill = norm3(FILL);
   const half = norm3([key[0], key[1], key[2] + 1]);
@@ -1050,6 +1076,11 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
        moins par coordonnée et par pixel — le repli logiciel reste dans
        son budget de temps */
     const inv = 1 / area;
+    /* triangle entièrement dos (t=0) : aucune lecture de texture, et un
+       triangle entièrement avant : aucun mélange — le mélange par pixel ne
+       concerne que les parois, où la photo vire au graphite */
+    const tsum = texA ? texA[a] + texA[b] + texA[c] : 3;
+    const plain = tsum === 0;
     const C0 = x1 * y2 - x2 * y1;
     const D0 = y1 - y2;
     const E0 = x2 - x1;
@@ -1084,7 +1115,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
         let r;
         let g;
         let b2;
-        if (tw) {
+        if (tw && !plain) {
           const u = (w0 * uvs[a * 2] * invw[a] + w1 * uvs[b * 2] * invw[b] + w2 * uvs[c * 2] * invw[c]) / iw;
           const v = (w0 * uvs[a * 2 + 1] * invw[a] + w1 * uvs[b * 2 + 1] * invw[b] + w2 * uvs[c * 2 + 1] * invw[c]) / iw;
           let tx = (u * tw) | 0;
@@ -1097,8 +1128,21 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
           r = tex[ti];
           g = tex[ti + 1];
           b2 = tex[ti + 2];
+          if (texA && tsum < 3) {
+            /* paroi : la tranche vire de la photo (sommet avant) au graphite
+               (sommet du dos), exactement comme le mélange du shader */
+            const tv = w0 * texA[a] + w1 * texA[b] + w2 * texA[c];
+            const kr = w0 * colors[a * 3] + w1 * colors[b * 3] + w2 * colors[c * 3];
+            const kg =
+              w0 * colors[a * 3 + 1] + w1 * colors[b * 3 + 1] + w2 * colors[c * 3 + 1];
+            const kb =
+              w0 * colors[a * 3 + 2] + w1 * colors[b * 3 + 2] + w2 * colors[c * 3 + 2];
+            r = r + (kr - r) * (1 - tv);
+            g = g + (kg - g) * (1 - tv);
+            b2 = b2 + (kb - b2) * (1 - tv);
+          }
         } else {
-          /* sans photo lisible : la couleur du sommet suffit à montrer l'objet */
+          /* dos uni (ou pas de photo lisible) : la couleur du sommet suffit */
           r = w0 * colors[a * 3] + w1 * colors[b * 3] + w2 * colors[c * 3];
           g = w0 * colors[a * 3 + 1] + w1 * colors[b * 3 + 1] + w2 * colors[c * 3 + 1];
           b2 = w0 * colors[a * 3 + 2] + w1 * colors[b * 3 + 2] + w2 * colors[c * 3 + 2];
