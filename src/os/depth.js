@@ -139,8 +139,14 @@ async function getOrt() {
 async function fetchModel(onProgress) {
   const res = await fetch(MODEL_URL(), { cache: 'force-cache' });
   if (!res.ok) throw new Error(`Modèle indisponible (réponse ${res.status})`);
+  /* le proxy peut retirer content-length : on affiche alors les octets reçus,
+     jamais un pourcentage inventé */
   const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !total) return res.arrayBuffer();
+  if (!res.body) {
+    const once = await res.arrayBuffer();
+    onProgress({ state: 'model', pct: 100, bytes: once.byteLength, total: once.byteLength });
+    return once;
+  }
   const reader = res.body.getReader();
   const chunks = [];
   let got = 0;
@@ -149,7 +155,12 @@ async function fetchModel(onProgress) {
     if (done) break;
     chunks.push(value);
     got += value.length;
-    onProgress({ state: 'model', pct: Math.min(99, Math.round((got / total) * 100)) });
+    onProgress({
+      state: 'model',
+      pct: total ? Math.min(99, Math.round((got / total) * 100)) : 0,
+      bytes: got,
+      total
+    });
   }
   const buf = new Uint8Array(got);
   let o = 0;

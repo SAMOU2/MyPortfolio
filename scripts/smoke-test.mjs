@@ -1462,7 +1462,7 @@ try {
     check(faces.length === 44 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 44 facettes triangulaires');
     let zMin = Infinity;
     for (let k = 2; k < mesh.vertices.length; k += 3) if (mesh.vertices[k] < zMin) zMin = mesh.vertices[k];
-    check(zMin === -1, 'Photo 3D : dos plat extrudé derrière la photo (épaisseur visible)');
+    check(zMin === -1, 'Photo 3D : dos plan extrudé derrière la photo (épaisseur visible)');
     /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
     const big = 24;
     const bigData = new Uint8ClampedArray(big * big * 4);
@@ -1523,6 +1523,36 @@ try {
           pitMesh.ao[0] > 0.9,
         'Photo 3D : ombres de contact (les creux s’assombrissent)'
       );
+    }
+    /* dos uni : plus de photo plaquée à l'arrière (l'illusion tenait mal
+       quand on tournait — un côté en relief, l'autre en photo plate) */
+    {
+      const nf = mesh.cols * mesh.rows;
+      const backBuf = renderRelief(mesh, { data, width: w, height: h }, 64, 64, {
+        yaw: Math.PI,
+        pitch: 0,
+        depth: 0.12,
+        zoom: 1
+      });
+      let bsum = 0;
+      let bn = 0;
+      for (let y = 24; y < 40; y += 1)
+        for (let x = 24; x < 40; x += 1) {
+          const o = (y * 64 + x) * 4;
+          bsum += (backBuf[o] + backBuf[o + 1] + backBuf[o + 2]) / 3;
+          bn += 1;
+        }
+      const backLum = bsum / bn;
+      check(
+        !!mesh.tex &&
+          mesh.tex.length === mesh.vcount &&
+          mesh.tex.slice(0, nf).every((t) => t === 1) &&
+          mesh.tex[nf] === 0 &&
+          mesh.colors[nf * 3] > 30 &&
+          mesh.colors[nf * 3] < 120 &&
+          backLum > 40 &&
+          backLum < 170,
+      'Photo 3D : dos uni graphite, visible mais sans photo (vu de derrière)');
     }
     /* profondeur estimée : la carte du modèle remplace la clarté comme relief */
     {
