@@ -439,6 +439,12 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX) {
   flattenBorders(field.h, cols, rows);
   /* bords du sujet nets : le relief ne déforme pas la silhouette */
   if (field.mask) flattenCutEdges(field.h, cols, rows, field.mask);
+  /* ciel traité comme ciel : le fond (flood de la découpe) devient un
+     plan reculé — ciel et nuages ne fabriquent plus de bosses nées de
+     la clarté, seul le sujet garde son relief */
+  if (field.mask) {
+    for (let k = 0; k < field.h.length; k += 1) if (!field.mask[k]) field.h[k] = 0;
+  }
   return field;
 }
 
@@ -508,8 +514,8 @@ function normalizeHeights(h, mask) {
   }
 }
 
-/* le long de la découpe, le relief s'aplatit en douceur : la photo garde
-   une silhouette nette au lieu d'un bord ondulé par les hauteurs */
+/* le long de la découpe, le relief descend en douceur vers le plan de
+   fond : la photo garde une silhouette nette au lieu d'un mur brutal */
 function flattenCutEdges(h, cols, rows, mask, reach = 3) {
   const n = cols * rows;
   const dist = new Int32Array(n).fill(-1);
@@ -552,7 +558,7 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
     const d = dist[k];
     if (d < 1 || d >= reach) continue;
     const m = smooth(d / reach);
-    h[k] = 0.5 + (h[k] - 0.5) * m;
+    h[k] = h[k] * m;
   }
 }
 
@@ -569,6 +575,7 @@ export function meshFromField(field, depth = DEPTH) {
   const N = [];
   const C = [];
   const I = [];
+  const AO = [];
   const front = new Int32Array(cols * rows).fill(-1);
   const stepX = 1 / Math.max(1, cols - 1);
   const stepY = ratio / Math.max(1, rows - 1);
@@ -577,13 +584,39 @@ export function meshFromField(field, depth = DEPTH) {
   const pu = (i) => i / Math.max(1, cols - 1);
   const pv = (j) => j / Math.max(1, rows - 1);
 
-  const push = (x, y, z, u, v, nx, ny, nz, k) => {
+  const push = (x, y, z, u, v, nx, ny, nz, k, a = 1) => {
     V.push(x, y, z);
     U.push(u, v);
     N.push(nx, ny, nz);
     C.push(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]);
+    AO.push(a);
     return V.length / 3 - 1;
   };
+
+  /* ombres de contact (cavités) : chaque sommet est comparé à la moyenne
+     de son voisinage — un creux s'assombrit, une bossaison reste claire.
+     Le relief se lit même de face, sans changer la photo elle-même. */
+  const aoG = new Float32Array(cols * rows);
+  {
+    const R = 2;
+    const GAIN = 1.7;
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        let sum = 0;
+        let n = 0;
+        for (let dj = -R; dj <= R; dj += 1) {
+          const jj = j + dj < 0 ? 0 : j + dj >= rows ? rows - 1 : j + dj;
+          for (let di = -R; di <= R; di += 1) {
+            const ii = i + di < 0 ? 0 : i + di >= cols ? cols - 1 : i + di;
+            sum += h[jj * cols + ii];
+            n += 1;
+          }
+        }
+        const diff = sum / n - h[j * cols + i];
+        aoG[j * cols + i] = 1 - Math.min(0.55, Math.max(0, diff * GAIN));
+      }
+    }
+  }
 
   /* La photo ENTIERE forme un objet solide : aucune cellule n'est
      supprimée, donc aucun trou quand on tourne (le ciel découpé était
@@ -606,7 +639,7 @@ export function meshFromField(field, depth = DEPTH) {
       const sx = clamp(((hr - hl) / (2 * stepX)) * depth * 2.2);
       const sy = clamp(((hd - hu) / (2 * stepY)) * depth * 2.2);
       const len = Math.hypot(sx, sy, 1) || 1;
-      front[k] = push(x, y, h[k] - 0.5, u, v, -sx / len, sy / len, 1 / len, k);
+      front[k] = push(x, y, h[k] - 0.5, u, v, -sx / len, sy / len, 1 / len, k, aoG[k]);
     }
   }
 
@@ -670,9 +703,10 @@ export function meshFromField(field, depth = DEPTH) {
     const v0 = pv(j0);
     const u1 = pu(i1);
     const v1 = pv(j1);
-    /* sommets dédiés : la paroi a sa propre normale (à plat, vers l'extérieur) */
-    const w0 = push(x0, y0, z0, u0, v0, nx, ny, 0, k0);
-    const w1 = push(x1, y1, z1, u1, v1, nx, ny, 0, k1);
+    /* sommets dédiés : la paroi a sa propre normale (à plat, vers l'extérieur) ;
+       l'ombre de contact suit le relief du bord, puis remise à 1 sur le dos */
+    const w0 = push(x0, y0, z0, u0, v0, nx, ny, 0, k0, aoG[k0]);
+    const w1 = push(x1, y1, z1, u1, v1, nx, ny, 0, k1, aoG[k1]);
     const w2 = push(x1, y1, BACK_Z, u1, v1, nx, ny, 0, k1);
     const w3 = push(x0, y0, BACK_Z, u0, v0, nx, ny, 0, k0);
     /* orientation : la normale géométrique doit pointer vers l'extérieur */
@@ -707,6 +741,7 @@ export function meshFromField(field, depth = DEPTH) {
     normals: new Float32Array(N),
     indices: new (I.length > 65535 ? Uint32Array : Uint16Array)(I),
     colors: new Uint8ClampedArray(C),
+    ao: new Float32Array(AO),
     heights: h,
     vcount: V.length / 3
   };
@@ -920,6 +955,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const zc = new Float32Array(n);
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
+  const aoA = mesh.ao && mesh.ao.length === n ? mesh.ao : null;
   const key = norm3(KEY);
   const fill = norm3(FILL);
   const half = norm3([key[0], key[1], key[2] + 1]);
@@ -1029,9 +1065,11 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
           g = w0 * colors[a * 3 + 1] + w1 * colors[b * 3 + 1] + w2 * colors[c * 3 + 1];
           b2 = w0 * colors[a * 3 + 2] + w1 * colors[b * 3 + 2] + w2 * colors[c * 3 + 2];
         }
-        out[o * 4] = r * li + sp;
-        out[o * 4 + 1] = g * li + sp;
-        out[o * 4 + 2] = b2 * li + sp;
+        /* ombres de contact : les creux assombrissent la photo */
+        const av = aoA ? w0 * aoA[a] + w1 * aoA[b] + w2 * aoA[c] : 1;
+        out[o * 4] = (r * li + sp) * av;
+        out[o * 4 + 1] = (g * li + sp) * av;
+        out[o * 4 + 2] = (b2 * li + sp) * av;
         out[o * 4 + 3] = 255;
       }
     }
