@@ -557,22 +557,19 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
 }
 
 /* grille → maillage d'OBJET fermant :
-   • face avant  : le relief texturé de la photo ;
-   • dos plat    : le même contour, plan, à BACK_Z ;
-   • parois      : les bords qui relient les deux — l'épaisseur se voit
-                   quand on tourne autour du modèle. */
+   • face avant  : le relief texturé de la photo, entière ;
+   • dos plat    : la photo à plat, à BACK_Z (deux triangles) ;
+   • parois      : le pourtour qui relie les deux — l'épaisseur se voit
+                   quand on tourne autour du modèle, sans jamais trou. */
 export function meshFromField(field, depth = DEPTH) {
-  const { cols, rows, h, c, mask } = field;
+  const { cols, rows, h, c } = field;
   const ratio = rows / cols;
-  const cellFg = mask ? (i, j) => mask[j * cols + i] === 1 : () => true;
-  const cellOk = (i, j) => i >= 0 && i <= cols - 2 && j >= 0 && j <= rows - 2;
   const V = [];
   const U = [];
   const N = [];
   const C = [];
   const I = [];
   const front = new Int32Array(cols * rows).fill(-1);
-  const back = new Int32Array(cols * rows).fill(-1);
   const stepX = 1 / Math.max(1, cols - 1);
   const stepY = ratio / Math.max(1, rows - 1);
   const px = (i) => i * stepX - 0.5;
@@ -588,21 +585,13 @@ export function meshFromField(field, depth = DEPTH) {
     return V.length / 3 - 1;
   };
 
-  /* un point de grille sert s'il touche au moins une cellule du sujet */
-  const cornerOk = (i, j) => {
-    for (let dj = -1; dj <= 0; dj += 1) {
-      for (let di = -1; di <= 0; di += 1) {
-        const ci = i + di;
-        const cj = j + dj;
-        if (cellOk(ci, cj) && cellFg(ci, cj)) return true;
-      }
-    }
-    return false;
-  };
-
+  /* La photo ENTIERE forme un objet solide : aucune cellule n'est
+     supprimée, donc aucun trou quand on tourne (le ciel découpé était
+     un passage à travers l'objet — « la version détruite »). Le sujet
+     ressort par ses hauteurs : le fond, plus sombre que lui, est aplati
+     par la normalisation et forme un plan reculé, pas un vide. */
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
-      if (!cornerOk(i, j)) continue;
       const k = j * cols + i;
       const x = px(i);
       const y = py(j);
@@ -618,25 +607,37 @@ export function meshFromField(field, depth = DEPTH) {
       const sy = clamp(((hd - hu) / (2 * stepY)) * depth * 2.2);
       const len = Math.hypot(sx, sy, 1) || 1;
       front[k] = push(x, y, h[k] - 0.5, u, v, -sx / len, sy / len, 1 / len, k);
-      back[k] = push(x, y, BACK_Z, u, v, 0, 0, -1, k);
     }
   }
 
-  /* faces : avant (relief) et dos (plan) */
+  /* dos : un plan exact — 4 coins et deux triangles suffisent (le z est
+     constant, l'interpolation perspective donne le même rendu que la
+     grille complète, pour un millième des facettes) */
+  const backC = [
+    push(px(0), py(0), BACK_Z, 0, 0, 0, 0, -1, 0),
+    push(px(cols - 1), py(0), BACK_Z, 1, 0, 0, 0, -1, cols - 1),
+    push(px(0), py(rows - 1), BACK_Z, 0, 1, 0, 0, -1, (rows - 1) * cols),
+    push(px(cols - 1), py(rows - 1), BACK_Z, 1, 1, 0, 0, -1, rows * cols - 1)
+  ];
+
+  /* faces avant : chaque cellule, sans exception — la surface est
+     continue d'un bout à l'autre de la photo */
   for (let j = 0; j < rows - 1; j += 1) {
     for (let i = 0; i < cols - 1; i += 1) {
-      if (!cellFg(i, j)) continue;
       const a = j * cols + i;
       const b = a + 1;
       const d = a + cols;
       const e = d + 1;
-      if (front[a] < 0 || front[b] < 0 || front[d] < 0 || front[e] < 0) continue;
       I.push(front[a], front[d], front[b], front[b], front[d], front[e]);
-      I.push(back[a], back[b], back[d], back[b], back[e], back[d]);
     }
   }
+  /* dos : deux triangles (sens inverse de l'avant) */
+  I.push(backC[0], backC[1], backC[2], backC[1], backC[3], backC[2]);
 
-  /* parois : une pour chaque arête sujet / fond (ou sujet / bord de grille) */
+  /* parois : uniquement le pourtour rectangulaire de la photo. Le devant
+     est continu (soms partagés) : il n'existe aucun mur interne — les
+     anciennes parois de découpe étirent les pixels du bord en rayures
+     quand on tournait l'objet. */
   const addWall = (i, j, dir) => {
     let i0;
     let j0;
@@ -689,11 +690,10 @@ export function meshFromField(field, depth = DEPTH) {
 
   for (let j = 0; j < rows - 1; j += 1) {
     for (let i = 0; i < cols - 1; i += 1) {
-      if (!cellFg(i, j)) continue;
-      if (!cellOk(i + 1, j) || !cellFg(i + 1, j)) addWall(i, j, 0);
-      if (!cellOk(i - 1, j) || !cellFg(i - 1, j)) addWall(i, j, 1);
-      if (!cellOk(i, j - 1) || !cellFg(i, j - 1)) addWall(i, j, 2);
-      if (!cellOk(i, j + 1) || !cellFg(i, j + 1)) addWall(i, j, 3);
+      if (i === 0) addWall(i, j, 1);
+      if (i === cols - 2) addWall(i, j, 0);
+      if (j === 0) addWall(i, j, 2);
+      if (j === rows - 2) addWall(i, j, 3);
     }
   }
 
@@ -920,7 +920,6 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const zc = new Float32Array(n);
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
-  const facing = new Float32Array(n);
   const key = norm3(KEY);
   const fill = norm3(FILL);
   const half = norm3([key[0], key[1], key[2] + 1]);
@@ -944,7 +943,6 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const wx = rot[0] * nx + rot[4] * ny + rot[8] * nz;
     const wy = rot[1] * nx + rot[5] * ny + rot[9] * nz;
     const wz = rot[2] * nx + rot[6] * ny + rot[10] * nz;
-    facing[k] = wz;
     const d1 = Math.max(0, Math.min(1, wx * key[0] + wy * key[1] + wz * key[2]));
     const d2 = Math.max(0, Math.min(1, wx * fill[0] + wy * fill[1] + wz * fill[2]));
     lit[k] = 0.55 + 0.52 * d1 + 0.16 * d2;
@@ -964,8 +962,9 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const b = indices[t + 1];
     const c = indices[t + 2];
     if (!invw[a] || !invw[b] || !invw[c]) continue;
-    /* face tournée vers l'arrière : invisible depuis la caméra */
-    if (facing[a] + facing[b] + facing[c] <= 0.03) continue;
+    /* pas de culling : le shader GPU dessine toutes les faces, le repli
+       logiciel doit faire pareil — un triangle vu en coupe était retiré
+       et laissait passer le fond (aiguilles noires) à sa place */
     const x0 = sx[a], y0 = sy[a], x1 = sx[b], y1 = sy[b], x2 = sx[c], y2 = sy[c];
     const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (area > -1e-9 && area < 1e-9) continue;
@@ -973,14 +972,33 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const maxX = Math.min(width - 1, Math.ceil(Math.max(x0, x1, x2)));
     const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
     const maxY = Math.min(height - 1, Math.ceil(Math.max(y0, y1, y2)));
+    /* barycentrique sous la forme K + cxx·D : deux multiplications de
+       moins par coordonnée et par pixel — le repli logiciel reste dans
+       son budget de temps */
+    const inv = 1 / area;
+    const C0 = x1 * y2 - x2 * y1;
+    const D0 = y1 - y2;
+    const E0 = x2 - x1;
+    const C1 = x2 * y0 - x0 * y2;
+    const D1 = y2 - y0;
+    const E1 = x0 - x2;
+    const C2 = x0 * y1 - x1 * y0;
+    const D2 = y0 - y1;
+    const E2 = x1 - x0;
     for (let py = minY; py <= maxY; py += 1) {
       const cyy = py + 0.5;
+      const K0 = C0 + cyy * E0;
+      const K1 = C1 + cyy * E1;
+      const K2 = C2 + cyy * E2;
       for (let px = minX; px <= maxX; px += 1) {
         const cxx = px + 0.5;
-        const w0 = ((x1 - cxx) * (y2 - cyy) - (x2 - cxx) * (y1 - cyy)) / area;
-        const w1 = ((x2 - cxx) * (y0 - cyy) - (x0 - cxx) * (y2 - cyy)) / area;
-        const w2 = ((x0 - cxx) * (y1 - cyy) - (x1 - cxx) * (y0 - cyy)) / area;
-        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+        const w0 = (K0 + cxx * D0) * inv;
+        const w1 = (K1 + cxx * D1) * inv;
+        const w2 = (K2 + cxx * D2) * inv;
+        /* epsilon : un centre de pixel pile sur l'arête partagée doit
+           être accepté par au moins un des deux triangles (l'arrondi du
+           produit par l'inverse diffère d'une unité ulp de la division) */
+        if (w0 < -1e-7 || w1 < -1e-7 || w2 < -1e-7) continue;
         const o = py * width + px;
         const zz = w0 * zc[a] + w1 * zc[b] + w2 * zc[c];
         if (zz >= zbuf[o]) continue;

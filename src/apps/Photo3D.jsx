@@ -14,10 +14,12 @@ import {
 } from '../os/photo3d.js';
 
 /* Photo 3D : on importe une photo, sa lumière devient un relief — et si le
-   fond est uniforme, la silhouette est découpée : l'objet a un dos plat et
-   des parois, on tourne autour de lui comme dans un vrai visionneur 3D
-   (fond en dégradé, ombre douce, lumière de studio). « Télécharger » donne
-   le vrai modèle OBJ, couleurs comprises.
+   fond est nettement distinct du sujet, la silhouette se détache : le sujet
+   en relief, le fond aplati en arrière-plan. La photo reste entière —
+   l'objet est fermé (dos plat, parois du pourtour) sans aucun trou, on
+   tourne autour de lui comme dans un vrai visionneur 3D (fond en dégradé,
+   ombre douce, lumière de studio). « Télécharger » donne le vrai modèle
+   OBJ, couleurs comprises.
 
    Le rendu passe d'abord par la carte graphique (WebGL) : un seul appel de
    dessin, donc aucune couture entre les facettes. Si le pilote refuse de
