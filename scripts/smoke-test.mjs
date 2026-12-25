@@ -1503,6 +1503,26 @@ try {
         mesh.vcount === 68,
       'Photo 3D : maillage complet (texture, normales, triangles)'
     );
+    /* ombres de contact : un creux est plus sombre que son entourage */
+    {
+      const pit = {
+        cols: 8,
+        rows: 8,
+        h: new Float32Array(64).fill(0.8),
+        c: new Uint8ClampedArray(8 * 8 * 3).fill(120),
+        mask: null
+      };
+      pit.h[3 * 8 + 3] = 0.1;
+      const pitMesh = meshFromField(pit);
+      check(
+        !!mesh.ao &&
+          mesh.ao.length === mesh.vcount &&
+          !!pitMesh.ao &&
+          pitMesh.ao[3 * 8 + 3] < 0.6 &&
+          pitMesh.ao[0] > 0.9,
+        'Photo 3D : ombres de contact (les creux s’assombrissent)'
+      );
+    }
     /* silhouette : un fond uniforme se découpe, un dégradé ne triche pas */
     const sN = 16;
     const sData = new Uint8ClampedArray(sN * sN * 4);

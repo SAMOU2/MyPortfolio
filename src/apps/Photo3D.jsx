@@ -41,6 +41,7 @@ const VERT = [
   'attribute vec3 aPos;',
   'attribute vec2 aUV;',
   'attribute vec3 aNrm;',
+  'attribute float aAO;',
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
@@ -49,20 +50,24 @@ const VERT = [
   'varying vec2 vUV;',
   'varying float vLit;',
   'varying float vSpec;',
+  'varying float vAO;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    gl_Position = vec4(aPos.xy, 0.0, 1.0);',
   '    vUV = aPos.xy * 0.5 + 0.5;',
   '    vLit = 1.0;',
   '    vSpec = 0.0;',
+  '    vAO = 1.0;',
   '  } else if (uMode > 0.5) {',
   '    gl_Position = uMVP * vec4(aPos.x, uYBot, aPos.z, 1.0);',
   '    vUV = aUV;',
   '    vLit = 1.0;',
   '    vSpec = 0.0;',
+  '    vAO = 1.0;',
   '  } else {',
   '    gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
   '    vUV = aUV;',
+  '    vAO = aAO;',
   '    vec3 n = normalize(uRot * aNrm);',
   '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
   '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
@@ -82,6 +87,7 @@ const FRAG = [
   'varying vec2 vUV;',
   'varying float vLit;',
   'varying float vSpec;',
+  'varying float vAO;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    float d = length(vUV - vec2(0.5)) / 0.62;',
@@ -95,7 +101,9 @@ const FRAG = [
   '    gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - t) * 0.45);',
   '  } else {',
   '    vec4 c = texture2D(uTex, vUV);',
-  '    gl_FragColor = vec4(c.rgb * vLit + vec3(vSpec * 0.22), 1.0);',
+  /* ombres de contact : les creux (plus sombres que leur entourage)
+     assombrissent la photo — le relief se lit même de face */
+  '    gl_FragColor = vec4((c.rgb * vLit + vec3(vSpec * 0.22)) * vAO, 1.0);',
   '  }',
   '}'
 ].join('\n');
@@ -186,6 +194,7 @@ export default function Photo3D({ win }) {
     const aPos = gl.getAttribLocation(prog, 'aPos');
     const aUV = gl.getAttribLocation(prog, 'aUV');
     const aNrm = gl.getAttribLocation(prog, 'aNrm');
+    const aAO = gl.getAttribLocation(prog, 'aAO');
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
@@ -228,6 +237,7 @@ export default function Photo3D({ win }) {
       const posBuf = make(mesh.vertices);
       const uvBuf = make(mesh.uvs);
       const nrmBuf = make(mesh.normals);
+      const aoBuf = make(mesh.ao || new Float32Array(mesh.vcount).fill(1));
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -235,6 +245,7 @@ export default function Photo3D({ win }) {
         posBuf,
         uvBuf,
         nrmBuf,
+        aoBuf,
         idxBuf,
         count: mesh.indices.length,
         type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
@@ -315,6 +326,11 @@ export default function Photo3D({ win }) {
         gl.enableVertexAttribArray(aNrm);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nrmBuf);
         gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+      }
+      if (aAO >= 0) {
+        gl.enableVertexAttribArray(aAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.aoBuf);
+        gl.vertexAttribPointer(aAO, 1, gl.FLOAT, false, 0, 0);
       }
 
       gl.uniformMatrix4fv(uMVP, false, mvp);
