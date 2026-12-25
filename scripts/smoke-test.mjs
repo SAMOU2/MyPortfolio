@@ -1413,6 +1413,25 @@ try {
     );
     const contactSrc = fs.readFileSync('src/apps/Contact.jsx', 'utf8');
     check(/noValidate/.test(contactSrc), 'contact : messages d’erreur du site, pas ceux du navigateur');
+
+    /* tablette / portable : les applications suivent LA FENÊTRE (conteneur),
+       pas la largeur de l'écran — les onglets/sections restent visibles */
+    check(
+      /container-type:\s*inline-size/.test(cssNow) && /container-name:\s*win/.test(cssNow),
+      'fenêtre = conteneur : les apps réagissent à leur fenêtre, pas à l’écran'
+    );
+    check(
+      /@container win \(max-width: 740px\)[\s\S]{0,400}?\.set-side \{[\s\S]{0,200}?flex-wrap:\s*wrap/.test(cssNow),
+      'Paramètres : onglets en lignes dans la fenêtre (« Fond d’écran » toujours visible)'
+    );
+    check(
+      /@container win \(max-width: 600px\)[\s\S]{0,120}?\.fm-side \{ display: none/.test(cssNow),
+      'Ordinateur : sidebar gardée tant que la fenêtre tient (masquée < 600 px)'
+    );
+    check(
+      /\.ct-form-wrap \{[^}]*overflow: visible/.test(cssNow),
+      'Contact : un seul défilement — les coordonnées restent joignables'
+    );
   }
 
   /* Photo 3D : import d'une photo, relief calculé, export OBJ réel */
