@@ -1456,9 +1456,9 @@ try {
     const lines = obj.split('\n');
     const vs = lines.filter((l) => l.startsWith('v '));
     const faces = lines.filter((l) => l.startsWith('f '));
-    /* objet fermé : 16 devant + 16 dos + 48 parois (12 bords × 4 sommets) */
-    check(vs.length === 80 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 80 sommets colorés (v x y z r g b)');
-    check(faces.length === 60 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 60 facettes triangulaires');
+    /* objet fermé : 16 devant + 4 dos (le plan) + 48 parois (12 bords × 4 sommets) */
+    check(vs.length === 68 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 68 sommets colorés (v x y z r g b)');
+    check(faces.length === 44 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 44 facettes triangulaires');
     let zMin = Infinity;
     for (let k = 2; k < mesh.vertices.length; k += 3) if (mesh.vertices[k] < zMin) zMin = mesh.vertices[k];
     check(zMin === -1, 'Photo 3D : dos plat extrudé derrière la photo (épaisseur visible)');
@@ -1499,8 +1499,8 @@ try {
     check(
       mesh.uvs.length === (mesh.vertices.length / 3) * 2 &&
         mesh.normals.length === mesh.vertices.length &&
-        mesh.indices.length === 180 &&
-        mesh.vcount === 80,
+        mesh.indices.length === 132 &&
+        mesh.vcount === 68,
       'Photo 3D : maillage complet (texture, normales, triangles)'
     );
     /* silhouette : un fond uniforme se découpe, un dégradé ne triche pas */
@@ -1578,6 +1578,41 @@ try {
       }
     }
     check(painted > 200, 'Photo 3D : rendu logiciel de secours (l’objet et son ombre sont peints)');
+    /* aucun trou interne : un triangle vu en coupe ne doit pas laisser
+       passer le fond (aiguilles noires sur le repli logiciel) */
+    {
+      const diskMesh = meshFromField(sField);
+      const RW = 240;
+      const RH = 240;
+      const holePx = renderRelief(diskMesh, { data: sData, width: sN, height: sN }, RW, RH, {
+        yaw: 0.7,
+        pitch: -0.16,
+        depth: 0.32,
+        zoom: 1
+      });
+      const isBg = (x, y) => {
+        const o = (y * RW + x) * 4;
+        const s = studioColor((x + 0.5) / RW, (y + 0.5) / RH);
+        /* égalité exacte : un pixel jamais peint garde le studio au pixel
+           près — un pixel d'ombre (studio atténué) n'est pas un trou */
+        const u = new Uint8ClampedArray([s[0], s[1], s[2]]);
+        return holePx[o] === u[0] && holePx[o + 1] === u[1] && holePx[o + 2] === u[2];
+      };
+      let holes = 0;
+      for (let y = 1; y < RH - 1; y += 1) {
+        for (let x = 1; x < RW - 1; x += 1) {
+          if (!isBg(x, y)) continue;
+          let around = 0;
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if ((dx || dy) && !isBg(x + dx, y + dy)) around += 1;
+            }
+          }
+          if (around >= 6) holes += 1;
+        }
+      }
+      check(holes === 0, 'Photo 3D : repli logiciel sans trou interne (aucune aiguille noire)');
+    }
     check(
       /uMode/.test(p3dSrc) && /studioColor/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')),
       'Photo 3D : studio — dégradé de fond et ombre douce sous l’objet'
