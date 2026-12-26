@@ -1492,7 +1492,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
   /* matière par sommet : le rendu logiciel reprend la table MATERIAL, la même
-     que celle qui génère le shader — sinon les deuxRasteriseurs divergent */
+     que celle qui génère le shader — sinon les deux rasteriseurs divergent */
   const M = MATERIAL;
   const matA = mesh.mat || new Float32Array(n * 2);
   const cutC = mesh.cutColor || [220, 214, 204];
