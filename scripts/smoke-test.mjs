@@ -2,6 +2,7 @@
    Usage : node scripts/smoke-test.mjs
    Ce script n'est pas inclus dans le build de production. */
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
@@ -17,9 +18,12 @@ import {
   meshReport,
   STICKER_T,
   STICKER_DOME,
-  CAM_DIST
+  CAM_DIST,
+  MATERIAL,
+  glslSurface
 } from '../src/os/photo3d.js';
-import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
+import { depthInputSize, normalizeDepth, depthErrorMessage, progressGate, depthBudget, TIGHT_INPUT, MODEL_BYTES, MODEL_HUMAN } from '../src/os/depth.js';
+import { humanMediaSize } from '../src/os/media.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -28,7 +32,6 @@ import {
   reverseFrames,
   runOut
 } from '../src/os/genie.js';
-import fs from 'node:fs';
 import path from 'node:path';
 
 const bundle = await esbuild.build({
@@ -703,6 +706,22 @@ try {
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
 
+  /* le registre des fenêtres et les icônes du bureau doivent se correspondre :
+     une icône qui pointe sur une application inconnue ouvre une fenêtre vide */
+  {
+    const apps = fs.readFileSync('src/apps/index.jsx', 'utf8');
+    const icons = fs.readFileSync('src/components/DesktopIcons.jsx', 'utf8');
+    for (const id of ['terminal', 'files', 'browser', 'projects', 'cv', 'photo3d', 'certifications', 'network', 'contact']) {
+      check(
+        new RegExp("\\b" + id + ":").test(apps),
+        'Le registre des fenêtres connaît « ' + id + ' »'
+      );
+      check(
+        new RegExp("app: '" + id + "'").test(icons),
+        'Les icônes du bureau connaissent « ' + id + ' »'
+      );
+    }
+  }
   log('\n5. Applications via les icônes du bureau');
   const icons = $$('.dicon');
   for (const icon of icons) {
@@ -1847,6 +1866,327 @@ try {
       }
       check(holes === 0, 'Photo 3D : repli logiciel sans trou interne (aucune aiguille noire)');
     }
+    /* ---------------- MATIÈRE : tranche, dos, lumière ----------------
+       Trois défauts trahissaient l'artisanat : la tranche portait de la photo
+       étirée (une découpe réelle est d'une couleur unie), le dos portait la
+       photo clonée (un dos réel est teinté), et la lumière était plate.
+       Contrôlé ici des DEUX côtés : le shader et le rendu logiciel doivent
+       sortir de la même table MATERIAL. */
+    {
+      const glsl = glslSurface(MATERIAL);
+      check(
+        /glslSurface\(MATERIAL\)/.test(p3dSrc) &&
+          /'attribute vec2 aMat;'/.test(p3dSrc) &&
+          /'uniform vec3 uCut;'/.test(p3dSrc) &&
+          /aMat >= 0/.test(p3dSrc) &&
+          !/0\.55 \+ 0\.52 \* d1/.test(p3dSrc),
+        'Photo 3D : une seule table de matière — le shader est généré, pas recopié'
+      );
+      check(
+        /^[\x00-\x7F]*$/.test(glsl) && !/[(,]\s*\d+(?![.\d])/.test(glsl),
+        'Photo 3D : GLSL généré sans caractère non ASCII et sans entier nu (pow(float, int) est refusé)'
+      );
+
+      /* photo synthétique très colorée : si la matière n'est pas appliquée, la
+         chroma de la photo se retrouve telle quelle sur la tranche et au dos */
+      const MW = 64;
+      const MH = 48;
+      const mdata = new Uint8ClampedArray(MW * MH * 4);
+      for (let j = 0; j < MH; j += 1) {
+        for (let i = 0; i < MW; i += 1) {
+          const o = (j * MW + i) * 4;
+          const cx = Math.abs(i / MW - 0.5) * 2;
+          const cy = Math.abs(j / MH - 0.5) * 2;
+          const inside = cx < 0.7 && cy < 0.7;
+          mdata[o] = inside ? 235 : 20;
+          mdata[o + 1] = inside ? 40 : 190;
+          mdata[o + 2] = inside ? 30 : 40;
+          mdata[o + 3] = 255;
+        }
+      }
+      const mimg = { data: mdata, width: MW, height: MH };
+      const mmesh = meshFromField(heightField(mimg, 64));
+      const mcr = mmesh.cols * mmesh.rows;
+      let nBack = 0;
+      let nRim = 0;
+      let both = 0;
+      let rimColorOK = 0;
+      for (let k = 0; k < mmesh.vcount; k += 1) {
+        const mb = mmesh.mat[k * 2];
+        const mc = mmesh.mat[k * 2 + 1];
+        if (mb > 0 && mc > 0) both += 1;
+        if (mc > 0.5) {
+          nRim += 1;
+          const cc = mmesh.cutColor;
+          if (
+            Math.abs(mmesh.colors[k * 3] - cc[0]) < 1 &&
+            Math.abs(mmesh.colors[k * 3 + 1] - cc[1]) < 1 &&
+            Math.abs(mmesh.colors[k * 3 + 2] - cc[2]) < 1
+          )
+            rimColorOK += 1;
+        } else if (mb > 0) {
+          nBack += 1;
+        }
+      }
+      check(
+        mmesh.mat.length === mmesh.vcount * 2 &&
+          nBack === mcr &&
+          nRim === 4 * (2 * (mmesh.cols - 1) + 2 * (mmesh.rows - 1)) &&
+          both === 0 &&
+          rimColorOK === nRim,
+        'Photo 3D : chaque sommet sait s’il est face, dos ou tranche (aucun mélange)'
+      );
+      const cspread =
+        Math.max(...mmesh.cutColor) - Math.min(...mmesh.cutColor);
+      check(
+        Math.abs(mmesh.mat[mcr * 2] - MATERIAL.backMix) < 1e-6 &&
+        /* le premier quad de tranche : liseré (0,92) puis fond de coupe (0,6) —
+           les sommets de tranche commencent après la face ET le dos */
+          mmesh.ao[2 * mcr] > mmesh.ao[2 * mcr + 2] &&
+          cspread < 120,
+        'Photo 3D : la couleur de découpe est neutre et la tranche s’assombrit vers son fond'
+      );
+
+      /* mesure comportementale : sur les pixels que la matière change, la chroma
+         doit baisser — c'est exactement ce qui distinguait une découpe teintée
+         d'une photo étirée, sans rien supposer de la géométrie */
+      const RW2 = 300;
+      const RH2 = 220;
+      const bare = { ...mmesh, mat: new Float32Array(mmesh.vcount * 2) };
+      const vuesMat = [
+        ['la tranche de profil', 1.5, -0.05, 380],
+        ['le dos', 2.7, -0.25, 900]
+      ];
+      for (const [label, yaw, pitch, minChanged] of vuesMat) {
+        const A = renderRelief(mmesh, mimg, RW2, RH2, { yaw, pitch, depth: 0.12, zoom: 1 });
+        const B = renderRelief(bare, mimg, RW2, RH2, { yaw, pitch, depth: 0.12, zoom: 1 });
+        let changed = 0;
+        let chromaAvant = 0;
+        let chromaApres = 0;
+        for (let o = 0; o < A.length; o += 4) {
+          const d = Math.max(Math.abs(A[o] - B[o]), Math.abs(A[o + 1] - B[o + 1]), Math.abs(A[o + 2] - B[o + 2]));
+          if (d < 24) continue;
+          changed += 1;
+          chromaAvant += Math.max(B[o], B[o + 1], B[o + 2]) - Math.min(B[o], B[o + 1], B[o + 2]);
+          chromaApres += Math.max(A[o], A[o + 1], A[o + 2]) - Math.min(A[o], A[o + 1], A[o + 2]);
+        }
+        check(
+          changed > minChanged && chromaApres * 1 < chromaAvant * 0.85,
+          'Photo 3D : ' + label + ' n’est pas de la photo clonée (' + changed + ' pixels repeints, chroma divisée par ' + (chromaAvant / Math.max(1, chromaApres)).toFixed(2) + ')'
+        );
+      }
+
+      /* le fond ne doit plus passer à travers l'objet. Le repli logiciel
+         écartait les facettes d'après la normale lissée de leurs sommets : or la
+         coque bombée est auto-intersectée dans les fortes pentes, une facette
+         « arrière » s'y trouve parfois la plus proche — le fond du studio
+         ressortait en bande (48 px comptés sur quatre vues avec l'ancien tri,
+         contre 10 aujourd'hui). Le seuil laisse le cheveu de 1 px qui subsiste
+         à l'arête vue par la tranche, et échoue dès que le trou revient. */
+      {
+        const HW = 300;
+        const HH = 220;
+        let pits = 0;
+        for (const [yaw, pitch] of [[-0.4, -0.2], [1.45, -0.05], [2.7, -0.25], [4.7, -0.5]]) {
+          const px = renderRelief(mmesh, mimg, HW, HH, { yaw, pitch, depth: 0.12, zoom: 1 });
+          const isBg = (x, y) => {
+            const o = (y * HW + x) * 4;
+            const sd = studioColor((x + 0.5) / HW, (y + 0.5) / HH);
+            return px[o] === sd[0] && px[o + 1] === sd[1] && px[o + 2] === sd[2];
+          };
+          for (let y = 1; y < HH - 1; y += 1) {
+            for (let x = 1; x < HW - 1; x += 1) {
+              if (!isBg(x, y)) continue;
+              let around = 0;
+              for (let dy = -1; dy <= 1; dy += 1) {
+                for (let dx = -1; dx <= 1; dx += 1) {
+                  if ((dx || dy) && !isBg(x + dx, y + dy)) around += 1;
+                }
+              }
+              if (around >= 6) pits += 1;
+            }
+          }
+        }
+        check(pits <= 16, 'Photo 3D : le fond ne passe plus à travers le repli logiciel (' + pits + ' px, 48 avec l’ancien tri)');
+      }
+
+      /* le modelé : la face plate doit être éclairée (lit ≈ 1) et le liseré de
+         contour doit exister — sinon l'objet se confond avec le fond */
+      const flat = renderRelief(mmesh, mimg, 200, 160, { yaw: 0, pitch: 0, depth: 0.12, zoom: 1 });
+      let lum = 0;
+      let top = 0;
+      let n = 0;
+      for (let o = 0; o < flat.length; o += 4) {
+        const px = (o / 4) % 200;
+        const py = Math.floor(o / 4 / 200);
+        const sd = studioColor((px + 0.5) / 200, (py + 0.5) / 160);
+        /* uniquement les pixels peints par l'objet (l'ombre atténue le fond, ce
+           n'est pas un pixel d'objet) */
+        if (flat[o] === sd[0] && flat[o + 1] === sd[1] && flat[o + 2] === sd[2]) continue;
+        const l = 0.299 * flat[o] + 0.587 * flat[o + 1] + 0.114 * flat[o + 2];
+        lum += l;
+        n += 1;
+        if (l > top) top = l;
+      }
+      /* référence : la luminance du sujet dans la photo elle-même (235, 40, 30) */
+      const sujet = 0.299 * 235 + 0.587 * 40 + 0.114 * 30;
+      check(
+        n > 3000 && lum / n > sujet * 0.72 && top > sujet * 0.9,
+        'Photo 3D : l’objet reste éclairé et se détache du fond (' +
+          Math.round(lum / n) +
+          ' de luminance moyenne, plafond ' +
+          Math.round(sujet) +
+          ')'
+      );
+    }
+    /* -------- téléphone : l'interface ne doit pas se déchirer --------
+       Vu sur téléphone pendant le chargement du modèle : des lignes arrachées et
+       des rangées dupliquées sous la fenêtre, et une scène figée. Trois mécanismes
+       du code produisent ça, et les trois sont contrôlés ici. */
+    {
+      /* 1) l'avance du téléchargement : un millier de morceaux ne doit pas
+         provoquer un millier de re-rendus */
+      let t = 0;
+      const gate = progressGate(120, () => t);
+      let shown = 0;
+      let held = 0;
+      for (let i = 0; i < 1000; i += 1) {
+        t += 1;
+        if (gate.allow()) shown += 1;
+        else held += 1;
+      }
+      check(
+        shown >= 6 && shown <= 12 && held === 1000 - shown && gate.wait() <= 120,
+        'Photo 3D : l’avance du modèle est regroupée (' + shown + ' affichages pour 1 000 morceaux)'
+      );
+      t += 5000;
+      check(gate.allow() === true, 'Photo 3D : après une pause, l’avance repasse sans attendre');
+
+      /* 2) un appareil serré ne reçoit pas la même charge qu'un poste de travail */
+      const phone = depthBudget({
+        deviceMemory: 4,
+        hardwareConcurrency: 8,
+        maxTouchPoints: 5,
+        innerWidth: 390
+      });
+      const desk = depthBudget({
+        deviceMemory: 16,
+        hardwareConcurrency: 8,
+        maxTouchPoints: 0,
+        innerWidth: 1440
+      });
+      const unknown = depthBudget({ hardwareConcurrency: 6, maxTouchPoints: 5, innerWidth: 390 });
+      check(
+        phone.threads === 1 && phone.input === TIGHT_INPUT && phone.grid === 144 && phone.tight === true,
+        'Photo 3D : téléphone — un thread, entrée ' + TIGHT_INPUT + ' px, grille allégée'
+      );
+      check(
+        desk.threads === 4 && desk.input === 518 && desk.grid === 256 && desk.tight === false,
+        'Photo 3D : poste de travail — threads et finesse conservés'
+      );
+      check(
+        unknown.tight === true && unknown.input === TIGHT_INPUT,
+        'Photo 3D : mémoire inconnue (Safari, Firefox) — l’écran tactile étroit décide'
+      );
+      const small = depthInputSize(1024, 684, TIGHT_INPUT);
+      check(
+        small.width % 14 === 0 && small.height % 14 === 0 && Math.abs(small.width / small.height - 1024 / 684) < 0.06,
+        'Photo 3D : l’entrée réduite garde les patchs de 14 et les proportions de la photo'
+      );
+
+      /* la taille annoncée doit être celle du fichier livré : l'affichage divise
+         par 1 048 576, les commentaires disent « 27 Mo » au sens décimal */
+      const onDisk = fs.statSync('public/models/depth-vits-q8.onnx').size;
+      check(
+        onDisk === MODEL_BYTES && MODEL_HUMAN === humanMediaSize(MODEL_BYTES),
+        'Photo 3D : la taille du modèle affichée correspond au fichier (' +
+          MODEL_HUMAN +
+          ' pour ' +
+          onDisk +
+          ' octets)'
+      );
+
+      /* 3) contexte WebGL repris par le navigateur : bascule, et non un écran de
+         lignes arrachées ou figé */
+      check(
+        /addEventListener\(\s*'webglcontextlost'/.test(p3dSrc) &&
+          /ev\.preventDefault\(\)/.test(p3dSrc) &&
+          /isContextLost\(\)/.test(p3dSrc) &&
+          /removeEventListener\(\s*'webglcontextlost'/.test(p3dSrc),
+        'Photo 3D : contexte WebGL perdu — l’app bascule sur le rendu logiciel'
+      );
+      /* la coupure de boucle passe par un drapeau, jamais par `raf` : la
+         déclaration du `let` est plus bas dans la même fonction et l'événement
+         peut partir avant — ReferenceError, et la scène reste figée */
+      check(
+        !/cancelAnimationFrame\(raf\);\s*\n\s*setCpu\(true\);/.test(p3dSrc),
+        'Photo 3D : la coupure ne touche pas à l’horloge avant sa déclaration'
+      );
+      check(
+        /estimateDepth\(data,\s*onProgress\s*\)/.test(p3dSrc) &&
+          /progressGate\(AI_THROTTLE\)/.test(p3dSrc) &&
+          /clearTimeout\(aiDelay\.current\)/.test(p3dSrc),
+        'Photo 3D : l’avance passe par le regroupateur (et sa temporisation est annulée)'
+      );
+      check(
+        /browserBudget\(\)\.grid/.test(p3dSrc) && /gl\.deleteBuffer\(buffers\.matBuf\)/.test(p3dSrc),
+        'Photo 3D : grille adaptée à l’appareil, et tampon de matière libéré'
+      );
+
+      /* 4) le repli logiciel ne doit rien rejeter par image : à 900 × 600, une
+         sortie + un z-buffer + six tableaux de sommets font ~4,5 Mo de déchets,
+         et c'est assez pour faire décrocher la page sur un téléphone. Les tampons
+         réutilisables rendent EXACTEMENT la même image, et l'appel sans `scratch`
+         reste indépendant (les comparaisons de matière s'appuient dessus) */
+      {
+        const msrc = new Uint8ClampedArray(48 * 34 * 4);
+        for (let y = 0; y < 34; y += 1) {
+          for (let x = 0; x < 48; x += 1) {
+            const o = (y * 48 + x) * 4;
+            const v = x % 8 < 4 ? 60 : 200;
+            msrc[o] = v;
+            msrc[o + 1] = 90;
+            msrc[o + 2] = 120;
+            msrc[o + 3] = 255;
+          }
+        }
+        const mimg = { data: msrc, width: 48, height: 34 };
+        const mesh = meshFromField(heightField(mimg, 48));
+        const SW = 260;
+        const SH = 180;
+        const view = { yaw: 0.9, pitch: -0.3, depth: 0.12, zoom: 1 };
+        const plain = renderRelief(mesh, mimg, SW, SH, view);
+        const scratch = {};
+        /* Piège à éviter ici : avec `scratch`, deux rendus successifs renvoient LE
+           MÊME tampon. Comparer les deux retours directement ne comparerait que des
+           alias, toujours égaux — on fige une copie avant de bouger la vue. */
+        const reused = renderRelief(mesh, mimg, SW, SH, { ...view, scratch });
+        let diff = 0;
+        for (let o = 0; o < plain.length; o += 1) if (plain[o] !== reused[o]) diff += 1;
+        const second = renderRelief(mesh, mimg, SW, SH, { ...view, scratch });
+        const third = renderRelief(mesh, mimg, SW, SH, view);
+        check(
+          diff === 0 && second === reused && third !== plain && third.length === plain.length,
+          'Photo 3D : tampons de rendu réutilisables — même image, et rendu isolé sans scratch'
+        );
+        /* et non « 2 000 » : la vue de dos d'un maillage 48 × 34 à 260 × 180 ne
+           changeait qu'une cinquantaine de pixels — le seuil racontait une
+           réalité qu'on n'avait pas mesurée. La mesure honnête passe par une
+           vue plus large, où l'objet entier bouge à l'écran */
+        const wide = renderRelief(mesh, mimg, SW, SH, view);
+        const heldWide = Uint8ClampedArray.from(wide);
+        const other = renderRelief(mesh, mimg, SW, SH, { ...view, yaw: 2.7 });
+        let moved = 0;
+        for (let o = 0; o < other.length; o += 4) if (other[o] !== heldWide[o]) moved += 1;
+        check(moved > 2000, 'Photo 3D : un autre angle rend une autre image (' + moved + ' px)');
+        const heldShared = Uint8ClampedArray.from(renderRelief(mesh, mimg, SW, SH, { ...view, scratch }));
+        const next = renderRelief(mesh, mimg, SW, SH, { ...view, yaw: 1.7, scratch });
+        let moved2 = 0;
+        for (let o = 0; o < next.length; o += 4) if (next[o] !== heldShared[o]) moved2 += 1;
+        check(moved2 > 0, 'Photo 3D : le tampon partagé est réécrit à chaque image (' + moved2 + ' px)');
+      }
+    }
+
     check(
       /uMode/.test(p3dSrc) && /studioColor/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')),
       'Photo 3D : studio — dégradé de fond et ombre douce sous l’objet'

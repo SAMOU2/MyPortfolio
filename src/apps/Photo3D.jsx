@@ -11,9 +11,18 @@ import {
   meshFromField,
   objFromMesh,
   renderRelief,
-  studioColor
+  studioColor,
+  glslSurface,
+  MATERIAL
 } from '../os/photo3d.js';
-import { estimateDepth, depthErrorMessage } from '../os/depth.js';
+import {
+  estimateDepth,
+  depthErrorMessage,
+  browserBudget,
+  progressGate,
+  MODEL_BYTES,
+  MODEL_HUMAN
+} from '../os/depth.js';
 import { humanMediaSize } from '../os/media.js';
 
 /* Photo 3D : on importe une photo, sa lumière devient un relief — et si le
@@ -41,6 +50,8 @@ const CLEAR = [7, 11, 15]; // couleur d'effacement (le fond studio est dessiné 
    dos plat et parois compris (le réglage « Rotation auto » l'arrête) */
 const SPIN_GPU = 0.008; // radian par image (~13 s par tour)
 const SPIN_CPU = 0.034; // le rendu logiciel tourne ~4 fois moins souvent
+/* regroupement de l'avance du téléchargement, en millisecondes */
+const AI_THROTTLE = 120;
 /* libellés de l'état d'analyse (t() les traduit à l'affichage) */
 const AI_LABEL = {
   idle: 'Profondeur IA',
@@ -60,6 +71,7 @@ const VERT = [
   'attribute vec2 aUV;',
   'attribute vec3 aNrm;',
   'attribute float aAO;',
+  'attribute vec2 aMat;',
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
@@ -68,22 +80,26 @@ const VERT = [
   'varying vec2 vUV;',
   'varying float vAO;',
   'varying vec3 vNrm;',
+  'varying vec2 vMat;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    gl_Position = vec4(aPos.xy, 0.0, 1.0);',
   '    vUV = aPos.xy * 0.5 + 0.5;',
   '    vAO = 1.0;',
   '    vNrm = vec3(0.0, 0.0, 1.0);',
+  '    vMat = vec2(0.0);',
   '  } else if (uMode > 0.5) {',
   '    gl_Position = uMVP * vec4(aPos.x, uYBot, aPos.z, 1.0);',
   '    vUV = aUV;',
   '    vAO = 1.0;',
   '    vNrm = vec3(0.0, 0.0, 1.0);',
+  '    vMat = vec2(0.0);',
   '  } else {',
   '    gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
   '    vUV = aUV;',
   '    vAO = aAO;',
   '    vNrm = uRot * aNrm;',
+  '    vMat = aMat;',
   '  }',
   '}'
 ].join('\n');
@@ -92,9 +108,11 @@ const FRAG = [
   'precision mediump float;',
   'uniform sampler2D uTex;',
   'uniform float uMode;',
+  'uniform vec3 uCut;',
   'varying vec2 vUV;',
   'varying float vAO;',
   'varying vec3 vNrm;',
+  'varying vec2 vMat;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    float d = length(vUV - vec2(0.5)) / 0.62;',
@@ -114,14 +132,10 @@ const FRAG = [
   '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
   '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
   '    vec3 V = vec3(0.0, 0.0, 1.0);',
-  '    float d1 = max(dot(n, L1), 0.0);',
-  '    float d2 = max(dot(n, L2), 0.0);',
-  '    float lit = 0.55 + 0.52 * d1 + 0.16 * d2;',
-  '    float sp = pow(max(dot(n, normalize(L1 + V)), 0.0), 30.0) * 0.22;',
-  /* ombres de contact : les creux (plus sombres que leur entourage)
-     assombrissent la photo — le relief se lit même de face */
-  '    vec4 c = texture2D(uTex, vUV);',
-  '    gl_FragColor = vec4((c.rgb * lit + vec3(sp)) * vAO, 1.0);',
+  /* MATIÈRE : ce bloc est GÉNÉRÉ depuis MATERIAL (src/os/photo3d.js), la même
+     table que le rendu logiciel. Deux copies de la formule finiraient par
+     montrer deux objets différents selon le pilote graphique. */
+  ...glslSurface(MATERIAL).split('\n'),
   '  }',
   '}'
 ].join('\n');
@@ -181,6 +195,19 @@ export default function Photo3D({ win }) {
   const [aiBytes, setAiBytes] = useState(0); // ou, à défaut, les octets réellement reçus
   const [aiError, setAiError] = useState('');
   const rawRef = useRef(null); // ImageData de la photo importée
+  /* L'avancement du téléchargement arrive par blocs : pour 27 Mo, le navigateur
+     peut liviter plusieurs milliers de morceaux, donc appeler trois setState par
+     morceau. Sur un téléphone, la page ne suit plus et l'affichage se déchire.
+     Le CHANGEMENT d'état passe immédiatement (file → modèle → préparation →
+     estimation) ; les chiffres, eux, sont regroupés au plus toutes les 120 ms. */
+  const gpuHalted = useRef(false);
+  const aiHold = useRef(null);
+  /* vrai dès que le contexte WebGL est perdu : on reste sur le rendu logiciel,
+     une carte qui a lâché une fois ne pardonne pas qu'on la relance */
+  const cpuOnly = useRef(false);
+  const aiDelay = useRef(0);
+  const aiGate = useRef(null);
+  if (!aiGate.current) aiGate.current = progressGate(AI_THROTTLE); /* une seule horloge pour la vie de la fenêtre */
   const colsRef = useRef(GRID_MAX);
   const depthRef = useRef(null); // carte { data, width, height } du modèle
 
@@ -197,9 +224,10 @@ export default function Photo3D({ win }) {
 
   /* ----------------------------- rendu WebGL ----------------------------- */
   useEffect(() => {
-    if (cpu) return undefined;
+    if (cpu || cpuOnly.current) return undefined;
     const canvas = glCanvasRef.current;
     if (!canvas) return undefined;
+    gpuHalted.current = false; /* cet effet démarre une boucle neuve */
     let gl = null;
     try {
       gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true });
@@ -211,8 +239,27 @@ export default function Photo3D({ win }) {
       return undefined;
     }
 
+    /* Contexte WebGL perdu : c'est ce qui se passe sur un téléphone quand la
+       mémoire se tend — le modèle de profondeur pèse 27 Mo et son arena de
+       calcul davantage. Android Chrome reprend le contexte des pages sous
+       pression ; sans écouteur, l'application continue de commander un contexte
+       mort : le canevas rend des lignes arrachées, l'interface « bogue », et la
+       console ne dit rien. On bascule alors sur le rendu logiciel, qui ne dépend
+       pas du pilote graphique. */
+    const onContextLost = (ev) => {
+      ev.preventDefault(); /* sans preventDefault, aucun contexte restauré n'arrive */
+      /* `raf` est déclaré plus bas dans la même fonction : y toucher ici tomberait
+         dans la zone morte du `let` (ReferenceError). La coupure passe donc par un
+         drapeau que la boucle lit elle-même — elle s'arrête au tour suivant, et
+         `setCpu(true)` déclenche de toute façon le nettoyage de l'effet. */
+      gpuHalted.current = true;
+      cpuOnly.current = true; /* plus de reprise GPU : une carte lâchée ne pardonne pas */
+      setCpu(true);
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
     const built = buildProgram(gl);
     if (!built.prog) {
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       setCpu(true);
       return undefined;
     }
@@ -223,12 +270,14 @@ export default function Photo3D({ win }) {
     const aUV = gl.getAttribLocation(prog, 'aUV');
     const aNrm = gl.getAttribLocation(prog, 'aNrm');
     const aAO = gl.getAttribLocation(prog, 'aAO');
+    const aMat = gl.getAttribLocation(prog, 'aMat');
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
     const uMode = gl.getUniformLocation(prog, 'uMode');
     const uYBot = gl.getUniformLocation(prog, 'uYBot');
     const uTex = gl.getUniformLocation(prog, 'uTex');
+    const uCut = gl.getUniformLocation(prog, 'uCut');
     if (aPos < 0 || aUV < 0) {
       setCpu(true);
       return undefined;
@@ -266,6 +315,7 @@ export default function Photo3D({ win }) {
       const uvBuf = make(mesh.uvs);
       const nrmBuf = make(mesh.normals);
       const aoBuf = make(mesh.ao || new Float32Array(mesh.vcount).fill(1));
+      const matBuf = make(mesh.mat || new Float32Array(mesh.vcount * 2));
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -274,6 +324,7 @@ export default function Photo3D({ win }) {
         uvBuf,
         nrmBuf,
         aoBuf,
+        matBuf,
         idxBuf,
         count: mesh.indices.length,
         type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
@@ -350,7 +401,9 @@ export default function Photo3D({ win }) {
         v.pitch,
         mesh.ratio,
         v.zoom,
-        mesh.thickness || 0 /* un objet bombé occupe sa tranche quand on le tourne */
+        mesh.thickness || 0, /* un objet bombé occupe sa tranche quand on le tourne */
+        mesh.zoff || 0 /* le dos descend sous z = 0 : la boîte doit l'inclure, sinon
+                          l'objet est recadré plus serré que la référence logicielle */
       );
       if (uMode) gl.uniform1f(uMode, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
@@ -366,6 +419,16 @@ export default function Photo3D({ win }) {
         gl.enableVertexAttribArray(aAO);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers.aoBuf);
         gl.vertexAttribPointer(aAO, 1, gl.FLOAT, false, 0, 0);
+      }
+      /* matière : deux poids par sommet (verso, tranche) + couleur de découpe */
+      if (aMat >= 0) {
+        gl.enableVertexAttribArray(aMat);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.matBuf);
+        gl.vertexAttribPointer(aMat, 2, gl.FLOAT, false, 0, 0);
+      }
+      if (uCut) {
+        const cc = mesh.cutColor || MATERIAL.backTint;
+        gl.uniform3f(uCut, cc[0] / 255, cc[1] / 255, cc[2] / 255);
       }
 
       gl.uniformMatrix4fv(uMVP, false, mvp);
@@ -445,7 +508,16 @@ export default function Photo3D({ win }) {
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const v = view.current;
+      if (gpuHalted.current) return; /* contexte perdu : rien à commander de plus */
       if (!v.spin && !dirty.current) return; // rien ne bouge : aucun calcul
+      /* le contexte peut être repris à tout moment (rotation d'écran, pression
+         mémoire, onglet en arrière-plan) : insister coûte cher et ne dessine rien */
+      if (gl.isContextLost && gl.isContextLost()) {
+        gpuHalted.current = true;
+        cpuOnly.current = true;
+        setCpu(true);
+        return;
+      }
       dirty.current = false;
       if (v.spin) phase.current += SPIN_GPU;
       draw();
@@ -457,6 +529,7 @@ export default function Photo3D({ win }) {
 
     return () => {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       if (observer) observer.disconnect();
       window.removeEventListener('resize', resize);
       if (buffers) {
@@ -464,6 +537,7 @@ export default function Photo3D({ win }) {
         gl.deleteBuffer(buffers.uvBuf);
         gl.deleteBuffer(buffers.nrmBuf);
         gl.deleteBuffer(buffers.aoBuf);
+        gl.deleteBuffer(buffers.matBuf);
         gl.deleteBuffer(buffers.idxBuf);
       }
       gl.deleteBuffer(bgBuf);
@@ -494,6 +568,9 @@ export default function Photo3D({ win }) {
 
     const off = document.createElement('canvas');
     const octx = off.getContext('2d');
+    /* les tampons du rendu logiciel vivent autant que cette fenêtre : sans eux,
+       chaque image rejetterait ~5 Mo et le téléphone décroche */
+    const scratch = {};
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
@@ -515,13 +592,16 @@ export default function Photo3D({ win }) {
       const aspect = (canvas.clientWidth || 640) / (canvas.clientHeight || 400);
       const w = Math.max(80, Math.min(CPU_MAX, Math.round(canvas.clientWidth || CPU_MAX)));
       const h = Math.max(60, Math.round(w / aspect));
-      off.width = w;
-      off.height = h;
+      if (off.width !== w || off.height !== h) {
+        off.width = w; /* assigner la même taille vide déjà le canevas : on ne le fait que si ça change */
+        off.height = h;
+      }
       const data = renderRelief(cpuMesh, pixels, w, h, {
         yaw: v.yaw + phase.current,
         pitch: v.pitch,
         depth: v.depth,
-        zoom: v.zoom
+        zoom: v.zoom,
+        scratch
       });
       if (!octx || !octx.putImageData) return;
       let image = null;
@@ -583,6 +663,50 @@ export default function Photo3D({ win }) {
 
   const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
 
+  /* avance : le changement d'état passe tout de suite, les chiffres sont limités
+     à un par 120 ms (le premier morceau s'affiche immédiatement, le dernier est
+     toujours rendu — sinon la barre resterait à 99 %) */
+  const onProgress = (p) => {
+    const st = p.state === 'done' ? 'ok' : p.state;
+    setAiState((prev) => (prev === st ? prev : st)); /* même valeur : aucun re-render */
+    const gate = aiGate.current;
+    const paint = (q) => {
+      gate.mark();
+      setAiPct(q.pct || 0);
+      setAiBytes(q.bytes || 0);
+    };
+    if (st !== 'model') {
+      if (aiDelay.current) {
+        clearTimeout(aiDelay.current);
+        aiDelay.current = 0;
+      }
+      paint(p);
+      return;
+    }
+    if (gate.allow()) {
+      paint(p);
+      return;
+    }
+    /* la valeur est mise de côté, jamais jetée : sinon la barre resterait
+       bloquée sous 100 % tant qu'aucun morceau n'arrive plus */
+    aiHold.current = p;
+    if (!aiDelay.current) {
+      aiDelay.current = setTimeout(() => {
+        aiDelay.current = 0;
+        const q = aiHold.current;
+        aiHold.current = null;
+        if (q) paint(q);
+      }, gate.wait());
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (aiDelay.current) clearTimeout(aiDelay.current);
+    },
+    []
+  );
+
   /* l'image est analysée ici, par le modèle téléchargé depuis notre site :
      aucun envoi, aucune photo sur un serveur */
   const runAi = async () => {
@@ -591,11 +715,7 @@ export default function Photo3D({ win }) {
     setAiState('queue');
     setAiError('');
     try {
-      const map = await estimateDepth(data, (p) => {
-        setAiState(p.state === 'done' ? 'ok' : p.state);
-        setAiPct(p.pct || 0);
-        setAiBytes(p.bytes || 0);
-      });
+      const map = await estimateDepth(data, onProgress);
       depthRef.current = map;
       rebuild(map);
       setAiState('ok');
@@ -661,7 +781,11 @@ export default function Photo3D({ win }) {
       const data = tctx.getImageData(0, 0, cw, ch);
       /* grille fine : la silhouette ne marche pas en escalier */
       rawRef.current = data;
-      colsRef.current = Math.min(GRID_MAX, Math.max(64, Math.round(cw / 4)));
+      /* grille fine sur carte graphique, allégée sur appareil serré : 256 donne
+         ~147 000 triangles, et c'est exactement ce qui fait reprendre le contexte
+         WebGL par le navigateur quand la mémoire manque (écran déchiré) */
+      const gridCap = Math.min(GRID_MAX, Math.max(96, browserBudget().grid));
+      colsRef.current = Math.min(gridCap, Math.max(64, Math.round(cw / 4)));
       depthRef.current = null; /* photo nouvelle = profondeur à recalculer */
       rebuild();
       setTex(texCanvas);
