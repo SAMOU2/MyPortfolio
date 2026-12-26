@@ -15,7 +15,9 @@ import {
   studioColor,
   silhouetteMask,
   meshReport,
-  STICKER_T
+  STICKER_T,
+  STICKER_DOME,
+  CAM_DIST
 } from '../src/os/photo3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
 import {
@@ -1514,9 +1516,34 @@ try {
       meshReport({ ...mesh, indices: mesh.indices.slice(0, mesh.indices.length - 6) }).open > 0,
       'Photo 3D : la vérification du volume voit réellement une ouverture (test non décoratif)'
     );
+    /* objet gonflé : fin (STICKER_T) sur le fond plat, plus épais au sommet du
+       sujet — mais jamais moins, et jamais plus que le bombage annoncé */
     check(
-      Math.abs(tMin - STICKER_T) < 0.002 && Math.abs(tMax - STICKER_T) < 0.002,
-      'Photo 3D : épaisseur constante (dos dans le même gabarit, pas un miroir déformé)'
+      tMin >= STICKER_T - 1e-3 &&
+        tMax <= STICKER_T + (1 + STICKER_DOME) * mesh.depth + 1e-3 &&
+        Math.abs(mesh.thickness - (STICKER_T + (1 + STICKER_DOME) * mesh.depth)) < 1e-6,
+      'Photo 3D : épaisseur bornée (jamais de pincement, jamais plus gros que prévu)'
+    );
+    /* le dos se bombe vers l'arrière : la matière s'empile sous le sujet et non
+       derrière le fond — c'est ce qui rend l'objet lisible quand on le retourne */
+    let hLo = Infinity;
+    let hHi = -Infinity;
+    let zBackAtLo = 0;
+    let zBackAtHi = 0;
+    for (let k = 0; k < cr; k += 1) {
+      const hv = mesh.heights[k];
+      if (hv < hLo) {
+        hLo = hv;
+        zBackAtLo = mesh.vertices[(cr + k) * 3 + 2];
+      }
+      if (hv > hHi) {
+        hHi = hv;
+        zBackAtHi = mesh.vertices[(cr + k) * 3 + 2];
+      }
+    }
+    check(
+      hHi > hLo && zBackAtHi < zBackAtLo,
+      'Photo 3D : le dos se bombe sous le sujet (miroir autour du plan médian)'
     );
     check(
       Math.abs(boxAll[0] - boxFace[0]) < 1e-3 &&
@@ -1638,6 +1665,33 @@ try {
         'Photo 3D : sticker fermé, le dos montre le relief éclairé sans vide'
       );
     }
+    /* cadrage : un objet épais doit rester ENTIER à l'écran dans toutes les
+       positions — la règle « rien n'est coupé » vaut aussi pour la 3D */
+    {
+      const photoW = 900;
+      const photoH = 600;
+      let worst = 0;
+      for (let i = 0; i < 12; i += 1) {
+        const yaw = (i * Math.PI) / 6;
+        const pitch = -0.06 - 0.06 * (i % 4);
+        const c = camera(photoW / photoH, yaw, pitch, mesh.ratio, 1, mesh.thickness, mesh.zoff);
+        const M = c.mvp;
+        for (let k = 0; k < mesh.vcount; k += 1) {
+          const x = mesh.vertices[k * 3];
+          const y = mesh.vertices[k * 3 + 1];
+          const z = mesh.vertices[k * 3 + 2] * mesh.depth;
+          const cw = M[3] * x + M[7] * y + M[11] * z + M[15];
+          if (!(cw > 0)) continue;
+          worst = Math.max(worst, Math.abs((M[0] * x + M[4] * y + M[8] * z + M[12]) / cw));
+          worst = Math.max(worst, Math.abs((M[1] * x + M[5] * y + M[9] * z + M[13]) / cw));
+        }
+      }
+      check(
+        worst <= 1 && CAM_DIST === 3,
+        `Photo 3D : l’objet tourné reste entièrement dans le cadre (` + worst.toFixed(2) + ` ≤ 1)`
+      );
+    }
+
     /* profondeur estimée : la carte du modèle remplace la clarté comme relief */
     {
       const size = depthInputSize(1024, 684);
@@ -1805,7 +1859,7 @@ try {
     /* zoom à la molette, sans bouton : la caméra grossit le relief */
     check(
       /addEventListener\('wheel', onWheel, \{ passive: false \}\)/.test(p3dSrc) &&
-        /camera\(aspect, v\.yaw \+ phase\.current, v\.pitch, mesh\.ratio, v\.zoom\)/.test(p3dSrc),
+        /camera\(\s*aspect,\s*v\.yaw \+ phase\.current,\s*v\.pitch,\s*mesh\.ratio,\s*v\.zoom\b/.test(p3dSrc),
       'Photo 3D : zoom à la molette (aucun bouton)'
     );
     check(

@@ -323,7 +323,7 @@ export default function Photo3D({ win }) {
       /* 2) l'ombre douce sous l'objet (l'objet sera dessiné par-dessus) */
       if (mesh) {
         const yBot = -(mesh.ratio / 2) * Math.cos(v.pitch) - 0.06;
-        const ground = camera(aspect, 0, 0, mesh.ratio, v.zoom);
+        const ground = camera(aspect, 0, 0, mesh.ratio, v.zoom, mesh.thickness || 0, mesh.zoff || 0);
         gl.enable(gl.DEPTH_TEST);
         gl.depthMask(false);
         gl.enable(gl.BLEND);
@@ -344,7 +344,14 @@ export default function Photo3D({ win }) {
       if (!buffers || !mesh) return;
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
-      const { mvp, rot } = camera(aspect, v.yaw + phase.current, v.pitch, mesh.ratio, v.zoom);
+      const { mvp, rot } = camera(
+        aspect,
+        v.yaw + phase.current,
+        v.pitch,
+        mesh.ratio,
+        v.zoom,
+        mesh.thickness || 0 /* un objet bombé occupe sa tranche quand on le tourne */
+      );
       if (uMode) gl.uniform1f(uMode, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
       gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
