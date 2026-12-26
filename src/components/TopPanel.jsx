@@ -166,10 +166,17 @@ export default function TopPanel({ onSnow }) {
     <header
       className="panel top"
       ref={rootRef}
+      onPointerEnter={(e) => {
+        /* la souris déclenche la neige dès qu'elle touche la barre */
+        if (e.pointerType === 'mouse' && !e.target.closest?.('.panel-drop')) {
+          onSnow?.(e.clientX, e.clientY);
+        }
+      }}
       onPointerDown={(e) => {
-        if (!onSnow || e.target.closest?.('.panel-drop')) return;
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        onSnow(e.clientX, e.clientY);
+        /* au tactile, le contact suffit ; le clic souris n'est plus requis */
+        if (e.pointerType !== 'mouse' && !(e.button > 0) && !e.target.closest?.('.panel-drop')) {
+          onSnow?.(e.clientX, e.clientY);
+        }
       }}
       onContextMenu={(e) => {
         e.preventDefault();
