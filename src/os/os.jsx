@@ -26,6 +26,8 @@ const DEFAULT_PREFS = {
   customWalls: [],
   hiddenWalls: [],
   customProjects: [],
+  /* réglage partagé par Photo 3D et l'indicateur de l'Assistant */
+  aiDepth: false,
   volume: 80,
   muted: false,
   brightness: 100,

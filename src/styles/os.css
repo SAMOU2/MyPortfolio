@@ -1477,6 +1477,9 @@ kbd {
   max-width: 330px;
   pointer-events: none;
 }
+/* Une notification ne doit jamais recouvrir les champs ou les actions du
+   formulaire. Elle reste montée et réapparaît quand le formulaire ferme. */
+body:has(.pj-modal-layer) .toasts { display: none; }
 .toast {
   display: flex;
   gap: 10px;
@@ -1837,6 +1840,7 @@ kbd {
 .pj-modal {
   width: min(560px, 100%);
   max-height: calc(100vh - 90px);
+  max-height: calc(100dvh - 90px);
   display: flex; flex-direction: column;
   background: var(--win-bg);
   border: 1px solid var(--win-border);
@@ -2369,10 +2373,31 @@ kbd {
 }
 .ai-avatar .ico { width: 16px; height: 16px; }
 .ai-avatar img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ai-head > div { min-width: 0; }
 .ai-head b { font-size: 12px; font-weight: 500; }
-.ai-online { display: flex; align-items: center; gap: 5px; font-size: 9px; color: #8ea3ab; }
-.ai-online i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: aiBlink 2.2s ease-in-out infinite; }
-@keyframes aiBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.ai-depth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.ai-depth-badge .ico { width: 10px; height: 10px; flex: none; }
+.ai-depth-badge.on {
+  color: #8fe3ae;
+  background: rgba(61, 220, 132, 0.1);
+  border-color: rgba(61, 220, 132, 0.34);
+}
+.ai-depth-badge.off {
+  color: #a9bdc5;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.13);
+}
 .ai-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
 .ai-msg { display: flex; gap: 8px; max-width: 100%; animation: aiMsgIn 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 @keyframes aiMsgIn {
@@ -2417,7 +2442,7 @@ kbd {
 .ai-input input { flex: 1; min-width: 0; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; padding: 8px 11px; color: #eef5f8; font-size: 12px; outline: none; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
 .ai-input input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 @media (prefers-reduced-motion: reduce) {
-  .ai::before, .ai-avatar, .ai-online i, .ai-msg { animation: none !important; }
+  .ai::before, .ai-avatar, .ai-msg { animation: none !important; }
 }
 @media (max-width: 560px) {
   .ai-head { padding: 9px 11px; gap: 8px; }
@@ -2500,6 +2525,49 @@ kbd {
    visibles — onglets de Paramètres qui passent en lignes (pas de barre
    à défilement où « Fond d’écran » disparaît), sidebar d’Ordinateur
    conservée tant qu’elle tient, Contact en une seule page qui défile. */
+
+/* Projets sur tablette : la recherche et « Nouveau projet » restent dans la
+   fenêtre, même lorsque l'écran lui-même est large. */
+@container win (max-width: 900px) {
+  .pj { padding: 14px; }
+  .pj-head { gap: 12px; }
+  .pj-head-actions { flex: 1 1 100%; }
+  .pj-search { flex: 1 1 240px; min-width: 0; }
+  .pj-new { flex: 0 0 auto; min-height: 38px; }
+  /* Le formulaire est une surcouche de l'écran : vh/dvh bornent vraiment sa
+     hauteur, et les deux barres du bureau sont déduites (un pourcentage de
+     la grille pouvait être ignoré). Le corps défile, tandis que le titre et
+     les actions restent toujours visibles. */
+  .pj-modal-layer { padding: 12px; }
+  .pj-modal {
+    max-height: calc(100vh - var(--panel-top) - var(--panel-bottom) - 24px);
+    max-height: calc(100dvh - var(--panel-top) - var(--panel-bottom) - 24px);
+  }
+  .pj-modal-head, .pj-modal-foot { flex: none; }
+  .pj-modal-body { min-height: 0; }
+  .pj-modal-foot .btn { min-height: 38px; }
+}
+
+/* Projets sur téléphone ou fenêtre réduite : une seule colonne pour la
+   recherche, le bouton et chaque champ ; les actions restent tactiles. */
+@container win (max-width: 620px) {
+  .pj { padding: 12px; }
+  .pj-head-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .pj-search, .pj-new { width: 100%; min-width: 0; }
+  .pj-new { min-height: 42px; justify-content: center; }
+  .pj-grid { grid-template-columns: minmax(0, 1fr); }
+  .pj-card { min-width: 0; }
+  .pj-modal-layer { padding: 8px; }
+  .pj-modal {
+    width: 100%;
+    max-height: calc(100vh - var(--panel-top) - var(--panel-bottom) - 16px);
+    max-height: calc(100dvh - var(--panel-top) - var(--panel-bottom) - 16px);
+  }
+  .pj-modal-row { grid-template-columns: 1fr; }
+  .pj-modal-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  .pj-modal-foot .btn { width: 100%; min-height: 40px; justify-content: center; }
+}
+
 @container win (max-width: 740px) {
   .set { grid-template-columns: 1fr; overflow: auto; }
   .set-side {
@@ -3249,7 +3317,10 @@ html {
   .cert-head h2 { font-size: clamp(15px, 4.6vw, 18px); }
 
   .pj-modal-layer { padding: 8px; }
-  .pj-modal { max-height: calc(100vh - 70px); }
+  .pj-modal {
+    max-height: calc(100vh - var(--panel-top) - var(--panel-bottom) - 16px);
+    max-height: calc(100dvh - var(--panel-top) - var(--panel-bottom) - 16px);
+  }
 }
 
 @media (max-width: 430px) {
@@ -3384,6 +3455,13 @@ html {
 .p3d-empty .ico { width: 40px; height: 40px; color: #4a6672; }
 .p3d-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .p3d-bar .btn.on { border-color: var(--accent); color: var(--accent); }
+.p3d-bar .p3d-ai.on {
+  color: #8fe3ae;
+  border-color: rgba(61, 220, 132, 0.42);
+  background: rgba(61, 220, 132, 0.1);
+}
+.p3d-bar .p3d-ai.error { color: #ffb4b4; border-color: rgba(255, 120, 120, 0.38); }
+.p3d-ai .ico { width: 14px; height: 14px; flex: none; }
 /* relief : petite pastille avec piste remplie et curseur rond, comme le son */
 .p3d-depth {
   display: flex; align-items: center; gap: 9px; font-size: 11px; color: #9db2ba;
