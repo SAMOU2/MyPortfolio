@@ -11,7 +11,9 @@ import {
   meshFromField,
   objFromMesh,
   renderRelief,
-  studioColor
+  studioColor,
+  glslSurface,
+  MATERIAL
 } from '../os/photo3d.js';
 import { estimateDepth, depthErrorMessage } from '../os/depth.js';
 import { humanMediaSize } from '../os/media.js';
@@ -60,6 +62,7 @@ const VERT = [
   'attribute vec2 aUV;',
   'attribute vec3 aNrm;',
   'attribute float aAO;',
+  'attribute vec2 aMat;',
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
@@ -68,22 +71,26 @@ const VERT = [
   'varying vec2 vUV;',
   'varying float vAO;',
   'varying vec3 vNrm;',
+  'varying vec2 vMat;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    gl_Position = vec4(aPos.xy, 0.0, 1.0);',
   '    vUV = aPos.xy * 0.5 + 0.5;',
   '    vAO = 1.0;',
   '    vNrm = vec3(0.0, 0.0, 1.0);',
+  '    vMat = vec2(0.0);',
   '  } else if (uMode > 0.5) {',
   '    gl_Position = uMVP * vec4(aPos.x, uYBot, aPos.z, 1.0);',
   '    vUV = aUV;',
   '    vAO = 1.0;',
   '    vNrm = vec3(0.0, 0.0, 1.0);',
+  '    vMat = vec2(0.0);',
   '  } else {',
   '    gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
   '    vUV = aUV;',
   '    vAO = aAO;',
   '    vNrm = uRot * aNrm;',
+  '    vMat = aMat;',
   '  }',
   '}'
 ].join('\n');
@@ -92,9 +99,11 @@ const FRAG = [
   'precision mediump float;',
   'uniform sampler2D uTex;',
   'uniform float uMode;',
+  'uniform vec3 uCut;',
   'varying vec2 vUV;',
   'varying float vAO;',
   'varying vec3 vNrm;',
+  'varying vec2 vMat;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    float d = length(vUV - vec2(0.5)) / 0.62;',
@@ -114,14 +123,10 @@ const FRAG = [
   '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
   '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
   '    vec3 V = vec3(0.0, 0.0, 1.0);',
-  '    float d1 = max(dot(n, L1), 0.0);',
-  '    float d2 = max(dot(n, L2), 0.0);',
-  '    float lit = 0.55 + 0.52 * d1 + 0.16 * d2;',
-  '    float sp = pow(max(dot(n, normalize(L1 + V)), 0.0), 30.0) * 0.22;',
-  /* ombres de contact : les creux (plus sombres que leur entourage)
-     assombrissent la photo — le relief se lit même de face */
-  '    vec4 c = texture2D(uTex, vUV);',
-  '    gl_FragColor = vec4((c.rgb * lit + vec3(sp)) * vAO, 1.0);',
+  /* MATIÈRE : ce bloc est GÉNÉRÉ depuis MATERIAL (src/os/photo3d.js), la même
+     table que le rendu logiciel. Deux copies de la formule finiraient par
+     montrer deux objets différents selon le pilote graphique. */
+  ...glslSurface(MATERIAL).split('\n'),
   '  }',
   '}'
 ].join('\n');
@@ -223,12 +228,14 @@ export default function Photo3D({ win }) {
     const aUV = gl.getAttribLocation(prog, 'aUV');
     const aNrm = gl.getAttribLocation(prog, 'aNrm');
     const aAO = gl.getAttribLocation(prog, 'aAO');
+    const aMat = gl.getAttribLocation(prog, 'aMat');
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
     const uMode = gl.getUniformLocation(prog, 'uMode');
     const uYBot = gl.getUniformLocation(prog, 'uYBot');
     const uTex = gl.getUniformLocation(prog, 'uTex');
+    const uCut = gl.getUniformLocation(prog, 'uCut');
     if (aPos < 0 || aUV < 0) {
       setCpu(true);
       return undefined;
@@ -266,6 +273,7 @@ export default function Photo3D({ win }) {
       const uvBuf = make(mesh.uvs);
       const nrmBuf = make(mesh.normals);
       const aoBuf = make(mesh.ao || new Float32Array(mesh.vcount).fill(1));
+      const matBuf = make(mesh.mat || new Float32Array(mesh.vcount * 2));
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -274,6 +282,7 @@ export default function Photo3D({ win }) {
         uvBuf,
         nrmBuf,
         aoBuf,
+        matBuf,
         idxBuf,
         count: mesh.indices.length,
         type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
@@ -350,7 +359,9 @@ export default function Photo3D({ win }) {
         v.pitch,
         mesh.ratio,
         v.zoom,
-        mesh.thickness || 0 /* un objet bombé occupe sa tranche quand on le tourne */
+        mesh.thickness || 0, /* un objet bombé occupe sa tranche quand on le tourne */
+        mesh.zoff || 0 /* le dos descend sous z = 0 : la boîte doit l'inclure, sinon
+                          l'objet est recadré plus serré que la référence logicielle */
       );
       if (uMode) gl.uniform1f(uMode, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
@@ -366,6 +377,16 @@ export default function Photo3D({ win }) {
         gl.enableVertexAttribArray(aAO);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers.aoBuf);
         gl.vertexAttribPointer(aAO, 1, gl.FLOAT, false, 0, 0);
+      }
+      /* matière : deux poids par sommet (verso, tranche) + couleur de découpe */
+      if (aMat >= 0) {
+        gl.enableVertexAttribArray(aMat);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.matBuf);
+        gl.vertexAttribPointer(aMat, 2, gl.FLOAT, false, 0, 0);
+      }
+      if (uCut) {
+        const cc = mesh.cutColor || MATERIAL.backTint;
+        gl.uniform3f(uCut, cc[0] / 255, cc[1] / 255, cc[2] / 255);
       }
 
       gl.uniformMatrix4fv(uMVP, false, mvp);

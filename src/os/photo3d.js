@@ -14,6 +14,70 @@
    ========================================================================== */
 
 export const GRID_MAX = 256; // sommets par côté au maximum (finesse du relief et de la silhouette)
+/* ==========================================================================
+   MATIÈRE — une seule source de vérité
+   Le rendu WebGL (calculé par fragment) et le rendu logiciel (calculé par
+   sommet) sont deux rasteriseurs DIFFÉRENTS : dès qu'un coefficient est écrit
+   deux fois, ils finissent par montrer deux objets différents. Les valeurs
+   sont donc déclarées ici, et le code GLSL est GÉNÉRÉ depuis ces mêmes valeurs
+   par glslSurface() — l'application n'écrit plus sa propre formule de lumière.
+   ========================================================================== */
+
+/* à quoi appartient un sommet : la face imprimée, le verso, la tranche */
+export const SURF = { FACE: 0, BACK: 1, RIM: 2 };
+
+export const MATERIAL = {
+  /* lumière : ambiant + clé adoucie + remplissage + lumière de contour */
+  base: 0.5,
+  key: 0.52,
+  fill: 0.16,
+  wrap: 0.1, /* half-lambert : sans cela le terminateur est brutal, avec trop
+                de gain l'objet devient plat — mesuré à 0,25 les creux se
+                relevaient trop et le modelé disparaissait */
+  edge: 0.2, /* liseré : sépare l'objet du fond sans ombre portée */
+  edgePow: 2.5,
+  /* reflet : la face est un tirage brillant, le dos un vinyle mat, la tranche
+     n'est pas imprimée — elle reste mate */
+  spec: 0.22,
+  specBack: 0.07,
+  specCut: 0.04,
+  specPow: 30,
+  /* verso : la même image vue à travers le support — dé-saturée, tiédie,
+     légèrement foncée. Elle reste LISIBLE (un panneau uni ne compterait pas
+     comme du volume) sans dupliquer la face au pixel près */
+  backMix: 0.45,
+  backTint: [0.86, 0.84, 0.8],
+  backShade: 0.9,
+  /* tranche : blanc cassé de découpe, rapporté au bord réel de la photo */
+  cutMix: 0.6
+};
+
+/* Le bloc de calcul GLSL, écrit depuis MATERIAL — pas recopié à la main.
+   `n` = normale en vue, `vMat.xy` = (poids verso, poids tranche) interpolés,
+   `uCut` = couleur de découpe. Attend L1, L2, V, vUV, vAO, uTex déjà déclarés. */
+export function glslSurface(M = MATERIAL) {
+  /* '3' est un entier en GLSL ES : pow(float, int) est refusé par le
+     compilateur, donc tout nombre entier reçoit un '.0' — sinon le shader
+     tombe au chargement et l'écran devient noir */
+  const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+  return [
+    '    float d1 = max(dot(n, L1), 0.0);',
+    '    float d2 = max(dot(n, L2), 0.0);',
+    '    float d1w = (d1 + ' + f(M.wrap) + ') / (1.0 + ' + f(M.wrap) + ');',
+    '    float edge = pow(1.0 - clamp(n.z, 0.0, 1.0), ' + f(M.edgePow) + ');',
+    '    float lit = ' + f(M.base) + ' + ' + f(M.key) + ' * d1w + ' + f(M.fill) + ' * d2 + ' + f(M.edge) + ' * edge;',
+    '    float specK = mix(mix(' + f(M.spec) + ', ' + f(M.specBack) + ', vMat.x), ' + f(M.specCut) + ', vMat.y);',
+    '    float sp = pow(max(dot(n, normalize(L1 + V)), 0.0), ' + f(M.specPow) + ') * specK;',
+    '    vec4 t = texture2D(uTex, vUV);',
+    '    vec3 c = t.rgb;',
+    '    float lum = dot(c, vec3(0.299, 0.587, 0.114));',
+    '    vec3 back = vec3(lum) * vec3(' + f(M.backTint[0]) + ', ' + f(M.backTint[1]) + ', ' + f(M.backTint[2]) + ') * ' + f(M.backShade) + ';',
+    '    c = mix(c, back, vMat.x);',
+    '    c = mix(c, uCut, vMat.y);',
+    '    gl_FragColor = vec4((c * lit + vec3(sp)) * vAO, 1.0);'
+  ].join('\n');
+}
+
 /* Grille du rendu logiciel de secours : le sticker est un volume fermé, donc
    deux fois plus de sommets qu'une surface seule. 96² cells mesurent 35 ms en
    médiane et 52 ms au pire sur une image 900×600, budget 60 ms tenu ; la carte
@@ -583,7 +647,15 @@ function blurHeights(h, cols, rows, passes = 3) {
 
 /* le bord de la photo reste plat : la silhouette reste un rectangle net,
    au lieu d'une découpe ondulée par le relief */
-function flattenBorders(h, cols, rows) {
+/* Aplatir le bord au PLAN MÉDIAN (0,5). Impressionnant au premier essai : le
+   ramener à 0 rendait la tranche exactement STICKER_T de profil — mais le
+   remblai devient une falaise, des facettes se retournent, l'élimination des
+   faces arrière laisse alors voir à travers l'objet (vide mesuré, photo claire :
+   bande noire le long du bord sur la vue de dos). Le plan médian coûte plus épais
+   à l'arête, et garde le volume étanche : c'est le bon échange. */
+const BORDER_LEVEL = 0.5;
+
+function flattenBorders(h, cols, rows, level = BORDER_LEVEL) {
   const mx = Math.max(1, Math.round(cols * 0.07));
   const my = Math.max(1, Math.round(rows * 0.07));
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -593,7 +665,7 @@ function flattenBorders(h, cols, rows) {
       const fx = smooth(Math.min(1, Math.min(i, cols - 1 - i) / mx));
       const m = Math.min(fx, fy);
       const k = j * cols + i;
-      h[k] = 0.5 + (h[k] - 0.5) * m;
+      h[k] = level + (h[k] - level) * m;
     }
   }
 }
@@ -873,12 +945,66 @@ export function meshFromField(field, depth = DEPTH) {
   const pu = (i) => i / Math.max(1, cols - 1);
   const pv = (j) => j / Math.max(1, rows - 1);
 
-  const push = (x, y, z, u, v, nx, ny, nz, k, a = 1) => {
+  /* couleur de la tranche : un blanc cassé de découpe vinyle, mélangé au bord
+     réel de la photo — une tranche purement grise ferait plaquage, une tranche
+     prise au pixel du bord (comme avant) étirait la photo sur la coupe */
+  const tone = MATERIAL.backTint;
+  let br = 0;
+  let bg = 0;
+  let bb = 0;
+  let bn = 0;
+  for (let j = 0; j < rows; j += 1) {
+    const k0 = j * cols;
+    for (const k of [k0, k0 + cols - 1]) {
+      br += c[k * 3];
+      bg += c[k * 3 + 1];
+      bb += c[k * 3 + 2];
+      bn += 1;
+    }
+  }
+  for (let i = 0; i < cols; i += 1) {
+    const k0 = (rows - 1) * cols + i;
+    for (const k of [i, k0]) {
+      br += c[k * 3];
+      bg += c[k * 3 + 1];
+      bb += c[k * 3 + 2];
+      bn += 1;
+    }
+  }
+  const cm = MATERIAL.cutMix;
+  const cutColor = bn
+    ? [
+        Math.round(cm * tone[0] * 255 + (1 - cm) * (br / bn)),
+        Math.round(cm * tone[1] * 255 + (1 - cm) * (bg / bn)),
+        Math.round(cm * tone[2] * 255 + (1 - cm) * (bb / bn))
+      ]
+    : [Math.round(tone[0] * 255), Math.round(tone[1] * 255), Math.round(tone[2] * 255)];
+
+  /* matière par sommet : (poids verso, poids tranche) — le shader comme le
+     rendu logiciel lisent ces deux nombres, rien n'est déduit de la géométrie */
+  const MAT = [];
+  const push = (x, y, z, u, v, nx, ny, nz, k, a = 1, mb = 0, mc = 0) => {
     V.push(x, y, z);
     U.push(u, v);
     N.push(nx, ny, nz);
-    C.push(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]);
+    if (mc > 0) {
+      C.push(cutColor[0], cutColor[1], cutColor[2]);
+    } else if (mb > 0) {
+      /* le dos reçoit la teinte dès la couleur du sommet : l'export OBJ et le
+         repli sans texture n'ont pas de shader, sans cela le dos y serait la
+         face clonée au pixel près */
+      const k3 = k * 3;
+      const lum = 0.299 * c[k3] + 0.587 * c[k3 + 1] + 0.114 * c[k3 + 2];
+      C.push(
+        c[k3] + (lum * tone[0] * MATERIAL.backShade - c[k3]) * mb,
+        c[k3 + 1] + (lum * tone[1] * MATERIAL.backShade - c[k3 + 1]) * mb,
+        c[k3 + 2] + (lum * tone[2] * MATERIAL.backShade - c[k3 + 2]) * mb
+      );
+    } else {
+      C.push(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]);
+    }
     AO.push(a);
+    MAT.push(mb, mc);
     return V.length / 3 - 1;
   };
 
@@ -986,11 +1112,19 @@ export function meshFromField(field, depth = DEPTH) {
        épaisseur(h) = STICKER_T + (1 + dome) · h · relief
      fine comme une découpe sur le fond, maximale au sommet du sujet. */
   const off = STICKER_T * dz + (1 + dome) / 2;
+  /* le dos en une seule expression : la tranche doit souder exactement les mêmes
+     nombres, sinon le volume se rouvre. La loi reste le miroir du relief autour
+     du plan médian — prendre h = 0,5 comme référence (pour « affiner » l'arête
+     de profil) aplatit le dos sous le sujet et rend une plaque : le bombage
+     validé au round 111 disparaît. L'arête est donc fine sur le fond découpé
+     (h = 0 → exactement STICKER_T) et épaisse là où un sujet touche vraiment la
+     ligne de coupe, ce qu'une découpe réelle fait aussi. */
+  const backZ = (f) => -f * dome - off;
   /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
      mêmes nombres, sinon le volume se rouvre */
   const bz = new Float32Array(cols * rows);
   for (let k = 0; k < cols * rows; k += 1) {
-    bz[k] = -(h[k] - 0.5) * dome - off;
+    bz[k] = backZ(h[k] - 0.5);
   }
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
@@ -1005,7 +1139,9 @@ export function meshFromField(field, depth = DEPTH) {
         -nyA[k],
         -nzA[k],
         k,
-        aoG[k]
+        aoG[k],
+        MATERIAL.backMix,
+        0
       );
     }
   }
@@ -1058,10 +1194,21 @@ export function meshFromField(field, depth = DEPTH) {
     const u1 = pu(i1);
     const v0 = pv(j0);
     const v1 = pv(j1);
-    const p0 = push(x0, y0, zf0, u0, v0, nx, ny, 0, k0, aoG[k0]);
-    const p1 = push(x1, y1, zf1, u1, v1, nx, ny, 0, k1, aoG[k1]);
-    const p2 = push(xb1, yb1, zb1, 1 - u1, v1, nx, ny, 0, k1, aoG[k1]);
-    const p3 = push(xb0, yb0, zb0, 1 - u0, v0, nx, ny, 0, k0, aoG[k0]);
+    /* la tranche n'est pas imprimée : poids découpe à 1. Le liseré reçoit la
+       lumière, le fond de la découpe reste dans l'ombre — c'est ce dégradé qui
+       donne de l'épaisseur à l'arête (un gris plat ferait plaque) */
+    /* l'arête ne reprend PAS l'AO de surface : le bandeau aplati du bord est lu
+       comme une falaise par le calcul de cavités, et la tranche ressortait noire
+       sur une photo claire. Son dégradé vient de sa propre orientation : liseré
+       éclairé, fond de découpe dans l'ombre. */
+    const aF0 = 0.92;
+    const aF1 = 0.92;
+    const aB0 = 0.6;
+    const aB1 = 0.6;
+    const p0 = push(x0, y0, zf0, u0, v0, nx, ny, 0, k0, aF0, 0, 1);
+    const p1 = push(x1, y1, zf1, u1, v1, nx, ny, 0, k1, aF1, 0, 1);
+    const p2 = push(xb1, yb1, zb1, 1 - u1, v1, nx, ny, 0, k1, aB1, 0, 1);
+    const p3 = push(xb0, yb0, zb0, 1 - u0, v0, nx, ny, 0, k0, aB0, 0, 1);
     /* orientation : le produit vectoriel doit pointer du même côté que nx,ny */
     const cxv = ey * (zb0 - zf0);
     const cyv = -(ex * (zb0 - zf0));
@@ -1090,6 +1237,8 @@ export function meshFromField(field, depth = DEPTH) {
     vertices: new Float32Array(V),
     uvs: new Float32Array(U),
     normals: new Float32Array(N),
+    mat: new Float32Array(MAT),
+    cutColor,
     indices,
     colors: new Uint8ClampedArray(C),
     ao: new Float32Array(AO),
@@ -1102,7 +1251,7 @@ export function meshFromField(field, depth = DEPTH) {
   mesh.thickness = STICKER_T + (1 + dome) * depth;
   /* l'objet n'est pas centré sur z = 0 (il part vers l'arrière) : sans ça, la
      rotation le fait osciller hors cadre sans que la boîte le prévoie */
-  mesh.zoff = (0.5 + (-0.5 * dome - off)) / 2 * depth;
+  mesh.zoff = (0.5 + backZ(0.5)) / 2 * depth;
   const report = meshReport(mesh);
   mesh.open = report.open;
   mesh.flipped = report.flipped;
@@ -1311,8 +1460,10 @@ function paintShadow(out, width, height, ratio, pitch, zoom, spread = 0) {
   }
 }
 
-/* rendu logiciel : fond studio + ombre, puis triangles texturés, triés par
-   profondeur, avec culling des faces tournées vers l'arrière */
+/* rendu logiciel : fond studio + ombre, puis triangles texturés triés par
+   profondeur. Toutes les faces sont dessinées, comme dans le shader : la
+   profondeur fait le tri, aucune facette écartée ne peut donc laisser passer
+   le fond à travers l'objet */
 export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = DEPTH, zoom = 1 }) {
   const out = new Uint8ClampedArray(width * height * 4);
   /* fond : le même dégradé que le shader */
@@ -1340,7 +1491,11 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const zc = new Float32Array(n);
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
-  const nzw = new Float32Array(n);
+  /* matière par sommet : le rendu logiciel reprend la table MATERIAL, la même
+     que celle qui génère le shader — sinon les deuxRasteriseurs divergent */
+  const M = MATERIAL;
+  const matA = mesh.mat || new Float32Array(n * 2);
+  const cutC = mesh.cutColor || [220, 214, 204];
   const aoA = mesh.ao && mesh.ao.length === n ? mesh.ao : null;
   const cl01 = (t) => (t > 1 ? 1 : t < 0 ? 0 : t);
   /* puissance 30 en multiplications : deux fois plus rapide que Math.pow, et
@@ -1378,9 +1533,20 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const r1 = wx * key[0] + wy * key[1] + wz * key[2];
     const r2 = wx * fill[0] + wy * fill[1] + wz * fill[2];
     const rh = wx * half[0] + wy * half[1] + wz * half[2];
-    lit[k] = 0.55 + 0.52 * cl01(r1) + 0.16 * cl01(r2);
-    spec[k] = pow30(cl01(rh)) * 56; // reflet, déjà exprimé en 0-255
-    nzw[k] = wz; /* sert à écarter les faces tournées ailleurs (objet fermé) */
+    /* même formule que glslSurface() : ambiant + clé adoucie + remplissage +
+       liseré de contour — le liseré est ce qui détache l'objet du fond */
+    const ew = 1 - cl01(wz);
+    lit[k] =
+      M.base +
+      M.key * ((cl01(r1) + M.wrap) / (1 + M.wrap)) +
+      M.fill * cl01(r2) +
+      M.edge * ew * ew * Math.sqrt(ew);
+    /* le reflet dépend de la surface : tirage brillant devant, vinyle mat au
+       dos, découpe mate sur la tranche — 56 = 0,22 × 255 comme avant */
+    const mbk = matA[k * 2];
+    const mck = matA[k * 2 + 1];
+    const specK = mck > 0 ? M.specCut : mbk > 0 ? M.specBack : M.spec;
+    spec[k] = pow30(cl01(rh)) * specK * 255; // reflet, déjà exprimé en 0-255
   }
 
   paintShadow(out, width, height, mesh.ratio, pitch, zoom, spread);
@@ -1395,9 +1561,15 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const b = indices[t + 1];
     const c = indices[t + 2];
     if (!invw[a] || !invw[b] || !invw[c]) continue;
-    /* pas de culling : le shader GPU dessine toutes les faces, le repli
-       logiciel doit faire pareil — un triangle vu en coupe était retiré
-       et laissait passer le fond (aiguilles noires) à sa place */
+    /* aucune face écartée, comme le shader (qui dessine les deux côtés) : le tri
+       par profondeur suffit, et c'est le seul qui ne troue pas ce maillage.
+       Mesuré ce round : l'élimination d'après la normale lissée laissait passer
+       le fond à travers l'objet (jusqu'à 4 508 pixels sur une vue de 300 × 200,
+       bande noire le long du bord en vue de dos) ; remplacée par l'orientation
+       réelle du triangle à l'écran, elle en laisse encore — la coque bombée est
+       auto-intersectée dans les fortes pentes, donc une facette « arrière » peut
+       être la plus proche. Coût assumé : ~5 ms de plus à 900 × 600 (25 → 30 ms)
+       sur le seul rendu de secours, contre un objet percé. */
     const x0 = sx[a], y0 = sy[a], x1 = sx[b], y1 = sy[b], x2 = sx[c], y2 = sy[c];
     const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (area > -1e-9 && area < 1e-9) continue;
@@ -1414,10 +1586,6 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
        concerne que les parois, où la photo vire au graphite */
     /* face ou verso ? la normale moyenne du triangle dit de quel côté on le
        regarde — le triangle garde le même ordre, seul l'éclairage change */
-    /* objet fermé : toute droite qui entre dans le volume rencontre d'abord une
-       face tournée vers l'objectif — écarter les autres ne laisse aucun trou, et
-       c'est ce qui rend au rendu logiciel sa vitesse d'avant le sticker. */
-    if (nzw[a] + nzw[b] + nzw[c] < 0) continue;
     const C0 = x1 * y2 - x2 * y1;
     const D0 = y1 - y2;
     const E0 = x2 - x1;
@@ -1470,6 +1638,24 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
           r = w0 * colors[a * 3] + w1 * colors[b * 3] + w2 * colors[c * 3];
           g = w0 * colors[a * 3 + 1] + w1 * colors[b * 3 + 1] + w2 * colors[c * 3 + 1];
           b2 = w0 * colors[a * 3 + 2] + w1 * colors[b * 3 + 2] + w2 * colors[c * 3 + 2];
+        }
+        /* matière, dans le même ordre que glslSurface() : verso dé-saturé et
+           tiédi, puis tranche non imprimée.
+           ATTENTION : dans cette boucle `b` est l'INDICE DU SOMMET, le canal
+           bleu s'appelle b2 — lire b pour la luminance donnait ~20 000 et un
+           dos saturé en blanc (constaté sur les captures de test). */
+        const mb = w0 * matA[a * 2] + w1 * matA[b * 2] + w2 * matA[c * 2];
+        if (mb > 0.002) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b2;
+          r += (lum * M.backTint[0] * M.backShade - r) * mb;
+          g += (lum * M.backTint[1] * M.backShade - g) * mb;
+          b2 += (lum * M.backTint[2] * M.backShade - b2) * mb;
+        }
+        const mc = w0 * matA[a * 2 + 1] + w1 * matA[b * 2 + 1] + w2 * matA[c * 2 + 1];
+        if (mc > 0.002) {
+          r += (cutC[0] - r) * mc;
+          g += (cutC[1] - g) * mc;
+          b2 += (cutC[2] - b2) * mc;
         }
         /* ombres de contact : les creux assombrissent la photo */
         const av = aoA ? w0 * aoA[a] + w1 * aoA[b] + w2 * aoA[c] : 1;
