@@ -200,7 +200,7 @@ export default function Photo3D({ win }) {
   const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
   /* profondeur estimée localement (src/os/depth.js) : l'image est gardée pour
      pouvoir recalculer le maillage avec ou sans le modèle. Le réglage est
-     partagé avec l'Assistant et mémorisé : le badge montre le même état. */
+     mémorisé sur l'appareil et affiché par le bouton Photo 3D. */
   const ai = Boolean(os.prefs.aiDepth);
   const setAi = (enabled) => os.setPrefs({ aiDepth: Boolean(enabled) });
   const [aiState, setAiState] = useState('idle'); // idle | queue | model | load | run | ok | erreur
@@ -780,8 +780,8 @@ export default function Photo3D({ win }) {
     const enabled = !ai;
     setAi(enabled);
     setAiState('idle');
-    /* Le réglage reste modifiable avant l'import : l'Assistant peut ainsi
-       montrer une vraie activée/désactivée, et l'analyse démarre à l'import. */
+    /* Le réglage reste modifiable avant l'import : le bouton Photo 3D montre
+       son état et l'analyse démarre à l'import. */
     if (!rawRef.current) {
       os.toast(
         t(enabled ? 'Profondeur IA activée' : 'Profondeur IA désactivée'),
@@ -794,7 +794,7 @@ export default function Photo3D({ win }) {
   };
 
   /* Une autre fenêtre ou la réinitialisation des réglages peut changer la
-     préférence : le relief suit le même état que le badge de l'Assistant. */
+     préférence : le relief suit le réglage mémorisé. */
   useEffect(() => {
     if (!rawRef.current) return;
     if (!ai) {

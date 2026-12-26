@@ -26,6 +26,8 @@ const DEFAULT_PREFS = {
   customWalls: [],
   hiddenWalls: [],
   customProjects: [],
+  /* modifications persistantes des projets intégrés, indexées par identifiant */
+  projectEdits: {},
   /* réglage partagé par Photo 3D et l'indicateur de l'Assistant */
   aiDepth: false,
   volume: 80,
@@ -315,6 +317,29 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     }));
   }, []);
 
+  /* Modifier un projet ajouté met à jour sa fiche ; modifier un projet intégré
+     enregistre seulement les champs changés, sans dupliquer ni effacer sa
+     géométrie, son journal ou ses liens non édités. */
+  const updateProject = useCallback((id, changes) => {
+    setPrefsState((prev) => {
+      const customProjects = prev.customProjects || [];
+      if (customProjects.some((p) => p.id === id)) {
+        return {
+          ...prev,
+          customProjects: customProjects.map((p) => (p.id === id ? { ...p, ...changes, id } : p)),
+          v: PREFS_VERSION
+        };
+      }
+      if (!baseProjects.some((p) => p.id === id)) return prev;
+      const saved = prev.projectEdits && typeof prev.projectEdits === 'object' ? prev.projectEdits : {};
+      return {
+        ...prev,
+        projectEdits: { ...saved, [id]: { ...(saved[id] || {}), ...changes } },
+        v: PREFS_VERSION
+      };
+    });
+  }, []);
+
   const removeProject = useCallback((id) => {
     setPrefsState((prev) => ({
       ...prev,
@@ -323,10 +348,11 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     }));
   }, []);
 
-  const projects = useMemo(
-    () => [...baseProjects, ...(prefs.customProjects || [])],
-    [prefs.customProjects]
-  );
+  const projects = useMemo(() => {
+    const saved = prefs.projectEdits && typeof prefs.projectEdits === 'object' ? prefs.projectEdits : {};
+    const integrated = baseProjects.map((p) => (saved[p.id] ? { ...p, ...saved[p.id], id: p.id } : p));
+    return [...integrated, ...(prefs.customProjects || [])];
+  }, [prefs.customProjects, prefs.projectEdits]);
 
   const openApp = useCallback(
     (appId, args = {}, opts = {}) => {
@@ -485,6 +511,7 @@ export function OSProvider({ registry, children, onLock, onPowerOff, onRestart, 
     resetPrefs,
     projects,
     addProject,
+    updateProject,
     removeProject,
     toasts,
     toast,
