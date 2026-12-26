@@ -30,6 +30,10 @@ export const DEPTH = 0.12; // profondeur par défaut : un objet lisible, photo f
    STICKER_T : cette épaisseur, exprimée en largeur de photo (0,06 = 6 %),
    indépendante du réglage « Relief ». */
 export const STICKER_T = 0.06;
+/* Ampleur du bombage du dos, 1 = miroir parfait de la face. Un miroir complet
+   rend un objet épais de (STICKER_T + 2 · relief) au sommet du sujet : à 0,55 le
+   dos reste clearly bombé mais l'objet tient dans le cadre quand on le tourne. */
+export const STICKER_DOME = 0.55;
 
 /* luminance perçue (0 → 1), pondération Rec. 601 */
 export function luminance(r, g, b) {
@@ -947,49 +951,58 @@ export function meshFromField(field, depth = DEPTH) {
     }
   }
 
-  /* ---------- dos : la même surface, reculée vers l'arrière ----------
-     chaque sommet du dos est exactement sous son jumeau de face, à STICKER_T
-     derrière lui : les deux coques partagent le même gabarit, donc aucune ne peut
-     dépasser l'autre et le silhouette reste celui de la photo à tous les angles.
-     Les UV sont retournées pour que la photo se lise à l'endroit vu de dos, et
-     les normales sont pointées vers l'arrière pour que le dos soit éclairé. */
-  const backI = new Int32Array(cols * rows);
-  /* z est plus tard multiplié par le réglage « Relief » : divisé ici, l'épaisseur
-     réellement rendue reste STICKER_T quel que soit le réglage (sinon elle
-     vaudrait STICKER_T² / depth, deux fois trop fine et inverse du curseur) */
-  const dz = 1 / Math.max(0.02, depth);
-  /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
-     mêmes nombres, sinon le volume se rouvre.
+  /* ---------- dos : le relief en miroir, objet gonflé des deux côtés ----------
+     Façon autocollant 3D bombé (le rendu que donnent les générateurs type
+     Rodin / Meshy, à cette différence près qu'ils INVENTENT le dos, alors qu'ici
+     il est déduit). La face et le dos sont les deux moitiés d'une lentille :
 
-     LE DOS NE BOUGE PAS LATÉRALEMENT. Décaler le dos le long de la normale
-     (nx, ny inclus) donne une épaisseur perpendiculaire parfaite, mais fait
-     sortir le dos de l'empreinte de la face partout où la pente est forte : vu
-     de trois quarts, on voyait alors une seconde paroi texturée, doublon
-     fantôme du sujet — exactement la « faute » reprochée. Une coque réelle
-     (autocollant, badge embouti) est découpée dans le même gabarit que sa
-     face : empreinte identique, épaisseur mesurée selon z. */
-  const bx = new Float32Array(cols * rows);
-  const by = new Float32Array(cols * rows);
+       face : z = (h − 0,5) · relief        → bosse vers l'avant
+       dos  : z = −(h − 0,5) · relief − C   → bosse vers l'arrière
+
+     Le dos est donc la **même hauteur reprise en sens inverse** autour d'un plan
+     médian : au-dessus du relief la matière est épaisse, sur le fond plat elle
+     redevient une découpe fine de STICKER_T. C'est ce qui fait un objet lisible
+     et arrondi quand on le retourne, au lieu d'une plaque ou d'une coque creuse.
+
+     Deux propriétés qu'on ne sacrifie PAS, elles coûtent cher à retrouver :
+     • LE DOS NE BOUGE PAS LATÉRALEMENT. Décaler le dos le long de sa normale
+       (nx, ny inclus) donne une épaisseur perpendiculaire parfaite mais fait
+       sortir le dos de l'empreinte de la face partout où la pente est forte : vu
+       de trois quarts, on voyait une seconde paroi texturée, doublon fantôme du
+       sujet. Même (x, y) ici : empreintes identiques par construction, à tout
+       angle, impossible de fantômer.
+     • L'OBJET RESTE FERMÉ ET SANS PINCEMENT. Épaisseur rendue = STICKER_T +
+       (1 + STICKER_DOME) · h · relief : exactement STICKER_T là où la photo est
+       plate (h = 0), jamais en dessous, donc aucune arête où les deux coques se
+       toucheraient. */
+  const backI = new Int32Array(cols * rows);
+  const dome = STICKER_DOME;
+  /* z est plus tard multiplié par le réglage « Relief » : divisé ici, le décrochage
+     se lit en largeur de photo à l'écran, quel que soit le curseur (sinon
+     l'épaisseur du fond dépendrait du réglage, comme au premier essai) */
+  const dz = 1 / Math.max(0.02, depth);
+  /* décrochage du plan médian réglé pour que l'épaisseur rendue VALE exactement
+     STICKER_T là où la photo est plate (h = 0) :
+       épaisseur(h) = STICKER_T + (1 + dome) · h · relief
+     fine comme une découpe sur le fond, maximale au sommet du sujet. */
+  const off = STICKER_T * dz + (1 + dome) / 2;
+  /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
+     mêmes nombres, sinon le volume se rouvre */
   const bz = new Float32Array(cols * rows);
-  for (let j = 0; j < rows; j += 1) {
-    for (let i = 0; i < cols; i += 1) {
-      const k = j * cols + i;
-      bx[k] = px(i);
-      by[k] = py(j);
-      bz[k] = h[k] - 0.5 - STICKER_T * dz;
-    }
+  for (let k = 0; k < cols * rows; k += 1) {
+    bz[k] = -(h[k] - 0.5) * dome - off;
   }
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const k = j * cols + i;
       backI[k] = push(
-        bx[k],
-        by[k],
+        px(i),
+        py(j),
         bz[k],
         1 - pu(i),
         pv(j),
-        nxA[k],
-        nyA[k],
+        -nxA[k],
+        -nyA[k],
         -nzA[k],
         k,
         aoG[k]
@@ -1024,10 +1037,11 @@ export function meshFromField(field, depth = DEPTH) {
     const zf1 = h[k1] - 0.5;
     /* les deux coques ayant la même empreinte, la tranche est un mur vertical
        de hauteur constante : coupe franche, comme un autocollant découpé */
-    const xb0 = bx[k0];
-    const yb0 = by[k0];
-    const xb1 = bx[k1];
-    const yb1 = by[k1];
+    /* le dos partage l'empreinte de la face : seuls les z diffèrent */
+    const xb0 = x0;
+    const yb0 = y0;
+    const xb1 = x1;
+    const yb1 = y1;
     const zb0 = bz[k0];
     const zb1 = bz[k1];
     const ex = x1 - x0;
@@ -1083,6 +1097,12 @@ export function meshFromField(field, depth = DEPTH) {
     vcount: V.length / 3
   };
   /* `closed` vient de la vérification réelle, plus d'un drapeau déclaré */
+  /* épaisseur maximale réellement rendue (au sommet du relief) : sert à
+     reculer la caméra quand l'objet est gros, sinon la tranche sort du cadre */
+  mesh.thickness = STICKER_T + (1 + dome) * depth;
+  /* l'objet n'est pas centré sur z = 0 (il part vers l'arrière) : sans ça, la
+     rotation le fait osciller hors cadre sans que la boîte le prévoie */
+  mesh.zoff = (0.5 + (-0.5 * dome - off)) / 2 * depth;
   const report = meshReport(mesh);
   mesh.open = report.open;
   mesh.flipped = report.flipped;
@@ -1167,11 +1187,31 @@ export const scaleM = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 
 export const translateZ = (z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]);
 
 /* caméra : place l'objet au centre, à la bonne taille pour la fenêtre */
-export function camera(aspect, yaw, pitch, ratio, zoom = 1) {
+export function camera(aspect, yaw, pitch, ratio, zoom = 1, spread = 0, zoff = 0) {
   const rot = mul4(rotX(pitch), rotY(yaw));
   const visH = 2 * CAM_DIST * Math.tan(FOV / 2);
   const visW = visH * aspect;
-  const s = Math.min(visW * 0.82, (visH * 0.80) / Math.max(0.05, ratio)) * zoom;
+  /* Cadrage : la boîte englobante de l'objet, APRÈS rotation.
+     Avant, on ne regardait que la largeur et la hauteur de la photo : un objet
+     plat cadré de face tenait, mais dès qu'on le pivotait, les coins sortaient
+     du cadre (mesuré 1,37 sur 1 — hors écran), et une coque bombée présente en
+     plus son épaisseur de profil.
+     ex / ey = demi-extents projetés d'un pavé (0,5 × ratio/2 × épaisseur/2)
+     tourné par rot : somme des |coef| de la ligne concernée fois chaque extent.
+     spread = 0 ramène exactement à l'ancienne formule, donc aucun cadrage
+     d'objet plat ne change par accident. */
+  const hx = 0.5;
+  const hy = Math.max(0.05, ratio) / 2;
+  const hz = Math.max(0, spread / 2 + Math.abs(zoff));
+  const g = (i, j) => rot[j * 4 + i];
+  const ex = Math.abs(g(0, 0)) * hx + Math.abs(g(0, 1)) * hy + Math.abs(g(0, 2)) * hz;
+  const ey = Math.abs(g(1, 0)) * hx + Math.abs(g(1, 1)) * hy + Math.abs(g(1, 2)) * hz;
+  const ez = Math.abs(g(2, 0)) * hx + Math.abs(g(2, 1)) * hy + Math.abs(g(2, 2)) * hz;
+  const s0 = Math.min((visW * 0.41) / ex, (visH * 0.4) / ey);
+  /* perspective : la partie la plus proche de l'objectif grossit, et c'est elle
+     qui sortait du cadre objet tourné (mesuré 1,29 sur 1 de demi-cadre). Le
+     terme vaut 1 pour un objet plat vu de face, donc rien ne change avant. */
+  const s = (s0 / (1 + (ez * s0) / CAM_DIST)) * zoom;
   const mvp = mul4(perspective(FOV, aspect, 0.1, 20), mul4(translateZ(-CAM_DIST), mul4(rot, scaleM(s))));
   return { mvp, rot };
 }
@@ -1198,8 +1238,8 @@ const norm3 = (v) => {
 
 /* ombre douce : un ovale noir transparent posé sous l'objet, sans z-buffer
    (l'objet est toujours dessiné par-dessus) */
-function paintShadow(out, width, height, ratio, pitch, zoom) {
-  const { mvp } = camera(width / height, 0, 0, ratio, zoom);
+function paintShadow(out, width, height, ratio, pitch, zoom, spread = 0) {
+  const { mvp } = camera(width / height, 0, 0, ratio, zoom, spread);
   const yBot = -(ratio / 2) * Math.cos(pitch) - 0.06;
   const quad = [
     [-0.95, -0.45, 0, 0],
@@ -1289,7 +1329,9 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   }
   if (!mesh || !width || !height) return out;
 
-  const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom);
+  const spread = mesh.thickness || 0;
+  const zoff = mesh.zoff || 0;
+  const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom, spread, zoff);
   const { vertices, uvs, normals, indices, colors } = mesh;
   const n = mesh.vcount || vertices.length / 3;
   const sx = new Float32Array(n);
@@ -1341,7 +1383,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     nzw[k] = wz; /* sert à écarter les faces tournées ailleurs (objet fermé) */
   }
 
-  paintShadow(out, width, height, mesh.ratio, pitch, zoom);
+  paintShadow(out, width, height, mesh.ratio, pitch, zoom, spread);
 
   const zbuf = new Float32Array(width * height).fill(Infinity);
   const tw = photo && photo.width ? photo.width : 0;
