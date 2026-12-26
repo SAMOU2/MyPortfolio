@@ -2075,6 +2075,19 @@ try {
         maxTouchPoints: 0,
         innerWidth: 1440
       });
+      const tablette = depthBudget({
+        hardwareConcurrency: 8,
+        maxTouchPoints: 10,
+        innerWidth: 1024,
+        coarse: true
+      });
+      const tactileLarge = depthBudget({
+        hardwareConcurrency: 8,
+        maxTouchPoints: 8,
+        innerWidth: 1440,
+        deviceMemory: 8,
+        coarse: false
+      });
       const unknown = depthBudget({ hardwareConcurrency: 6, maxTouchPoints: 5, innerWidth: 390 });
       check(
         phone.threads === 1 && phone.input === TIGHT_INPUT && phone.grid === 144 && phone.tight === true,
@@ -2083,6 +2096,20 @@ try {
       check(
         desk.threads === 4 && desk.input === 518 && desk.grid === 256 && desk.tight === false,
         'Photo 3D : poste de travail — threads et finesse conservés'
+      );
+      check(
+        tablette.threads === 1 && tablette.input === TIGHT_INPUT && tablette.grid === 144,
+        'tablette paysage : budget mobile, plus celui du poste de travail (' +
+          tablette.threads +
+          ' thread, ' +
+          tablette.input +
+          ' px, grille ' +
+          tablette.grid +
+          ')'
+      );
+      check(
+        tactileLarge.tight === false && tactileLarge.threads === 4,
+        'portable à écran tactile : budget de bureau conservé (' + tactileLarge.threads + ' threads)'
       );
       check(
         unknown.tight === true && unknown.input === TIGHT_INPUT,
@@ -2668,6 +2695,142 @@ try {
   );
   click(dndTile);
   await wait(120);
+  /* ---------- le tampon de dessin et la boucle à la demande ---------- */
+  {
+    const p3d = await import('../src/os/photo3d.js');
+    const { surfaceScale, MAX_SURFACE_PX_TOUCH, MAX_SURFACE_PX_DESKTOP } = p3d;
+    /* tablette 11 pouces paysage : 1 488 × 1 136 css en densité 2 → sans plafond,
+       3,8 Mpx de tampon multisamplé, ce qu'un GPU mobile n'alloue pas. */
+    const tab = surfaceScale(1488, 1136, 2, true, 1.5);
+    const tabPx = Math.round(1488 * tab) * Math.round(1136 * tab);
+    check(
+      tabPx > 0 && tabPx <= MAX_SURFACE_PX_TOUCH * 1.02,
+      'tablette : le tampon reste sous le plafond mémoire (' +
+        (tabPx / 1e6).toFixed(2) +
+        ' Mpx pour ' +
+        (MAX_SURFACE_PX_TOUCH / 1e6).toFixed(1) +
+        ' Mpx)'
+    );
+    const tel = surfaceScale(390, 844, 3, true, 1.5);
+    check(tel >= 1.49, 'téléphone : densité conservée à 1,5 (' + tel.toFixed(2) + ')');
+    const post = surfaceScale(1600, 900, 2, false, 1.5);
+    const postPx = Math.round(1600 * post) * Math.round(900 * post);
+    check(
+      postPx <= MAX_SURFACE_PX_DESKTOP * 1.02 && post >= 1.4,
+      'poste de travail : netteté intacte et tampon borné (' +
+        (postPx / 1e6).toFixed(2) +
+        ' Mpx, densité ' +
+        post.toFixed(2) +
+        ')'
+    );
+    const petit = surfaceScale(280, 200, 1, true, 1.5);
+    check(petit === 1, 'fenêtre réduite : aucune dégradation de densité (' + petit + ')');
+
+    /* le tampon alloué peut être plus petit que le tampon demandé : la boîte du
+       canvas doit suivre la réalité, sinon le viewport peint des bandes vides */
+    const fakeCanvas = { width: 984, height: 656 };
+    const real = p3d.syncBuffer(fakeCanvas, { drawingBufferWidth: 974, drawingBufferHeight: 656 });
+    check(
+      real.w === 974 && real.h === 656 && fakeCanvas.width === 974,
+      'tampon rogné par le pilote : le canvas se recale sur la taille réelle (' +
+        real.w +
+        ' × ' +
+        real.h +
+        ')'
+    );
+    const same = p3d.syncBuffer({ width: 900, height: 600 }, { drawingBufferWidth: 900, drawingBufferHeight: 600 });
+    check(same.w === 900 && same.h === 600, 'tampon conforme : aucune realloc inutile');
+    const nogl = p3d.syncBuffer({ width: 800, height: 500 }, {});
+    check(nogl.w === 800 && nogl.h === 500, 'contexte sans taille de tampon : on garde la boîte demandée');
+
+    const src = fs.readFileSync('src/apps/Photo3D.jsx', 'utf8');
+    check(
+      /syncBuffer\(canvas, gl\)/.test(src),
+      'le dessin GPU utilise le tampon réel'
+    );
+    check(
+      (src.match(/surfaceScale\(/g) || []).length >= 2,
+      'les deux voies de rendu respectent le plafond de tampon'
+    );
+    /* la boucle saute les images quand rien ne bouge : sans conservation du
+       tampon, un compositeur mobile montre de la mémoire périmée */
+    check(
+      /if \(!v\.spin && !dirty\.current\) return/.test(src),
+      'la boucle s’arrête quand rien ne bouge'
+    );
+    check(
+      /preserveDrawingBuffer:\s*true/.test(src),
+      'le tampon est conservé entre deux images : pas de mémoire périmée à l’écran'
+    );
+    check(!/stencil:\s*true/.test(src), 'aucune bordure de tampon inutile demandée');
+  }
+
+  /* ---------- les vitres dépolies ne doivent pas être demandées à un mobile ----------
+     Une surface en `backdrop-filter` est recalculée à chaque image sur TOUT ce qui
+     passe derrière. Sur les GPU mobiles, ce recalcul est la cause connue des
+     bandes et lignes « arrachées » à l'écran quand quelque chose d'animé (un
+     canvas, un fondu) défile sous la vitre. Le poste de travail garde son verre ;
+     l'écran tactile étroit passe au plein, même opacité, même contraste. */
+  {
+    /* jsdom ne résout pas les média queries : la vérification se fait sur la
+       règle elle-même. Toute simulation de matchMedia ici détournerait les
+       autres contrôles (prefers-reduced-motion notamment) */
+    /* jsdom ne connaît pas les média queries : la simulation du téléphone se
+       fait sur le texte de la feuille, ce qui est d'ailleurs plus robuste */
+    const cssMobile = fs.readFileSync('src/styles/os.css', 'utf8');
+    const feuille = cssMobile.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (feuille.match(/@media \(pointer: coarse\)[\s\S]*?\n\}/) || [''])[0];
+    const vitres = ['login-card', 'tray-pill:has', '.panel-drop', 'cert-view-layer', 'pj-modal-layer',
+                    'app-assistant', 'ai-head', 'ai-bubble', 'ai-input'];
+    check(
+      rule.length > 80 && vitres.every((v) => rule.includes(v)),
+      'tactile étroit : les neuf vitres sont éteintes (' +
+        vitres.filter((v) => rule.includes(v)).length +
+        '/9)'
+    );
+    check(
+      rule.includes('-webkit-backdrop-filter: none') && rule.includes('backdrop-filter: none'),
+      'tactile étroit : variante préfixée éteinte aussi (Safari iOS anciens)'
+    );
+    check(
+      !/login-card[\s\S]{0,300}?\bbackground:\s*transparent/.test(rule),
+      'tactile étroit : la carte de connexion rend un plein, pas une vitre sans fond'
+    );
+    /* l'inventaire des vitres floues est fait sur la feuille, sélecteur par
+       sélecteur : chacune doit figurer dans la règle tactile, sinon le flou
+       survive sur téléphone et le défaut revient */
+    const glassSel = [];
+    const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+    let mm;
+    while ((mm = ruleRe.exec(feuille))) {
+      if (/backdrop-filter:\s*blur/.test(mm[2]) && !/@media/.test(mm[1])) {
+        mm[1].split(',').forEach((sel) => {
+          const clean = sel.trim().replace(/\s+/g, ' ');
+          if (clean) glassSel.push(clean);
+        });
+      }
+    }
+    const alive = glassSel.filter((sel) => !rule.includes(sel));
+    check(
+      glassSel.length >= 6 && alive.length === 0,
+      'vitre floue (' +
+        glassSel.length +
+        ') toutes éteintes sous « pointer: coarse » — survivantes : ' +
+        (alive.length ? alive.join(', ') : 'aucune')
+    );
+    /* chaque vitre doit être doublée en variante préfixée : les anciens Safari
+       iOS ne connaissent pas la forme non préfixée */
+    const std = (cssMobile.match(/(?<!-)backdrop-filter:\s*blur/g) || []).length;
+    const webkit = (cssMobile.match(/-webkit-backdrop-filter:\s*blur/g) || []).length;
+    check(
+      std >= 1 && webkit >= std,
+      'vitre doublée pour les anciens Safari : ' + webkit + ' préfixées pour ' + std + ' vitres'
+    );
+    check(
+      !/backdrop-filter/.test(fs.readFileSync('src/apps/Photo3D.jsx', 'utf8')),
+      'la fenêtre 3D ne superpose aucune vitre à son canvas'
+    );
+  }
   check(
     dndTile.querySelector('[data-icon="bell"]') &&
       !!$('.panel.top .tray-btn [data-icon="bell"]'),

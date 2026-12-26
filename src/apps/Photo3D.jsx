@@ -12,6 +12,9 @@ import {
   objFromMesh,
   renderRelief,
   studioColor,
+  syncBuffer,
+  surfaceScale,
+  isTouch,
   glslSurface,
   MATERIAL
 } from '../os/photo3d.js';
@@ -67,6 +70,16 @@ const AI_LABEL = {
 /* sources en ASCII pur : certains pilotes refusent les accents dans un shader */
 /* uMode : 0 = l'objet, 1 = l'ombre douce, 2 = le fond du studio */
 const VERT = [
+  /* `highp` n'est pas un réglage de précision « pour le plaisir » : en GLSL ES 1.0,
+     si le vertex shader ne déclare aucune précision (ce qui est LÉGAL — la valeur par
+     défaut highp n'est garantie que pour le fragment shader), certains pilotes mobiles
+     placent les positions en mediump. Or un mediump a 10 bits de mantisse : entre 1 et
+     2, le pas vaut 1/64. Les coordonnées clip de l'objet sortent de cette plage dès
+     qu'il remplit le cadre, donc les positions sont quantifiées → bandes verticales,
+     arêtes en escalier, triangles qui semblent « déchirés » — exactement ce qu'un
+     téléphone affiche et qu'un poste de travail ne montre JAMAIS (desktop = highp).
+     Les pilotes acceptent highp en vertex partout (sinon la compilation échoue). */
+  'precision highp float;',
   'attribute vec3 aPos;',
   'attribute vec2 aUV;',
   'attribute vec3 aNrm;',
@@ -230,7 +243,22 @@ export default function Photo3D({ win }) {
     gpuHalted.current = false; /* cet effet démarre une boucle neuve */
     let gl = null;
     try {
-      gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true });
+      /* preserveDrawingBuffer : la fenêtre 3D ne redessine que quand l'image est
+         sale (rotation, zoom, nouvelle photo). Sur GPU mobiles, le compositeur
+         rejette le contenu du tampon après l'affichage : sans conservation, le
+         canvas présente alors de la mémoire périmée — des traits et des bandes
+         « arrachés » à l'écran, disparus dès qu'on tourne l'objet (un redraw
+         efface tout). Le compositeur de bureau, lui, ne rejette jamais rien.
+         powerPreference: le rendu logiciel reste le repli si la carte refuse. */
+      gl = canvas.getContext('webgl', {
+        antialias: true,
+        alpha: false,
+        depth: true,
+        stencil: false,
+        premultipliedAlpha: false,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance'
+      });
     } catch {
       gl = null;
     }
@@ -351,8 +379,9 @@ export default function Photo3D({ win }) {
     gl.clearColor(CLEAR[0] / 255, CLEAR[1] / 255, CLEAR[2] / 255, 1);
 
     const draw = () => {
-      const w = canvas.width || 1;
-      const h = canvas.height || 1;
+      /* tampon réel, pas tampon demandé : un GPU mobile rogne la résolution, et
+         un viewport trop grand laisse des bandes non peintes à l'écran */
+      const { w, h } = syncBuffer(canvas, gl);
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(prog);
@@ -452,8 +481,7 @@ export default function Photo3D({ win }) {
     const verify = () => {
       if (checked || !buffers) return;
       checked = true;
-      const w = canvas.width || 0;
-      const h = canvas.height || 0;
+      const { w, h } = syncBuffer(canvas, gl);
       if (w < 16 || h < 16) return;
       try {
         const size = 48;
@@ -489,9 +517,13 @@ export default function Photo3D({ win }) {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
-      const h = Math.max(1, Math.round((canvas.clientHeight || 400) * dpr));
+      const cw = canvas.clientWidth || 640;
+      const ch = canvas.clientHeight || 400;
+      /* plafond en pixels de tampon : une tablette ou un téléphone qui demande
+         plus que son GPU ne peut allouer rend des bandes arrachées à l'écran */
+      const dpr = surfaceScale(cw, ch, window.devicePixelRatio, isTouch(window), 1.5);
+      const w = Math.max(1, Math.round(cw * dpr));
+      const h = Math.max(1, Math.round(ch * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -573,9 +605,11 @@ export default function Photo3D({ win }) {
     const scratch = {};
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-      const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
-      const h = Math.max(1, Math.round((canvas.clientHeight || 400) * dpr));
+      const cw = canvas.clientWidth || 640;
+      const ch = canvas.clientHeight || 400;
+      const dpr = surfaceScale(cw, ch, window.devicePixelRatio, isTouch(window), 1.25);
+      const w = Math.max(1, Math.round(cw * dpr));
+      const h = Math.max(1, Math.round(ch * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;

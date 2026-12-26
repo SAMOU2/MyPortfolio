@@ -1296,6 +1296,53 @@ export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } =
 export const FOV = (40 * Math.PI) / 180; // champ de vision de la caméra
 export const CAM_DIST = 3.0; // recul de la caméra
 
+/* ---------------------------------------------------------------------------
+   Tampon de dessin. Une tablette 1488 × 1136 en densité 2 réclamerait 3,8 Mpx
+   au canvas WebGL — multipliés par 4 pour le multisampling, soit plus de 100 Mo
+   de tampon couleur + profondeur. Sur GPU mobile (et sur iPadOS, dont le budget par
+   surface est serré), l'allocation échoue ou retombe sur un tampon de fortune :
+   à l'écran, des bandes et des traits « arrachés », jamais visibles sur un
+   poste de travail. Le plafond porte donc sur le NOMBRE de pixels du tampon, pas
+   seulement sur la densité. Le relief est limité de toute façon par la texture
+   du modèle (336 à 518 px de large) : au-delà, des pixels supplémentaires
+   coûtent de la mémoire sans rendre plus net.
+   --------------------------------------------------------------------------- */
+export const MAX_SURFACE_PX_TOUCH = 1_400_000;
+export const MAX_SURFACE_PX_DESKTOP = 3_200_000;
+
+/* Le tampon réellement alloué peut être plus petit que celui demandé : les
+   GPU mobiles (et les navigateurs sous contrainte mémoire) rognent la
+   résolution du canvas WebGL. Peindre avec un viewport calculé sur la taille
+   *demandée* laisse des bandes non peintes et décale toute l'image — les
+   « traits » que l'on voit à l'écran, et jamais sur un poste de travail. On
+   aligne donc la boîte du canvas sur le tampon réel avant chaque dessin. */
+export function syncBuffer(canvas, gl) {
+  const bw = gl && gl.drawingBufferWidth ? gl.drawingBufferWidth : 0;
+  const bh = gl && gl.drawingBufferHeight ? gl.drawingBufferHeight : 0;
+  if (!bw || !bh) return { w: canvas.width || 1, h: canvas.height || 1 };
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
+  return { w: bw, h: bh };
+}
+
+export function isTouch(win) {
+  const w = win || (typeof window !== 'undefined' ? window : null);
+  return !!(w && w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+}
+
+/* Facteur de densité à appliquer à la boîte CSS pour rester sous le plafond.
+   Jamais sous 0,5 : en dessous, la silhouette et les textes deviennent flous. */
+export function surfaceScale(cssW, cssH, dpr, touch, cap = 1.5) {
+  const w = Math.max(1, cssW || 0);
+  const h = Math.max(1, cssH || 0);
+  const budget = touch ? MAX_SURFACE_PX_TOUCH : MAX_SURFACE_PX_DESKTOP;
+  const fit = Math.sqrt(budget / (w * h));
+  const wanted = Math.max(1, Math.min(dpr || 1, cap));
+  return Math.max(0.5, Math.min(wanted, fit));
+}
+
 /* matrices 4×4 en colonnes */
 export const perspective = (fovy, aspect, near, far) => {
   const f = 1 / Math.tan(fovy / 2);
