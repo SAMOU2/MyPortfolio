@@ -14,10 +14,19 @@
    ========================================================================== */
 
 export const GRID_MAX = 256; // sommets par côté au maximum (finesse du relief et de la silhouette)
+/* Grille du rendu logiciel de secours : le sticker est un volume fermé, donc
+   deux fois plus de sommets qu'une surface seule. 96² cells mesurent 35 ms en
+   médiane et 52 ms au pire sur une image 900×600, budget 60 ms tenu ; la carte
+   graphique, elle, garde GRID_MAX. */
+export const CPU_GRID = 96;
 export const DEPTH = 0.12; // profondeur par défaut : un objet lisible, photo fidèle
-/* Surface unique, vue des deux côtés : plus aucun panneau de fond. Un dos —
-   plat, photo ou sculpté — fabrique de fait un second objet, et l'illusion ne
-   tenait pas en tournant. Le relief est donc éclairé recto **et** verso. */
+/* Façon « sticker » (comme les autocollants 3D découpés au laser) : le dos est
+   la **même surface décalée le long de sa normale**, donc l'épaisseur est
+   constante partout — ni plaque plate, ni lentille déformée, ni intérieur creux
+   quand on tourne. Le dos porte la photo lisible à l'endroit (UV retournées).
+   STICKER_T : cette épaisseur, exprimée en largeur de photo (0,06 = 6 %),
+   indépendante du réglage « Relief ». */
+export const STICKER_T = 0.06;
 
 /* luminance perçue (0 → 1), pondération Rec. 601 */
 export function luminance(r, g, b) {
@@ -617,6 +626,9 @@ export function meshFromField(field, depth = DEPTH) {
   const C = [];
   const I = [];
   const AO = [];
+  const nxA = new Float32Array(cols * rows);
+  const nyA = new Float32Array(cols * rows);
+  const nzA = new Float32Array(cols * rows);
   const stepX = 1 / Math.max(1, cols - 1);
   const stepY = ratio / Math.max(1, rows - 1);
   const px = (i) => i * stepX - 0.5;
@@ -679,7 +691,10 @@ export function meshFromField(field, depth = DEPTH) {
       const sx = clamp(((hr - hl) / (2 * stepX)) * depth * 2.2);
       const sy = clamp(((hd - hu) / (2 * stepY)) * depth * 2.2);
       const len = Math.hypot(sx, sy, 1) || 1;
-      push(x, y, h[k] - 0.5, u, v, -sx / len, sy / len, 1 / len, k, aoG[k]);
+      nxA[k] = -sx / len;
+      nyA[k] = sy / len;
+      nzA[k] = 1 / len;
+      push(x, y, h[k] - 0.5, u, v, nxA[k], nyA[k], nzA[k], k, aoG[k]);
     }
   }
 
@@ -699,6 +714,134 @@ export function meshFromField(field, depth = DEPTH) {
     }
   }
 
+  /* ---------- dos : la même surface, décalée le long de sa normale ----------
+     chaque sommet du dos est à STICKER_T derrière son jumeau de face, le long de
+     la normale : l'épaisseur est constante partout (ni plaque plate, ni lentille
+     déformée). Le décalage latéral est ramené au cadre, donc la silhouette reste
+     celle de la photo. Les UV sont retournées pour que la photo se lise à
+     l'endroit vu de dos, et les normales sont pointées vers l'arrière. */
+  const backI = new Int32Array(cols * rows);
+  /* z est plus tard multiplié par le réglage « Relief » : divisé ici, l'épaisseur
+     réellement rendue reste STICKER_T quel que soit le réglage (sinon elle
+     vaudrait STICKER_T² / depth, deux fois trop fine et inverse du curseur) */
+  const dz = 1 / Math.max(0.02, depth);
+  /* l'empreinte exacte de la photo : le dos ne doit jamais en sortir, sinon les
+     forts pendages font des ailettes au silhouette */
+  let xlo = Infinity;
+  let xhi = -Infinity;
+  let ylo = Infinity;
+  let yhi = -Infinity;
+  for (let i = 0; i < cols; i += 1) {
+    if (px(i) < xlo) xlo = px(i);
+    if (px(i) > xhi) xhi = px(i);
+  }
+  for (let j = 0; j < rows; j += 1) {
+    if (py(j) < ylo) ylo = py(j);
+    if (py(j) > yhi) yhi = py(j);
+  }
+  /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
+     mêmes nombres, sinon le volume se rouvre */
+  const bx = new Float32Array(cols * rows);
+  const by = new Float32Array(cols * rows);
+  const bz = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      const k = j * cols + i;
+      let x = px(i) - STICKER_T * nxA[k];
+      let y = py(j) - STICKER_T * nyA[k];
+      if (x < xlo) x = xlo;
+      else if (x > xhi) x = xhi;
+      if (y < ylo) y = ylo;
+      else if (y > yhi) y = yhi;
+      bx[k] = x;
+      by[k] = y;
+      bz[k] = h[k] - 0.5 - STICKER_T * nzA[k] * dz;
+    }
+  }
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      const k = j * cols + i;
+      backI[k] = push(
+        bx[k],
+        by[k],
+        bz[k],
+        1 - pu(i),
+        pv(j),
+        nxA[k],
+        nyA[k],
+        -nzA[k],
+        k,
+        aoG[k]
+      );
+    }
+  }
+  /* triangles du dos : ordre inverse (la face regarde vers l'arrière) */
+  for (let j = 0; j < rows - 1; j += 1) {
+    for (let i = 0; i < cols - 1; i += 1) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const d = a + cols;
+      const e = d + 1;
+      I.push(backI[a], backI[b], backI[d], backI[b], backI[e], backI[d]);
+    }
+  }
+
+  /* ---------- pourtour : la tranche qui ferme le sticker ----------
+     deux triangles par arête de bord, normale sortante, entre la face avant et
+     la face arrière. Le maillage ainsi obtenu est fermé : aucun rayon ne le
+     traverse, donc le rendu logiciel peut écarter les faces cachées. */
+  const rim = (k0, k1) => {
+    const i0 = k0 % cols;
+    const j0 = (k0 - i0) / cols;
+    const i1 = k1 % cols;
+    const j1 = (k1 - i1) / cols;
+    const x0 = px(i0);
+    const y0 = py(j0);
+    const x1 = px(i1);
+    const y1 = py(j1);
+    const zf0 = h[k0] - 0.5;
+    const zf1 = h[k1] - 0.5;
+    /* les deux faces étant décalées le long de leur normale, la tranche suit
+       le même décalage : épaisseur uniforme, sans ailette aux forts pendages */
+    const xb0 = bx[k0];
+    const yb0 = by[k0];
+    const xb1 = bx[k1];
+    const yb1 = by[k1];
+    const zb0 = bz[k0];
+    const zb1 = bz[k1];
+    const ex = x1 - x0;
+    const ey = y1 - y0;
+    const el = Math.hypot(ex, ey) || 1;
+    let nx = ey / el;
+    let ny = -ex / el;
+    /* la normale pointe vers l'extérieur du cadre (le centre est en 0,0) */
+    if (nx * (x0 + x1) + ny * (y0 + y1) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const u0 = pu(i0);
+    const u1 = pu(i1);
+    const v0 = pv(j0);
+    const v1 = pv(j1);
+    const p0 = push(x0, y0, zf0, u0, v0, nx, ny, 0, k0, aoG[k0]);
+    const p1 = push(x1, y1, zf1, u1, v1, nx, ny, 0, k1, aoG[k1]);
+    const p2 = push(xb1, yb1, zb1, 1 - u1, v1, nx, ny, 0, k1, aoG[k1]);
+    const p3 = push(xb0, yb0, zb0, 1 - u0, v0, nx, ny, 0, k0, aoG[k0]);
+    /* orientation : le produit vectoriel doit pointer du même côté que nx,ny */
+    const cxv = ey * (zb0 - zf0);
+    const cyv = -(ex * (zb0 - zf0));
+    if (cxv * nx + cyv * ny >= 0) I.push(p0, p2, p1, p0, p3, p2);
+    else I.push(p0, p1, p2, p0, p2, p3);
+  };
+  for (let i = 0; i < cols - 1; i += 1) {
+    rim(i, i + 1);
+    rim((rows - 1) * cols + i, (rows - 1) * cols + i + 1);
+  }
+  for (let j = 0; j < rows - 1; j += 1) {
+    rim(j * cols, j * cols + cols);
+    rim(j * cols + cols - 1, j * cols + cols * 2 - 1);
+  }
+
   return {
     cols,
     rows,
@@ -707,11 +850,12 @@ export function meshFromField(field, depth = DEPTH) {
     vertices: new Float32Array(V),
     uvs: new Float32Array(U),
     normals: new Float32Array(N),
-    indices: new (I.length > 65535 ? Uint32Array : Uint16Array)(I),
+    indices: new (V.length / 3 > 65535 ? Uint32Array : Uint16Array)(I),
     colors: new Uint8ClampedArray(C),
     ao: new Float32Array(AO),
     heights: h,
-    vcount: V.length / 3
+    vcount: V.length / 3,
+    closed: true
   };
 }
 
@@ -923,10 +1067,6 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const zc = new Float32Array(n);
   const lit = new Float32Array(n);
   const spec = new Float32Array(n);
-  /* verso : la même lumière calculée avec la normale retournée — une surface
-     unique se regarde des deux côtés, sans panneau derrière */
-  const litB = new Float32Array(n);
-  const specB = new Float32Array(n);
   const nzw = new Float32Array(n);
   const aoA = mesh.ao && mesh.ao.length === n ? mesh.ao : null;
   const cl01 = (t) => (t > 1 ? 1 : t < 0 ? 0 : t);
@@ -967,12 +1107,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
     const rh = wx * half[0] + wy * half[1] + wz * half[2];
     lit[k] = 0.55 + 0.52 * cl01(r1) + 0.16 * cl01(r2);
     spec[k] = pow30(cl01(rh)) * 56; // reflet, déjà exprimé en 0-255
-    nzw[k] = wz;
-    /* verso : les mêmes produits scalaires pris en sens inverse — la surface
-       est unique, elle s'éclaire des deux côtés — reflet compris, sinon le dos
-       ressort 24 % plus sombre que la face et se confond avec le fond studio. */
-    litB[k] = 0.55 + 0.52 * cl01(-r1) + 0.16 * cl01(-r2);
-    specB[k] = pow30(cl01(-rh)) * 56;
+    nzw[k] = wz; /* sert à écarter les faces tournées ailleurs (objet fermé) */
   }
 
   paintShadow(out, width, height, mesh.ratio, pitch, zoom);
@@ -1006,9 +1141,10 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
        concerne que les parois, où la photo vire au graphite */
     /* face ou verso ? la normale moyenne du triangle dit de quel côté on le
        regarde — le triangle garde le même ordre, seul l'éclairage change */
-    const verso = nzw[a] + nzw[b] + nzw[c] < 0;
-    const LA = verso ? litB : lit;
-    const SA = verso ? specB : spec;
+    /* objet fermé : toute droite qui entre dans le volume rencontre d'abord une
+       face tournée vers l'objectif — écarter les autres ne laisse aucun trou, et
+       c'est ce qui rend au rendu logiciel sa vitesse d'avant le sticker. */
+    if (nzw[a] + nzw[b] + nzw[c] < 0) continue;
     const C0 = x1 * y2 - x2 * y1;
     const D0 = y1 - y2;
     const E0 = x2 - x1;
@@ -1038,8 +1174,8 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
         const iw = w0 * invw[a] + w1 * invw[b] + w2 * invw[c];
         if (!iw) continue;
         zbuf[o] = zz;
-        const li = w0 * LA[a] + w1 * LA[b] + w2 * LA[c];
-        const sp = w0 * SA[a] + w1 * SA[b] + w2 * SA[c];
+        const li = w0 * lit[a] + w1 * lit[b] + w2 * lit[c];
+        const sp = w0 * spec[a] + w1 * spec[b] + w2 * spec[c];
         let r;
         let g;
         let b2;

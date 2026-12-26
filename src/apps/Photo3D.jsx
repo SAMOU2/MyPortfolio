@@ -4,6 +4,7 @@ import { useOS } from '../os/os.jsx';
 import { useLang } from '../os/i18n.js';
 import {
   GRID_MAX,
+  CPU_GRID,
   DEPTH,
   camera,
   heightField,
@@ -565,8 +566,12 @@ export default function Photo3D({ win }) {
     if (!data) return;
     const cols = colsRef.current;
     setMesh(meshFromField(heightField(data, cols, GRID_MAX * GRID_MAX, map)));
-    /* maillage allégé, pour le rendu logiciel (128² cellules au plus) */
-    setCpuMesh(meshFromField(heightField(data, Math.min(128, cols), 128 * 128, map)));
+    /* maillage allégé pour le rendu logiciel : l'objet est désormais un volume
+       fermé (face + dos + tranche), soit deux fois plus de sommets que la surface
+       seule. 96² cellules gardent l'image sous la seconde : mesuré 35 ms en
+       médiane et 52 ms au pire, contre 54 / 80 ms à 128. La carte graphique,
+       elle, garde toute la finesse (GRID_MAX). */
+    setCpuMesh(meshFromField(heightField(data, Math.min(CPU_GRID, cols), CPU_GRID * CPU_GRID, map)));
   };
 
   const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
