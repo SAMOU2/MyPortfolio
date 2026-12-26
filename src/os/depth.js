@@ -57,7 +57,15 @@ export function depthBudget(env = {}) {
   const cores = Math.max(1, Number(env.hardwareConcurrency) || 1);
   const touch = Number(env.maxTouchPoints) > 0;
   const narrow = Number(env.innerWidth || Infinity) < 760;
-  const tight = (memory > 0 && memory <= 4) || (touch && narrow && memory <= 6);
+  /* Une tablette en paysage ne passe pas devant le test « écran étroit » : elle
+     se voyait allouer le budget d'un poste de travail — 4 threads prêtés à
+     l'arena de calcul et 147 000 triangles dans une mémoire GPU de téléphone,
+     exactement le cas où le contexte est repris au vol (écran déchiré). Le vrai
+     signal, c'est le pointeur grossier : il ne se laisse pas abuser par un
+     portable à écran tactile, qui garde son budget de bureau. */
+  const coarse = env.coarse === undefined ? touch && narrow : !!env.coarse;
+  const tight =
+    (memory > 0 && memory <= 4) || ((coarse || (touch && narrow)) && (memory === 0 || memory <= 6));
   if (overrides.input) {
     return {
       threads: overrides.threads || cores,
@@ -82,7 +90,8 @@ export function browserBudget() {
     deviceMemory: nav.deviceMemory,
     hardwareConcurrency: nav.hardwareConcurrency,
     maxTouchPoints: nav.maxTouchPoints,
-    innerWidth: win.innerWidth
+    innerWidth: win.innerWidth,
+    coarse: !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches)
   });
 }
 
