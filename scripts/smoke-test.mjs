@@ -1457,12 +1457,21 @@ try {
     const lines = obj.split('\n');
     const vs = lines.filter((l) => l.startsWith('v '));
     const faces = lines.filter((l) => l.startsWith('f '));
-    /* objet fermé : 16 devant + 4 dos (le plan) + 48 parois (12 bords × 4 sommets) */
-    check(vs.length === 68 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 68 sommets colorés (v x y z r g b)');
-    check(faces.length === 44 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 44 facettes triangulaires');
+    /* surface unique : les 16 sommets de la grille, 18 triangles, rien derrière */
+    check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 16 sommets colorés (v x y z r g b)');
+    check(faces.length === 18 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 18 facettes triangulaires');
     let zMin = Infinity;
-    for (let k = 2; k < mesh.vertices.length; k += 3) if (mesh.vertices[k] < zMin) zMin = mesh.vertices[k];
-    check(zMin === -1, 'Photo 3D : dos plan extrudé derrière la photo (épaisseur visible)');
+    let zMax = -Infinity;
+    for (let k = 2; k < mesh.vertices.length; k += 3) {
+      const zv = mesh.vertices[k];
+      if (zv < zMin) zMin = zv;
+      if (zv > zMax) zMax = zv;
+    }
+    /* la surface tient dans la bande du relief : plus rien n'est extrudé à -1 */
+    check(
+      zMin < 0 && zMax > 0 && zMin > -0.5 && zMax < 0.5 && mesh.vcount === mesh.cols * mesh.rows,
+      'Photo 3D : aucun panneau derrière la photo (surface seule, z borné par le relief)'
+    );
     /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
     const big = 24;
     const bigData = new Uint8ClampedArray(big * big * 4);
@@ -1500,8 +1509,9 @@ try {
     check(
       mesh.uvs.length === (mesh.vertices.length / 3) * 2 &&
         mesh.normals.length === mesh.vertices.length &&
-        mesh.indices.length === 132 &&
-        mesh.vcount === 68,
+        mesh.indices.length === 54 &&
+        mesh.vcount === 16 &&
+        mesh.vcount === mesh.cols * mesh.rows,
       'Photo 3D : maillage complet (texture, normales, triangles)'
     );
     /* ombres de contact : un creux est plus sombre que son entourage */
@@ -1524,35 +1534,43 @@ try {
         'Photo 3D : ombres de contact (les creux s’assombrissent)'
       );
     }
-    /* dos uni : plus de photo plaquée à l'arrière (l'illusion tenait mal
-       quand on tournait — un côté en relief, l'autre en photo plate) */
+    /* la surface se regarde des deux côtés : le verso montre le relief
+       éclairé, et surtout ni panneau graphite ni trou dans l'objet */
     {
-      const nf = mesh.cols * mesh.rows;
-      const backBuf = renderRelief(mesh, { data, width: w, height: h }, 64, 64, {
+      const photo = { data, width: w, height: h };
+      const faceBuf = renderRelief(mesh, photo, 64, 64, {
+        yaw: 0,
+        pitch: 0,
+        depth: 0.12,
+        zoom: 1
+      });
+      const backBuf = renderRelief(mesh, photo, 64, 64, {
         yaw: Math.PI,
         pitch: 0,
         depth: 0.12,
         zoom: 1
       });
-      let bsum = 0;
-      let bn = 0;
-      for (let y = 24; y < 40; y += 1)
-        for (let x = 24; x < 40; x += 1) {
-          const o = (y * 64 + x) * 4;
-          bsum += (backBuf[o] + backBuf[o + 1] + backBuf[o + 2]) / 3;
-          bn += 1;
-        }
-      const backLum = bsum / bn;
+      const centre = (buf) => {
+        let sum = 0;
+        let n = 0;
+        for (let y = 24; y < 40; y += 1)
+          for (let x = 24; x < 40; x += 1) {
+            const q = (y * 64 + x) * 4;
+            sum += (buf[q] + buf[q + 1] + buf[q + 2]) / 3;
+            n += 1;
+          }
+        return sum / n;
+      };
+      const faceLum = centre(faceBuf);
+      const backLum = centre(backBuf);
       check(
-        !!mesh.tex &&
-          mesh.tex.length === mesh.vcount &&
-          mesh.tex.slice(0, nf).every((t) => t === 1) &&
-          mesh.tex[nf] === 0 &&
-          mesh.colors[nf * 3] > 30 &&
-          mesh.colors[nf * 3] < 120 &&
-          backLum > 40 &&
-          backLum < 170,
-      'Photo 3D : dos uni graphite, visible mais sans photo (vu de derrière)');
+        !mesh.tex && /* plus de drapeau : une seule surface */
+          mesh.vcount === mesh.cols * mesh.rows &&
+          faceLum > 40 &&
+          backLum > 40 && /* le verso n'est pas noir : il est éclairé */
+          Math.abs(faceLum - backLum) < 90,
+        'Photo 3D : surface recto-verso, le dos montre le relief éclairé'
+      );
     }
     /* profondeur estimée : la carte du modèle remplace la clarté comme relief */
     {
