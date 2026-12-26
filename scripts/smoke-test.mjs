@@ -6,7 +6,16 @@ import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
 import { ensureGifLoopBytes } from '../src/os/gif.js';
-import { heightField, meshFromField, objFromMesh, renderRelief, camera, studioColor, silhouetteMask } from '../src/os/photo3d.js';
+import {
+  heightField,
+  meshFromField,
+  objFromMesh,
+  renderRelief,
+  camera,
+  studioColor,
+  silhouetteMask,
+  STICKER_T
+} from '../src/os/photo3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
 import {
   GENIE_RANGE,
@@ -1457,21 +1466,53 @@ try {
     const lines = obj.split('\n');
     const vs = lines.filter((l) => l.startsWith('v '));
     const faces = lines.filter((l) => l.startsWith('f '));
-    /* surface unique : les 16 sommets de la grille, 18 triangles, rien derrière */
-    check(vs.length === 16 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 16 sommets colorés (v x y z r g b)');
-    check(faces.length === 18 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 18 facettes triangulaires');
+    /* sticker : face + dos + tranche. 4×4 = 16 sommets de face, 16 de dos,
+       12 arêtes de bord × 4 sommets = 80 sommets, 60 triangles */
+    check(vs.length === 80 && vs[0].split(' ').length === 7, 'Photo 3D : OBJ — 80 sommets colorés (v x y z r g b)');
+    check(faces.length === 60 && faces[0].split(' ').length === 4, 'Photo 3D : OBJ — 60 facettes triangulaires');
+    const cr = mesh.cols * mesh.rows;
+    const box2 = (from, to) => {
+      const b = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let k = from; k < to; k += 1) {
+        const xv = mesh.vertices[k * 3];
+        const yv = mesh.vertices[k * 3 + 1];
+        if (xv < b[0]) b[0] = xv;
+        if (xv > b[1]) b[1] = xv;
+        if (yv < b[2]) b[2] = yv;
+        if (yv > b[3]) b[3] = yv;
+      }
+      return b;
+    };
+    const boxFace = box2(0, cr);
+    const boxAll = box2(0, mesh.vcount);
     let zMin = Infinity;
     let zMax = -Infinity;
-    for (let k = 2; k < mesh.vertices.length; k += 3) {
-      const zv = mesh.vertices[k];
-      if (zv < zMin) zMin = zv;
-      if (zv > zMax) zMax = zv;
+    let behind = 0;
+    let tMin = Infinity;
+    let tMax = -Infinity;
+    for (let k = 0; k < cr; k += 1) {
+      const zf = mesh.vertices[k * 3 + 2];
+      const zb = mesh.vertices[(cr + k) * 3 + 2];
+      if (zf < zMin) zMin = zf;
+      if (zf > zMax) zMax = zf;
+      if (zb < zf) behind += 1; /* le dos est bien derrière sa face */
+      const t = (zf - zb) * mesh.depth; /* épaisseur réellement rendue */
+      if (t < tMin) tMin = t;
+      if (t > tMax) tMax = t;
     }
-    /* la surface tient dans la bande du relief : plus rien n'est extrudé à -1 */
+    check(mesh.closed === true && behind === cr, 'Photo 3D : volume fermé (face, dos, tranche) sans panneau plat');
     check(
-      zMin < 0 && zMax > 0 && zMin > -0.5 && zMax < 0.5 && mesh.vcount === mesh.cols * mesh.rows,
-      'Photo 3D : aucun panneau derrière la photo (surface seule, z borné par le relief)'
+      Math.abs(tMin - STICKER_T) < 0.002 && Math.abs(tMax - STICKER_T) < 0.002,
+      'Photo 3D : épaisseur constante (le dos suit la normale, pas un miroir déformé)'
     );
+    check(
+      Math.abs(boxAll[0] - boxFace[0]) < 1e-3 &&
+        Math.abs(boxAll[1] - boxFace[1]) < 1e-3 &&
+        Math.abs(boxAll[2] - boxFace[2]) < 1e-3 &&
+        Math.abs(boxAll[3] - boxFace[3]) < 1e-3,
+      'Photo 3D : la silhouette reste celle du cadre (aucune ailette aux forts pendages)'
+    );
+    check(zMin < 0 && zMax > 0, 'Photo 3D : la face garde le relief de la photo');
     /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
     const big = 24;
     const bigData = new Uint8ClampedArray(big * big * 4);
@@ -1506,12 +1547,20 @@ try {
         !/ctx\.fillStyle/.test(p3dSrc),
       'Photo 3D : rendu économe (texture ≤ 1024 px, rien à recalculer à l’arrêt)'
     );
+    /* l'objet est un volume fermé : deux fois plus de géométrie. Le rendu
+       logiciel de secours garde donc sa propre grille, plus légère, pour rester
+       sous les 60 ms par image mesurés */
+    check(
+      /export const CPU_GRID = 96/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
+        /Math\.min\(CPU_GRID, cols\), CPU_GRID \* CPU_GRID/.test(p3dSrc),
+      'Photo 3D : rendu logiciel borné (grille de secours 96, budget 60 ms tenu)'
+    );
     check(
       mesh.uvs.length === (mesh.vertices.length / 3) * 2 &&
         mesh.normals.length === mesh.vertices.length &&
-        mesh.indices.length === 54 &&
-        mesh.vcount === 16 &&
-        mesh.vcount === mesh.cols * mesh.rows,
+        mesh.indices.length === 180 &&
+        mesh.vcount === 80 &&
+        mesh.ao.length === mesh.vcount,
       'Photo 3D : maillage complet (texture, normales, triangles)'
     );
     /* ombres de contact : un creux est plus sombre que son entourage */
@@ -1534,8 +1583,8 @@ try {
         'Photo 3D : ombres de contact (les creux s’assombrissent)'
       );
     }
-    /* la surface se regarde des deux côtés : le verso montre le relief
-       éclairé, et surtout ni panneau graphite ni trou dans l'objet */
+    /* l'objet se regarde des deux côtés : le verso montre le même relief,
+       éclairé, et le volume est fermé — plus de « vide » à l'arrière */
     {
       const photo = { data, width: w, height: h };
       const faceBuf = renderRelief(mesh, photo, 64, 64, {
@@ -1553,23 +1602,27 @@ try {
       const centre = (buf) => {
         let sum = 0;
         let n = 0;
+        let painted = 0;
         for (let y = 24; y < 40; y += 1)
           for (let x = 24; x < 40; x += 1) {
             const q = (y * 64 + x) * 4;
-            sum += (buf[q] + buf[q + 1] + buf[q + 2]) / 3;
+            const lum = (buf[q] + buf[q + 1] + buf[q + 2]) / 3;
+            sum += lum;
             n += 1;
+            if (lum > 25) painted += 1; /* rien de peint = trou dans l'objet */
           }
-        return sum / n;
+        return { lum: sum / n, painted };
       };
-      const faceLum = centre(faceBuf);
-      const backLum = centre(backBuf);
+      const faceView = centre(faceBuf);
+      const backView = centre(backBuf);
       check(
-        !mesh.tex && /* plus de drapeau : une seule surface */
-          mesh.vcount === mesh.cols * mesh.rows &&
-          faceLum > 40 &&
-          backLum > 40 && /* le verso n'est pas noir : il est éclairé */
-          Math.abs(faceLum - backLum) < 90,
-        'Photo 3D : surface recto-verso, le dos montre le relief éclairé'
+        mesh.closed === true &&
+          faceView.lum > 40 &&
+          backView.lum > 40 && /* le verso n'est pas noir : il est éclairé */
+          faceView.painted === 256 &&
+          backView.painted === 256 && /* aucun trou, ni de face ni de dos */
+          Math.abs(faceView.lum - backView.lum) < 90,
+        'Photo 3D : sticker fermé, le dos montre le relief éclairé sans vide'
       );
     }
     /* profondeur estimée : la carte du modèle remplace la clarté comme relief */
