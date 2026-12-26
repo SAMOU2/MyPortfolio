@@ -23,7 +23,7 @@ const PLACES = [
 ];
 
 
-export default function TopPanel() {
+export default function TopPanel({ onSnow }) {
   const os = useOS();
   const [panel, setPanel] = useState(null);
   const [anchor, setAnchor] = useState(0);
@@ -166,6 +166,11 @@ export default function TopPanel() {
     <header
       className="panel top"
       ref={rootRef}
+      onPointerDown={(e) => {
+        if (!onSnow || e.target.closest?.('.panel-drop')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        onSnow(e.clientX, e.clientY);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         setPanel(null);

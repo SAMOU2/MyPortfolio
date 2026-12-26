@@ -3489,3 +3489,63 @@ html {
 .p3d-src-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .p3d-src { width: 34px; height: 26px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.16); }
 .p3d-arrow { color: #6f8891; font-size: 12px; }
+
+/* --------------------------------------------------------------------------
+   BUREAU LIBRE : icônes et fenêtres déplaçables, neige au toucher de la barre
+   -------------------------------------------------------------------------- */
+.desktop-icons.free {
+  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.desktop-icons.free .dicon {
+  position: absolute;
+  margin: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.desktop-icons.free .dicon.dragging { cursor: grabbing; z-index: 30; }
+.dragging-icons, .dragging-icons .dicon { cursor: grabbing; }
+.win-bar { touch-action: none; }
+
+.snowfall {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--panel-top);
+  bottom: 0;
+  z-index: 950;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snowflake {
+  position: absolute;
+  top: -16px;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #f4fbff;
+  box-shadow: 0 0 6px rgba(220, 244, 255, 0.65);
+  opacity: 0;
+  animation: snowFall var(--duration) linear var(--delay) forwards;
+}
+@keyframes snowFall {
+  0% { transform: translate3d(0, -12px, 0) rotate(0); opacity: 0; }
+  12% { opacity: var(--opacity); }
+  100% {
+    transform: translate3d(var(--drift), calc(100vh - var(--panel-top) + 48px), 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowflake { animation: none; opacity: var(--opacity); }
+}

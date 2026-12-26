@@ -60,6 +60,11 @@ Pour arriver directement au bureau sans attendre le démarrage : `?boot=0`.
 - **Fenêtres** : déplacement, redimensionnement, réduire / agrandir / fermer, menus
   (Fichier, Édition, Affichage…) selon l'application, titre dynamique, **recalage
   automatique** quand la fenêtre du navigateur change de taille.
+- **Bureau libre** : les icônes se glissent à la souris ou au toucher, leurs positions sont
+  mémorisées dans `samuel-os:desktop-icon-positions` et recadrées après redimensionnement ;
+  les fenêtres restent déplaçables par leur barre de titre. Un clic ou un toucher sur la barre
+  du haut déclenche une rafale de neige CSS (`Snowfall`), sans intercepter les contrôles et
+  avec une alternative pour `prefers-reduced-motion`.
 - **Menus de fenêtre réels** : chaque entrée agit — « Nouvelle fenêtre » ouvre une fenêtre
   supplémentaire, « Fermer » ferme, « Agrandir / Réduire » redimensionnent, « Aller » navigue —
   et chaque raccourci annoncé (`Ctrl+N`, `Ctrl+Shift+N`, `Ctrl+W`, `Ctrl+S`, `Ctrl+L`,
