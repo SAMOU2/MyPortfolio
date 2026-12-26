@@ -14,6 +14,7 @@ import {
   camera,
   studioColor,
   silhouetteMask,
+  meshReport,
   STICKER_T
 } from '../src/os/photo3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
@@ -1500,17 +1501,29 @@ try {
       if (t < tMin) tMin = t;
       if (t > tMax) tMax = t;
     }
-    check(mesh.closed === true && behind === cr, 'Photo 3D : volume fermé (face, dos, tranche) sans panneau plat');
+    const report = meshReport(mesh);
+    check(
+      mesh.closed === true &&
+        report.open === 0 &&
+        report.flipped === 0 &&
+        report.welded === report.welded &&
+        behind === cr,
+      'Photo 3D : volume fermé ET orienté (0 arête ouverte, 0 face retournée)'
+    );
+    check(
+      meshReport({ ...mesh, indices: mesh.indices.slice(0, mesh.indices.length - 6) }).open > 0,
+      'Photo 3D : la vérification du volume voit réellement une ouverture (test non décoratif)'
+    );
     check(
       Math.abs(tMin - STICKER_T) < 0.002 && Math.abs(tMax - STICKER_T) < 0.002,
-      'Photo 3D : épaisseur constante (le dos suit la normale, pas un miroir déformé)'
+      'Photo 3D : épaisseur constante (dos dans le même gabarit, pas un miroir déformé)'
     );
     check(
       Math.abs(boxAll[0] - boxFace[0]) < 1e-3 &&
         Math.abs(boxAll[1] - boxFace[1]) < 1e-3 &&
         Math.abs(boxAll[2] - boxFace[2]) < 1e-3 &&
         Math.abs(boxAll[3] - boxFace[3]) < 1e-3,
-      'Photo 3D : la silhouette reste celle du cadre (aucune ailette aux forts pendages)'
+      'Photo 3D : face et dos ont la même empreinte (aucune paroi fantôme, aucune ailette)'
     );
     check(zMin < 0 && zMax > 0, 'Photo 3D : la face garde le relief de la photo');
     /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
