@@ -17,7 +17,9 @@ import {
   meshReport,
   STICKER_T,
   STICKER_DOME,
-  CAM_DIST
+  CAM_DIST,
+  MATERIAL,
+  glslSurface
 } from '../src/os/photo3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
 import {
@@ -1846,6 +1848,179 @@ try {
         }
       }
       check(holes === 0, 'Photo 3D : repli logiciel sans trou interne (aucune aiguille noire)');
+    }
+    /* ---------------- MATIÈRE : tranche, dos, lumière ----------------
+       Trois défauts trahissaient l'artisanat : la tranche portait de la photo
+       étirée (une découpe réelle est d'une couleur unie), le dos portait la
+       photo clonée (un dos réel est teinté), et la lumière était plate.
+       Contrôlé ici des DEUX côtés : le shader et le rendu logiciel doivent
+       sortir de la même table MATERIAL. */
+    {
+      const glsl = glslSurface(MATERIAL);
+      check(
+        /glslSurface\(MATERIAL\)/.test(p3dSrc) &&
+          /'attribute vec2 aMat;'/.test(p3dSrc) &&
+          /'uniform vec3 uCut;'/.test(p3dSrc) &&
+          /aMat >= 0/.test(p3dSrc) &&
+          !/0\.55 \+ 0\.52 \* d1/.test(p3dSrc),
+        'Photo 3D : une seule table de matière — le shader est généré, pas recopié'
+      );
+      check(
+        /^[\x00-\x7F]*$/.test(glsl) && !/[(,]\s*\d+(?![.\d])/.test(glsl),
+        'Photo 3D : GLSL généré sans caractère non ASCII et sans entier nu (pow(float, int) est refusé)'
+      );
+
+      /* photo synthétique très colorée : si la matière n'est pas appliquée, la
+         chroma de la photo se retrouve telle quelle sur la tranche et au dos */
+      const MW = 64;
+      const MH = 48;
+      const mdata = new Uint8ClampedArray(MW * MH * 4);
+      for (let j = 0; j < MH; j += 1) {
+        for (let i = 0; i < MW; i += 1) {
+          const o = (j * MW + i) * 4;
+          const cx = Math.abs(i / MW - 0.5) * 2;
+          const cy = Math.abs(j / MH - 0.5) * 2;
+          const inside = cx < 0.7 && cy < 0.7;
+          mdata[o] = inside ? 235 : 20;
+          mdata[o + 1] = inside ? 40 : 190;
+          mdata[o + 2] = inside ? 30 : 40;
+          mdata[o + 3] = 255;
+        }
+      }
+      const mimg = { data: mdata, width: MW, height: MH };
+      const mmesh = meshFromField(heightField(mimg, 64));
+      const mcr = mmesh.cols * mmesh.rows;
+      let nBack = 0;
+      let nRim = 0;
+      let both = 0;
+      let rimColorOK = 0;
+      for (let k = 0; k < mmesh.vcount; k += 1) {
+        const mb = mmesh.mat[k * 2];
+        const mc = mmesh.mat[k * 2 + 1];
+        if (mb > 0 && mc > 0) both += 1;
+        if (mc > 0.5) {
+          nRim += 1;
+          const cc = mmesh.cutColor;
+          if (
+            Math.abs(mmesh.colors[k * 3] - cc[0]) < 1 &&
+            Math.abs(mmesh.colors[k * 3 + 1] - cc[1]) < 1 &&
+            Math.abs(mmesh.colors[k * 3 + 2] - cc[2]) < 1
+          )
+            rimColorOK += 1;
+        } else if (mb > 0) {
+          nBack += 1;
+        }
+      }
+      check(
+        mmesh.mat.length === mmesh.vcount * 2 &&
+          nBack === mcr &&
+          nRim === 4 * (2 * (mmesh.cols - 1) + 2 * (mmesh.rows - 1)) &&
+          both === 0 &&
+          rimColorOK === nRim,
+        'Photo 3D : chaque sommet sait s’il est face, dos ou tranche (aucun mélange)'
+      );
+      const cspread =
+        Math.max(...mmesh.cutColor) - Math.min(...mmesh.cutColor);
+      check(
+        Math.abs(mmesh.mat[mcr * 2] - MATERIAL.backMix) < 1e-6 &&
+        /* le premier quad de tranche : liseré (0,92) puis fond de coupe (0,6) —
+           les sommets de tranche commencent après la face ET le dos */
+          mmesh.ao[2 * mcr] > mmesh.ao[2 * mcr + 2] &&
+          cspread < 120,
+        'Photo 3D : la couleur de découpe est neutre et la tranche s’assombrit vers son fond'
+      );
+
+      /* mesure comportementale : sur les pixels que la matière change, la chroma
+         doit baisser — c'est exactement ce qui distinguait une découpe teintée
+         d'une photo étirée, sans rien supposer de la géométrie */
+      const RW2 = 300;
+      const RH2 = 220;
+      const bare = { ...mmesh, mat: new Float32Array(mmesh.vcount * 2) };
+      const vuesMat = [
+        ['la tranche de profil', 1.5, -0.05, 380],
+        ['le dos', 2.7, -0.25, 900]
+      ];
+      for (const [label, yaw, pitch, minChanged] of vuesMat) {
+        const A = renderRelief(mmesh, mimg, RW2, RH2, { yaw, pitch, depth: 0.12, zoom: 1 });
+        const B = renderRelief(bare, mimg, RW2, RH2, { yaw, pitch, depth: 0.12, zoom: 1 });
+        let changed = 0;
+        let chromaAvant = 0;
+        let chromaApres = 0;
+        for (let o = 0; o < A.length; o += 4) {
+          const d = Math.max(Math.abs(A[o] - B[o]), Math.abs(A[o + 1] - B[o + 1]), Math.abs(A[o + 2] - B[o + 2]));
+          if (d < 24) continue;
+          changed += 1;
+          chromaAvant += Math.max(B[o], B[o + 1], B[o + 2]) - Math.min(B[o], B[o + 1], B[o + 2]);
+          chromaApres += Math.max(A[o], A[o + 1], A[o + 2]) - Math.min(A[o], A[o + 1], A[o + 2]);
+        }
+        check(
+          changed > minChanged && chromaApres * 1 < chromaAvant * 0.85,
+          'Photo 3D : ' + label + ' n’est pas de la photo clonée (' + changed + ' pixels repeints, chroma divisée par ' + (chromaAvant / Math.max(1, chromaApres)).toFixed(2) + ')'
+        );
+      }
+
+      /* le fond ne doit plus passer à travers l'objet. Le repli logiciel
+         écartait les facettes d'après la normale lissée de leurs sommets : or la
+         coque bombée est auto-intersectée dans les fortes pentes, une facette
+         « arrière » s'y trouve parfois la plus proche — le fond du studio
+         ressortait en bande (48 px comptés sur quatre vues avec l'ancien tri,
+         contre 10 aujourd'hui). Le seuil laisse le cheveu de 1 px qui subsiste
+         à l'arête vue par la tranche, et échoue dès que le trou revient. */
+      {
+        const HW = 300;
+        const HH = 220;
+        let pits = 0;
+        for (const [yaw, pitch] of [[-0.4, -0.2], [1.45, -0.05], [2.7, -0.25], [4.7, -0.5]]) {
+          const px = renderRelief(mmesh, mimg, HW, HH, { yaw, pitch, depth: 0.12, zoom: 1 });
+          const isBg = (x, y) => {
+            const o = (y * HW + x) * 4;
+            const sd = studioColor((x + 0.5) / HW, (y + 0.5) / HH);
+            return px[o] === sd[0] && px[o + 1] === sd[1] && px[o + 2] === sd[2];
+          };
+          for (let y = 1; y < HH - 1; y += 1) {
+            for (let x = 1; x < HW - 1; x += 1) {
+              if (!isBg(x, y)) continue;
+              let around = 0;
+              for (let dy = -1; dy <= 1; dy += 1) {
+                for (let dx = -1; dx <= 1; dx += 1) {
+                  if ((dx || dy) && !isBg(x + dx, y + dy)) around += 1;
+                }
+              }
+              if (around >= 6) pits += 1;
+            }
+          }
+        }
+        check(pits <= 16, 'Photo 3D : le fond ne passe plus à travers le repli logiciel (' + pits + ' px, 48 avec l’ancien tri)');
+      }
+
+      /* le modelé : la face plate doit être éclairée (lit ≈ 1) et le liseré de
+         contour doit exister — sinon l'objet se confond avec le fond */
+      const flat = renderRelief(mmesh, mimg, 200, 160, { yaw: 0, pitch: 0, depth: 0.12, zoom: 1 });
+      let lum = 0;
+      let top = 0;
+      let n = 0;
+      for (let o = 0; o < flat.length; o += 4) {
+        const px = (o / 4) % 200;
+        const py = Math.floor(o / 4 / 200);
+        const sd = studioColor((px + 0.5) / 200, (py + 0.5) / 160);
+        /* uniquement les pixels peints par l'objet (l'ombre atténue le fond, ce
+           n'est pas un pixel d'objet) */
+        if (flat[o] === sd[0] && flat[o + 1] === sd[1] && flat[o + 2] === sd[2]) continue;
+        const l = 0.299 * flat[o] + 0.587 * flat[o + 1] + 0.114 * flat[o + 2];
+        lum += l;
+        n += 1;
+        if (l > top) top = l;
+      }
+      /* référence : la luminance du sujet dans la photo elle-même (235, 40, 30) */
+      const sujet = 0.299 * 235 + 0.587 * 40 + 0.114 * 30;
+      check(
+        n > 3000 && lum / n > sujet * 0.72 && top > sujet * 0.9,
+        'Photo 3D : l’objet reste éclairé et se détache du fond (' +
+          Math.round(lum / n) +
+          ' de luminance moyenne, plafond ' +
+          Math.round(sujet) +
+          ')'
+      );
     }
     check(
       /uMode/.test(p3dSrc) && /studioColor/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')),
