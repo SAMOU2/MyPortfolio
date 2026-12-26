@@ -18,8 +18,8 @@ import { humanMediaSize } from '../os/media.js';
 /* Photo 3D : on importe une photo, sa lumière devient un relief — et si le
    fond est nettement distinct du sujet, la silhouette se détache : le sujet
    en relief, le fond aplati en arrière-plan. La photo reste entière —
-   l'objet est fermé (dos uni, parois du pourtour) sans aucun trou, on
-   tourne autour de lui comme dans un vrai visionneur 3D (fond en dégradé,
+   la surface se regarde des deux côtés : aucun panneau derrière, aucun trou.
+   On tourne autour d'elle comme dans un vrai visionneur 3D (fond en dégradé,
    ombre douce, lumière de studio). « Télécharger » donne le vrai modèle
    OBJ, couleurs comprises.
 
@@ -59,45 +59,30 @@ const VERT = [
   'attribute vec2 aUV;',
   'attribute vec3 aNrm;',
   'attribute float aAO;',
-  'attribute float aTex;',
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
   'uniform float uMode;',
   'uniform float uYBot;',
   'varying vec2 vUV;',
-  'varying float vLit;',
-  'varying float vSpec;',
   'varying float vAO;',
-  'varying float vTex;',
+  'varying vec3 vNrm;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    gl_Position = vec4(aPos.xy, 0.0, 1.0);',
   '    vUV = aPos.xy * 0.5 + 0.5;',
-  '    vLit = 1.0;',
-  '    vSpec = 0.0;',
   '    vAO = 1.0;',
-  '    vTex = 1.0;',
+  '    vNrm = vec3(0.0, 0.0, 1.0);',
   '  } else if (uMode > 0.5) {',
   '    gl_Position = uMVP * vec4(aPos.x, uYBot, aPos.z, 1.0);',
   '    vUV = aUV;',
-  '    vLit = 1.0;',
-  '    vSpec = 0.0;',
   '    vAO = 1.0;',
-  '    vTex = 1.0;',
+  '    vNrm = vec3(0.0, 0.0, 1.0);',
   '  } else {',
   '    gl_Position = uMVP * vec4(aPos.x, aPos.y, aPos.z * uDepth, 1.0);',
   '    vUV = aUV;',
   '    vAO = aAO;',
-  '    vTex = aTex;',
-  '    vec3 n = normalize(uRot * aNrm);',
-  '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
-  '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
-  '    vec3 V = vec3(0.0, 0.0, 1.0);',
-  '    float d1 = max(dot(n, L1), 0.0);',
-  '    float d2 = max(dot(n, L2), 0.0);',
-  '    vLit = 0.55 + 0.52 * d1 + 0.16 * d2;',
-  '    vSpec = pow(max(dot(n, normalize(L1 + V)), 0.0), 30.0);',
+  '    vNrm = uRot * aNrm;',
   '  }',
   '}'
 ].join('\n');
@@ -107,10 +92,8 @@ const FRAG = [
   'uniform sampler2D uTex;',
   'uniform float uMode;',
   'varying vec2 vUV;',
-  'varying float vLit;',
-  'varying float vSpec;',
   'varying float vAO;',
-  'varying float vTex;',
+  'varying vec3 vNrm;',
   'void main() {',
   '  if (uMode > 1.5) {',
   '    float d = length(vUV - vec2(0.5)) / 0.62;',
@@ -123,13 +106,21 @@ const FRAG = [
   '    t = t * t * (3.0 - 2.0 * t);',
   '    gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - t) * 0.45);',
   '  } else {',
-  /* dos uni : la ou vTex = 0, un graphite remplace la photo (memes valeurs
-     que BACK_HI / BACK_LO cote rendu logiciel, divisees par 255) */
-  '    vec3 back = mix(vec3(0.25098, 0.29804, 0.36863), vec3(0.16471, 0.20392, 0.25882), vUV.y);',
-  '    vec4 c = vec4(mix(back, texture2D(uTex, vUV).rgb, vTex), 1.0);',
+  /* surface vue des deux cotes : la normale est retournee quand on regarde le
+     verso, donc le dos du relief est eclaire comme la face — pas de panneau plat */
+  '    vec3 n = normalize(vNrm);',
+  '    if (!gl_FrontFacing) { n = -n; }',
+  '    vec3 L1 = normalize(vec3(-0.5, 0.65, 0.8));',
+  '    vec3 L2 = normalize(vec3(0.6, -0.25, 0.45));',
+  '    vec3 V = vec3(0.0, 0.0, 1.0);',
+  '    float d1 = max(dot(n, L1), 0.0);',
+  '    float d2 = max(dot(n, L2), 0.0);',
+  '    float lit = 0.55 + 0.52 * d1 + 0.16 * d2;',
+  '    float sp = pow(max(dot(n, normalize(L1 + V)), 0.0), 30.0) * 0.22;',
   /* ombres de contact : les creux (plus sombres que leur entourage)
      assombrissent la photo — le relief se lit même de face */
-  '    gl_FragColor = vec4((c.rgb * vLit + vec3(vSpec * 0.22)) * vAO, 1.0);',
+  '    vec4 c = texture2D(uTex, vUV);',
+  '    gl_FragColor = vec4((c.rgb * lit + vec3(sp)) * vAO, 1.0);',
   '  }',
   '}'
 ].join('\n');
@@ -231,7 +222,6 @@ export default function Photo3D({ win }) {
     const aUV = gl.getAttribLocation(prog, 'aUV');
     const aNrm = gl.getAttribLocation(prog, 'aNrm');
     const aAO = gl.getAttribLocation(prog, 'aAO');
-    const aTex = gl.getAttribLocation(prog, 'aTex');
     const uMVP = gl.getUniformLocation(prog, 'uMVP');
     const uRot = gl.getUniformLocation(prog, 'uRot');
     const uDepth = gl.getUniformLocation(prog, 'uDepth');
@@ -275,8 +265,6 @@ export default function Photo3D({ win }) {
       const uvBuf = make(mesh.uvs);
       const nrmBuf = make(mesh.normals);
       const aoBuf = make(mesh.ao || new Float32Array(mesh.vcount).fill(1));
-      /* 1 = photo, 0 = dos uni : le shader remplace alors la texture par le graphite */
-      const texBuf = make(mesh.tex || new Float32Array(mesh.vcount).fill(1));
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -285,7 +273,6 @@ export default function Photo3D({ win }) {
         uvBuf,
         nrmBuf,
         aoBuf,
-        texBuf,
         idxBuf,
         count: mesh.indices.length,
         type: mesh.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
@@ -371,9 +358,6 @@ export default function Photo3D({ win }) {
         gl.enableVertexAttribArray(aAO);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers.aoBuf);
         gl.vertexAttribPointer(aAO, 1, gl.FLOAT, false, 0, 0);
-        gl.enableVertexAttribArray(aTex);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.texBuf);
-        gl.vertexAttribPointer(aTex, 1, gl.FLOAT, false, 0, 0);
       }
 
       gl.uniformMatrix4fv(uMVP, false, mvp);
@@ -472,7 +456,6 @@ export default function Photo3D({ win }) {
         gl.deleteBuffer(buffers.uvBuf);
         gl.deleteBuffer(buffers.nrmBuf);
         gl.deleteBuffer(buffers.aoBuf);
-        gl.deleteBuffer(buffers.texBuf);
         gl.deleteBuffer(buffers.idxBuf);
       }
       gl.deleteBuffer(bgBuf);
