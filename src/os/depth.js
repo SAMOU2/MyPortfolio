@@ -29,6 +29,92 @@ export function configureDepth(opts = {}) {
 /* le modèle est servi par le site lui-même (jamais un CDN : l'app reste autonome) */
 export const MODEL_URL = () => overrides.modelUrl || `${base()}models/depth-vits-q8.onnx`;
 
+/* Taille réelle du fichier servi : 27 258 801 octets, soit 26,0 Mio (le binaire
+   est dans public/models/). Le commentaire ci-dessus dit « 27 Mo » au sens
+   décimal — l'affichage, lui, divisera par 1 048 576 et lira « 26,0 Mio ». On
+   n'appelle pas humanMediaSize ici (media.js tire tout un magasin de fichiers
+   derrière lui) : la formule est reproduite à l'identique, et un contrôle de la
+   suite de fumée vérifie que les deux ne divergent pas. */
+export const MODEL_BYTES = 27258801;
+export const MODEL_HUMAN = (MODEL_BYTES / 1048576).toFixed(1).replace('.', ',') + ' Mio';
+
+/* Un téléphone n'a ni la mémoire ni le souffle d'un poste de travail. Le modèle
+   reste le même — ce qui change, c'est ce qu'on lui demande et le nombre de
+   threads qu'on lui prête :
+     - threads : 1 au lieu de 4 (l'arena de calcul de onnxruntime-web est la plus
+       grosse empreinte mémoire, et elle se multiplie par les threads) ;
+     - entrée : 336 px au lieu de 518 (24 × 24 patchs contre 37 × 37), soit ~2,4
+       fois moins de travail pour une carte de relief — le maillage est échantillonné
+       en bilinéaire, la forme ne se voit pas à la baisse ;
+     - grille du maillage : réduite aussi, car 147 000 triangles dans une carte
+       graphique de téléphone sous pression mémoire, c'est exactement le cas où le
+       contexte WebGL est repris au vol (écran déchiré, lignes arrachées).
+   `deviceMemory` est absent sur Safari et Firefox : on retombe alors sur la
+   taille du pointeur, jamais sur un pari silencieux. */
+export const TIGHT_INPUT = 336;
+export function depthBudget(env = {}) {
+  const memory = Number(env.deviceMemory) || 0; /* gigaoctets, 0 = inconnu */
+  const cores = Math.max(1, Number(env.hardwareConcurrency) || 1);
+  const touch = Number(env.maxTouchPoints) > 0;
+  const narrow = Number(env.innerWidth || Infinity) < 760;
+  const tight = (memory > 0 && memory <= 4) || (touch && narrow && memory <= 6);
+  if (overrides.input) {
+    return {
+      threads: overrides.threads || cores,
+      input: overrides.input,
+      grid: overrides.grid || 256,
+      tight
+    };
+  }
+  return {
+    threads: tight ? 1 : Math.min(4, cores),
+    input: tight ? TIGHT_INPUT : INPUT,
+    grid: tight ? 144 : 256,
+    tight
+  };
+}
+
+/* l'environnement réel du navigateur, sans lever les mains s'il manque */
+export function browserBudget() {
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const win = typeof window !== 'undefined' ? window : {};
+  return depthBudget({
+    deviceMemory: nav.deviceMemory,
+    hardwareConcurrency: nav.hardwareConcurrency,
+    maxTouchPoints: nav.maxTouchPoints,
+    innerWidth: win.innerWidth
+  });
+}
+
+/* Regroupateur d'avancement. Le téléchargement du modèle signale chaque morceau
+   reçu : pour 27 Mo, le navigateur peut en livrer plusieurs milliers. Propager
+   chacun dans l'état de l'interface, c'est un tapis de re-rendus — sur un
+   téléphone, la page décroche et l'affichage se déchire.
+
+   `allow()` répond vrai au plus une fois par `limitMs` (et le premier appel passe
+   tout de suite) ; `wait()` donne le temps à attendre avant de rendre la valeur
+   mise de côté. Horloge injectable : les tests vérifient le rythme sans dormir. */
+export function progressGate(limitMs = 120, clock = () => Date.now()) {
+  let seen = -Infinity;
+  return {
+    allow() {
+      const now = clock();
+      if (now - seen >= limitMs) {
+        seen = now;
+        return true;
+      }
+      return false;
+    },
+    wait() {
+      return Math.max(0, limitMs - (clock() - seen));
+    },
+    mark() {
+      seen = clock();
+    },
+    limit: limitMs
+  };
+}
+
 /* --------------------------- le calcul, sans dépendance ------------------ */
 
 /* taille d'entrée du modèle : côté long ~target, côtés multiples de 14,
@@ -124,8 +210,9 @@ async function getOrt() {
       }
       if (overrides.wasmPaths) env.wasmPaths = overrides.wasmPaths;
       if (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) {
-        /* threads si le navigateur les autorise (SharedArrayBuffer), sinon 1 */
-        env.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency));
+        /* threads si le navigateur les autorise (SharedArrayBuffer), sinon 1 ;
+           sur appareil serré, un seul : l'arena de calcul est la grosse part */
+        env.numThreads = Math.max(1, Math.min(4, overrides.threads || browserBudget().threads));
       }
       env.proxy = false; /* pas de worker : l'analyse tourne dans la page */
       return ort;
@@ -193,10 +280,10 @@ export function loadSession(onProgress = () => {}) {
 
 /* une image RGBA -> carte de profondeur normalisée { data, width, height }
    (grand = près de l'objectif : c'est une disparity relative) */
-export async function runDepth(session, image) {
+export async function runDepth(session, image, target) {
   const ort = await getOrt();
   const { data, width, height } = image;
-  const size = depthInputSize(width, height);
+  const size = depthInputSize(width, height, target || browserBudget().input);
   const resized = resizeRGBA(data, width, height, size.width, size.height);
   const chw = toTensor(resized, size.width, size.height);
   const inputName = session.inputNames[0] || 'pixel_values';

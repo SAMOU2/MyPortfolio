@@ -1464,8 +1464,17 @@ function paintShadow(out, width, height, ratio, pitch, zoom, spread = 0) {
    profondeur. Toutes les faces sont dessinées, comme dans le shader : la
    profondeur fait le tri, aucune facette écartée ne peut donc laisser passer
    le fond à travers l'objet */
-export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = DEPTH, zoom = 1 }) {
-  const out = new Uint8ClampedArray(width * height * 4);
+export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = DEPTH, zoom = 1, scratch = null }) {
+  /* Tampons réutilisés quand l'appelant les fournit. À 900 × 600, une seule image
+     rejette ~2,2 Mo de sortie + 2,2 Mo de z-buffer + ~300 ko de tableaux de
+     sommets : sur un téléphone, ce ramasse-miettes à chaque image suffit à faire
+     décrocher l'affichage. Sans `scratch`, le comportement reste exactement celui
+     d'avant — chaque appel rend son propre tampon, donc deux rendus peuvent être
+     gardés côte à côte (les tests le font). */
+  const pxLen = width * height * 4;
+  const out =
+    scratch && scratch.out && scratch.out.length === pxLen ? scratch.out : new Uint8ClampedArray(pxLen);
+  if (scratch) scratch.out = out;
   /* fond : le même dégradé que le shader */
   for (let y = 0; y < height; y += 1) {
     const v = (y + 0.5) / height;
@@ -1485,12 +1494,20 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom, spread, zoff);
   const { vertices, uvs, normals, indices, colors } = mesh;
   const n = mesh.vcount || vertices.length / 3;
-  const sx = new Float32Array(n);
-  const sy = new Float32Array(n);
-  const invw = new Float32Array(n);
-  const zc = new Float32Array(n);
-  const lit = new Float32Array(n);
-  const spec = new Float32Array(n);
+  let vx = scratch && scratch.vx && scratch.vx.n === n ? scratch.vx : null;
+  if (!vx) {
+    vx = {
+      n,
+      sx: new Float32Array(n),
+      sy: new Float32Array(n),
+      invw: new Float32Array(n),
+      zc: new Float32Array(n),
+      lit: new Float32Array(n),
+      spec: new Float32Array(n)
+    };
+    if (scratch) scratch.vx = vx;
+  }
+  const { sx, sy, invw, zc, lit, spec } = vx;
   /* matière par sommet : le rendu logiciel reprend la table MATERIAL, la même
      que celle qui génère le shader — sinon les deux rasteriseurs divergent */
   const M = MATERIAL;
@@ -1551,7 +1568,12 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
 
   paintShadow(out, width, height, mesh.ratio, pitch, zoom, spread);
 
-  const zbuf = new Float32Array(width * height).fill(Infinity);
+  const zbuf =
+    scratch && scratch.zbuf && scratch.zbuf.length === width * height
+      ? scratch.zbuf
+      : new Float32Array(width * height);
+  if (scratch) scratch.zbuf = zbuf;
+  zbuf.fill(Infinity);
   const tw = photo && photo.width ? photo.width : 0;
   const th = photo && photo.height ? photo.height : 0;
   const tex = tw ? photo.data : null;

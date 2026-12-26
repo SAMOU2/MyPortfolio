@@ -2,6 +2,7 @@
    Usage : node scripts/smoke-test.mjs
    Ce script n'est pas inclus dans le build de production. */
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import * as esbuild from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss } from '../server/search.js';
@@ -21,7 +22,8 @@ import {
   MATERIAL,
   glslSurface
 } from '../src/os/photo3d.js';
-import { depthInputSize, normalizeDepth, depthErrorMessage } from '../src/os/depth.js';
+import { depthInputSize, normalizeDepth, depthErrorMessage, progressGate, depthBudget, TIGHT_INPUT, MODEL_BYTES, MODEL_HUMAN } from '../src/os/depth.js';
+import { humanMediaSize } from '../src/os/media.js';
 import {
   GENIE_RANGE,
   genieBox,
@@ -30,7 +32,6 @@ import {
   reverseFrames,
   runOut
 } from '../src/os/genie.js';
-import fs from 'node:fs';
 import path from 'node:path';
 
 const bundle = await esbuild.build({
@@ -705,6 +706,22 @@ try {
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
 
+  /* le registre des fenêtres et les icônes du bureau doivent se correspondre :
+     une icône qui pointe sur une application inconnue ouvre une fenêtre vide */
+  {
+    const apps = fs.readFileSync('src/apps/index.jsx', 'utf8');
+    const icons = fs.readFileSync('src/components/DesktopIcons.jsx', 'utf8');
+    for (const id of ['terminal', 'files', 'browser', 'projects', 'cv', 'photo3d', 'certifications', 'network', 'contact']) {
+      check(
+        new RegExp("\\b" + id + ":").test(apps),
+        'Le registre des fenêtres connaît « ' + id + ' »'
+      );
+      check(
+        new RegExp("app: '" + id + "'").test(icons),
+        'Les icônes du bureau connaissent « ' + id + ' »'
+      );
+    }
+  }
   log('\n5. Applications via les icônes du bureau');
   const icons = $$('.dicon');
   for (const icon of icons) {
@@ -2022,6 +2039,154 @@ try {
           ')'
       );
     }
+    /* -------- téléphone : l'interface ne doit pas se déchirer --------
+       Vu sur téléphone pendant le chargement du modèle : des lignes arrachées et
+       des rangées dupliquées sous la fenêtre, et une scène figée. Trois mécanismes
+       du code produisent ça, et les trois sont contrôlés ici. */
+    {
+      /* 1) l'avance du téléchargement : un millier de morceaux ne doit pas
+         provoquer un millier de re-rendus */
+      let t = 0;
+      const gate = progressGate(120, () => t);
+      let shown = 0;
+      let held = 0;
+      for (let i = 0; i < 1000; i += 1) {
+        t += 1;
+        if (gate.allow()) shown += 1;
+        else held += 1;
+      }
+      check(
+        shown >= 6 && shown <= 12 && held === 1000 - shown && gate.wait() <= 120,
+        'Photo 3D : l’avance du modèle est regroupée (' + shown + ' affichages pour 1 000 morceaux)'
+      );
+      t += 5000;
+      check(gate.allow() === true, 'Photo 3D : après une pause, l’avance repasse sans attendre');
+
+      /* 2) un appareil serré ne reçoit pas la même charge qu'un poste de travail */
+      const phone = depthBudget({
+        deviceMemory: 4,
+        hardwareConcurrency: 8,
+        maxTouchPoints: 5,
+        innerWidth: 390
+      });
+      const desk = depthBudget({
+        deviceMemory: 16,
+        hardwareConcurrency: 8,
+        maxTouchPoints: 0,
+        innerWidth: 1440
+      });
+      const unknown = depthBudget({ hardwareConcurrency: 6, maxTouchPoints: 5, innerWidth: 390 });
+      check(
+        phone.threads === 1 && phone.input === TIGHT_INPUT && phone.grid === 144 && phone.tight === true,
+        'Photo 3D : téléphone — un thread, entrée ' + TIGHT_INPUT + ' px, grille allégée'
+      );
+      check(
+        desk.threads === 4 && desk.input === 518 && desk.grid === 256 && desk.tight === false,
+        'Photo 3D : poste de travail — threads et finesse conservés'
+      );
+      check(
+        unknown.tight === true && unknown.input === TIGHT_INPUT,
+        'Photo 3D : mémoire inconnue (Safari, Firefox) — l’écran tactile étroit décide'
+      );
+      const small = depthInputSize(1024, 684, TIGHT_INPUT);
+      check(
+        small.width % 14 === 0 && small.height % 14 === 0 && Math.abs(small.width / small.height - 1024 / 684) < 0.06,
+        'Photo 3D : l’entrée réduite garde les patchs de 14 et les proportions de la photo'
+      );
+
+      /* la taille annoncée doit être celle du fichier livré : l'affichage divise
+         par 1 048 576, les commentaires disent « 27 Mo » au sens décimal */
+      const onDisk = fs.statSync('public/models/depth-vits-q8.onnx').size;
+      check(
+        onDisk === MODEL_BYTES && MODEL_HUMAN === humanMediaSize(MODEL_BYTES),
+        'Photo 3D : la taille du modèle affichée correspond au fichier (' +
+          MODEL_HUMAN +
+          ' pour ' +
+          onDisk +
+          ' octets)'
+      );
+
+      /* 3) contexte WebGL repris par le navigateur : bascule, et non un écran de
+         lignes arrachées ou figé */
+      check(
+        /addEventListener\(\s*'webglcontextlost'/.test(p3dSrc) &&
+          /ev\.preventDefault\(\)/.test(p3dSrc) &&
+          /isContextLost\(\)/.test(p3dSrc) &&
+          /removeEventListener\(\s*'webglcontextlost'/.test(p3dSrc),
+        'Photo 3D : contexte WebGL perdu — l’app bascule sur le rendu logiciel'
+      );
+      /* la coupure de boucle passe par un drapeau, jamais par `raf` : la
+         déclaration du `let` est plus bas dans la même fonction et l'événement
+         peut partir avant — ReferenceError, et la scène reste figée */
+      check(
+        !/cancelAnimationFrame\(raf\);\s*\n\s*setCpu\(true\);/.test(p3dSrc),
+        'Photo 3D : la coupure ne touche pas à l’horloge avant sa déclaration'
+      );
+      check(
+        /estimateDepth\(data,\s*onProgress\s*\)/.test(p3dSrc) &&
+          /progressGate\(AI_THROTTLE\)/.test(p3dSrc) &&
+          /clearTimeout\(aiDelay\.current\)/.test(p3dSrc),
+        'Photo 3D : l’avance passe par le regroupateur (et sa temporisation est annulée)'
+      );
+      check(
+        /browserBudget\(\)\.grid/.test(p3dSrc) && /gl\.deleteBuffer\(buffers\.matBuf\)/.test(p3dSrc),
+        'Photo 3D : grille adaptée à l’appareil, et tampon de matière libéré'
+      );
+
+      /* 4) le repli logiciel ne doit rien rejeter par image : à 900 × 600, une
+         sortie + un z-buffer + six tableaux de sommets font ~4,5 Mo de déchets,
+         et c'est assez pour faire décrocher la page sur un téléphone. Les tampons
+         réutilisables rendent EXACTEMENT la même image, et l'appel sans `scratch`
+         reste indépendant (les comparaisons de matière s'appuient dessus) */
+      {
+        const msrc = new Uint8ClampedArray(48 * 34 * 4);
+        for (let y = 0; y < 34; y += 1) {
+          for (let x = 0; x < 48; x += 1) {
+            const o = (y * 48 + x) * 4;
+            const v = x % 8 < 4 ? 60 : 200;
+            msrc[o] = v;
+            msrc[o + 1] = 90;
+            msrc[o + 2] = 120;
+            msrc[o + 3] = 255;
+          }
+        }
+        const mimg = { data: msrc, width: 48, height: 34 };
+        const mesh = meshFromField(heightField(mimg, 48));
+        const SW = 260;
+        const SH = 180;
+        const view = { yaw: 0.9, pitch: -0.3, depth: 0.12, zoom: 1 };
+        const plain = renderRelief(mesh, mimg, SW, SH, view);
+        const scratch = {};
+        /* Piège à éviter ici : avec `scratch`, deux rendus successifs renvoient LE
+           MÊME tampon. Comparer les deux retours directement ne comparerait que des
+           alias, toujours égaux — on fige une copie avant de bouger la vue. */
+        const reused = renderRelief(mesh, mimg, SW, SH, { ...view, scratch });
+        let diff = 0;
+        for (let o = 0; o < plain.length; o += 1) if (plain[o] !== reused[o]) diff += 1;
+        const second = renderRelief(mesh, mimg, SW, SH, { ...view, scratch });
+        const third = renderRelief(mesh, mimg, SW, SH, view);
+        check(
+          diff === 0 && second === reused && third !== plain && third.length === plain.length,
+          'Photo 3D : tampons de rendu réutilisables — même image, et rendu isolé sans scratch'
+        );
+        /* et non « 2 000 » : la vue de dos d'un maillage 48 × 34 à 260 × 180 ne
+           changeait qu'une cinquantaine de pixels — le seuil racontait une
+           réalité qu'on n'avait pas mesurée. La mesure honnête passe par une
+           vue plus large, où l'objet entier bouge à l'écran */
+        const wide = renderRelief(mesh, mimg, SW, SH, view);
+        const heldWide = Uint8ClampedArray.from(wide);
+        const other = renderRelief(mesh, mimg, SW, SH, { ...view, yaw: 2.7 });
+        let moved = 0;
+        for (let o = 0; o < other.length; o += 4) if (other[o] !== heldWide[o]) moved += 1;
+        check(moved > 2000, 'Photo 3D : un autre angle rend une autre image (' + moved + ' px)');
+        const heldShared = Uint8ClampedArray.from(renderRelief(mesh, mimg, SW, SH, { ...view, scratch }));
+        const next = renderRelief(mesh, mimg, SW, SH, { ...view, yaw: 1.7, scratch });
+        let moved2 = 0;
+        for (let o = 0; o < next.length; o += 4) if (next[o] !== heldShared[o]) moved2 += 1;
+        check(moved2 > 0, 'Photo 3D : le tampon partagé est réécrit à chaque image (' + moved2 + ' px)');
+      }
+    }
+
     check(
       /uMode/.test(p3dSrc) && /studioColor/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')),
       'Photo 3D : studio — dégradé de fond et ombre douce sous l’objet'
