@@ -706,11 +706,11 @@ try {
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
   {
     const assistantWin = $('.win.app-assistant');
-    const badge = assistantWin?.querySelector('.ai-depth-badge.off');
     check(
-      badge?.textContent.includes('Profondeur IA désactivée') &&
+      !assistantWin?.querySelector('.ai-depth-badge') &&
+        !assistantWin.textContent.includes('Profondeur IA') &&
         !assistantWin.textContent.includes('données réelles · mesures live'),
-      'Assistant : « données réelles · mesures live » remplacé par le badge Profondeur IA désactivée'
+      'Assistant : badge Profondeur IA et ancienne mention retirés'
     );
   }
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
@@ -1242,6 +1242,7 @@ try {
   ];
   const cards = [...projectsWin.querySelectorAll('.pj-card')];
   check(cards.length >= 11, 'tous les projets du CV sont dans l’application (' + cards.length + ')');
+  check(cards.every((c) => c.querySelector('.pj-edit')), 'chaque fiche propose réellement le bouton Modifier');
   const missing = cvProjects.filter(([, label]) => !projectsWin.textContent.includes(label));
   check(missing.length === 0, 'chaque projet du CV est affiché' + (missing.length ? ' — manque : ' + missing.map((m) => m[0]).join(', ') : ''));
   const transformerCard = cards.find((c) => c.textContent.includes('MS-Transformer Zero-Day'));
@@ -1254,6 +1255,62 @@ try {
     [...projectsWin.querySelectorAll('.chip')].some((c) => c.textContent === 'Blockchain'),
     'catégorie Blockchain disponible'
   );
+
+  /* modification d'un projet intégré : formulaire prérempli, persistance et
+     absence de doublon. Le nom est restauré ensuite pour les tests suivants. */
+  {
+    const originalName = 'MS-Transformer Zero-Day';
+    const originalCard = cards.find((c) => c.textContent.includes(originalName));
+    click(originalCard.querySelector('.pj-edit'));
+    await wait(140);
+    const editModal = $('.pj-modal[data-mode="edit"]');
+    check(
+      !!editModal && editModal.querySelector('h3')?.textContent === 'Modifier le projet',
+      'projet intégré : le formulaire passe en mode Modifier'
+    );
+    if (editModal) {
+      const editInputs = editModal.querySelectorAll('.pj-modal-body input');
+      const editAreas = editModal.querySelectorAll('.pj-modal-body textarea');
+      check(
+        editInputs[0].value === originalName &&
+          editInputs[1].value === 'Python, Transformer, CICIDS2017, Streamlit' &&
+          editInputs[2].value.startsWith('Détection d’attaques') &&
+          editAreas[1].value.includes('Encodeur Transformer'),
+        'projet intégré : nom, technologies, description et fonctionnalités préremplis'
+      );
+      setValue(editInputs[0], 'MS-Transformer Test');
+      await wait(80);
+      click(editModal.querySelector('.pj-modal-foot button[type="submit"]'));
+      await wait(180);
+      const editedCard = [...projectsWin.querySelectorAll('.pj-card')].find((c) =>
+        c.textContent.includes('MS-Transformer Test')
+      );
+      check(
+        !!editedCard && projectsWin.querySelectorAll('.pj-card').length === cards.length,
+        'projet intégré modifié sans créer de doublon'
+      );
+      const storedEdit = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+      check(
+        storedEdit.projectEdits?.['ms-transformer']?.name === 'MS-Transformer Test',
+        'modification du projet intégré enregistrée dans les préférences'
+      );
+      check(
+        storedEdit.projectEdits?.['ms-transformer']?.icon === 'bot' &&
+          storedEdit.projectEdits?.['ms-transformer']?.catLabel === 'IA & Cybersécurité' &&
+          storedEdit.projectEdits?.['ms-transformer']?.links?.repo === 'https://github.com/SAMOU2/ms-transformer-Zday',
+        'icône, catégorie et lien non édités du projet intégré conservés'
+      );
+      if (editedCard) {
+        click(editedCard.querySelector('.pj-edit'));
+        await wait(120);
+        const restoreModal = $('.pj-modal[data-mode="edit"]');
+        setValue(restoreModal.querySelectorAll('.pj-modal-body input')[0], originalName);
+        click(restoreModal.querySelector('.pj-modal-foot button[type="submit"]'));
+        await wait(160);
+        check(projectsWin.textContent.includes(originalName), 'nom du projet intégré restauré');
+      }
+    }
+  }
 
   /* ajout d'un projet : créé dans la collection, persisté, puis supprimable */
   const beforeCount = projectsWin.querySelectorAll('.pj-card').length;
@@ -1295,6 +1352,43 @@ try {
       'projet ajouté enregistré dans les préférences'
     );
 
+    /* modification du projet perso : les champs changent, l'identifiant et la
+       suppression restent ceux du projet d'origine. */
+    let customCardToRemove = customCard;
+    const customId = stored.customProjects[0].id;
+    click(customCard.querySelector('.pj-edit'));
+    await wait(120);
+    const customEditModal = $('.pj-modal[data-mode="edit"]');
+    check(
+      customEditModal?.querySelectorAll('.pj-modal-body input')[0]?.value === 'Port Scanner',
+      'projet perso : le formulaire est prérempli pour Modifier'
+    );
+    if (customEditModal) {
+      const customEditInputs = customEditModal.querySelectorAll('.pj-modal-body input');
+      setValue(customEditInputs[0], 'Port Scanner Pro');
+      setValue(customEditInputs[1], 'Python, Nmap, Scapy');
+      setValue(customEditInputs[2], 'Description modifiée du scanner.');
+      click(customEditModal.querySelector('.pj-modal-foot button[type="submit"]'));
+      await wait(180);
+      const editedCustomCard = [...projectsWin.querySelectorAll('.pj-card')].find((c) =>
+        c.textContent.includes('Port Scanner Pro')
+      );
+      customCardToRemove = editedCustomCard || customCard;
+      const storedCustomEdit = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+      const savedCustom = storedCustomEdit.customProjects?.[0];
+      check(
+        !!editedCustomCard && editedCustomCard.querySelector('.pj-remove'),
+        'projet perso modifié affiché et toujours supprimable'
+      );
+      check(
+        savedCustom?.id === customId &&
+          savedCustom?.name === 'Port Scanner Pro' &&
+          savedCustom?.stack?.includes('Scapy') &&
+          savedCustom?.desc === 'Description modifiée du scanner.',
+        'modification du projet perso persistée sans changer son identifiant'
+      );
+    }
+
     /* visible aussi sur le site vitrine et dans la recherche */
     setValue(projectsWin.querySelector('.pj-search input'), 'Port Scanner');
     await wait(100);
@@ -1302,7 +1396,7 @@ try {
     setValue(projectsWin.querySelector('.pj-search input'), '');
     await wait(100);
 
-    if (customCard) click(customCard.querySelector('.pj-remove'));
+    if (customCardToRemove) click(customCardToRemove.querySelector('.pj-remove'));
     await wait(160);
     check(!projectsWin.textContent.includes('Port Scanner'), 'projet ajouté supprimé');
     const stored2 = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
@@ -1500,8 +1594,9 @@ try {
     const p3 = $('.win.app-photo3d');
     check(!!p3.querySelector('.p3d-canvas') && !!p3.querySelector('input[type="file"]'), 'Photo 3D : aperçu et import');
     check(!!p3.querySelector('.p3d-dl'), 'Photo 3D : bouton de téléchargement');
-    /* les deux états sont cliquables même sans photo importée : le badge de
-       l'Assistant et la préférence persistante suivent exactement le bouton. */
+    /* les deux états sont cliquables même sans photo importée : le bouton et
+       la préférence persistante suivent exactement le réglage, sans badge
+       dans l'Assistant. */
     check(
       p3.querySelector('.p3d-ai.off')?.textContent.includes('Profondeur IA désactivée'),
       'Photo 3D : état initial Profondeur IA désactivée'
@@ -1511,18 +1606,18 @@ try {
     const depthPrefsOn = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
     check(
       p3.querySelector('.p3d-ai.on')?.textContent.includes('Profondeur IA activée') &&
-        $('.win.app-assistant .ai-depth-badge.on')?.textContent.includes('Profondeur IA activée') &&
+        !$('.win.app-assistant .ai-depth-badge') &&
         depthPrefsOn.aiDepth === true,
-      'Photo 3D → Assistant : activation visible et persistée'
+      'Photo 3D : activation visible et persistée, sans badge dans l’Assistant'
     );
     click(p3.querySelector('.p3d-ai'));
     await wait(140);
     const depthPrefsOff = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
     check(
       p3.querySelector('.p3d-ai.off')?.textContent.includes('Profondeur IA désactivée') &&
-        $('.win.app-assistant .ai-depth-badge.off')?.textContent.includes('Profondeur IA désactivée') &&
+        !$('.win.app-assistant .ai-depth-badge') &&
         depthPrefsOff.aiDepth === false,
-      'Photo 3D → Assistant : désactivation visible et persistée'
+      'Photo 3D : désactivation visible et persistée, sans badge dans l’Assistant'
     );
     check(
       certIcons.indexOf('Photo 3D') === certIcons.indexOf('Contact') + 1,
@@ -3378,8 +3473,9 @@ try {
             'assistant : message d’accueil en anglais'
           );
           check(
-            /AI depth (enabled|disabled)/.test(aiWin.querySelector('.ai-depth-badge')?.textContent || ''),
-            'assistant : badge Profondeur IA traduit en anglais'
+            !aiWin.querySelector('.ai-depth-badge') &&
+              !/Profondeur IA|AI depth/.test(aiWin.querySelector('.ai-head')?.textContent || ''),
+            'assistant : aucun badge Profondeur IA dans l’en-tête'
           );
           setValue(aiWin.querySelector('.ai-input input'), 'what are his skills?');
           aiWin

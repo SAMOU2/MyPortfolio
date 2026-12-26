@@ -48,6 +48,7 @@ const paths = {
   upload: '<path d="M12 15.4v-11M7.6 8.4L12 4l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 19.4h14.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
   music: '<path d="M9.6 17.4V6.2l8-1.8v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.2" cy="17.6" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15.2" cy="15.8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   film: '<rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 5.6v13M16.6 5.6v13M3.4 9.4h3.8M3.4 14.6h3.8M16.8 9.4h3.8M16.8 14.6h3.8" stroke="currentColor" stroke-width="1.2"/><path d="M11 10.2l3.2 1.8-3.2 1.8z" fill="currentColor"/>',
+  edit: '<path d="M4 20l4.5-1L20 7.5a2.1 2.1 0 0 0-3-3L5.5 16 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
   check: '<path d="M4.8 12.6l4.6 4.6L19.4 6.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',

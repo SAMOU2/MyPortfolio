@@ -25,6 +25,20 @@ const EMPTY_FORM = {
   repo: ''
 };
 
+/* Le même formulaire sert à ajouter et à modifier : les valeurs affichées
+   dans la fiche sont celles qui préremplissent réellement les champs. */
+const formFromProject = (p) => ({
+  id: p.id,
+  name: p.name || '',
+  cat: p.cat || 'dev',
+  stack: (p.stack || []).join(', '),
+  desc: p.desc || '',
+  long: p.long || '',
+  features: (p.features || []).join('\n'),
+  site: p.links?.site || '',
+  repo: p.links?.repo || ''
+});
+
 export default function Projects({ win }) {
   const os = useOS();
   const { t } = useLang();
@@ -51,27 +65,42 @@ export default function Projects({ win }) {
       return;
     }
     const cat = form.cat || 'dev';
+    const original = form.id ? projects.find((p) => p.id === form.id) : null;
+    const nameChanged = !original || name !== original.name;
+    const catChanged = !original || cat !== original.cat;
     const catLabel = (categories.find((c) => c.id === cat) || {}).label || 'Développement';
-    const project = {
-      id: 'p' + Date.now(),
-      custom: true,
+    const shortName = name.length > 18 ? name.slice(0, 17) + '…' : name;
+    const changes = {
       name,
-      short: name.length > 18 ? name.slice(0, 17) + '…' : name,
+      /* si le nom ou la catégorie n'a pas changé, ne pas effacer les
+         libellés et pictogramme propres au projet intégré */
+      short: nameChanged ? shortName : original.short || shortName,
       cat,
-      catLabel,
-      icon: ICON_BY_CAT[cat] || 'code',
+      catLabel: catChanged ? catLabel : original.catLabel || catLabel,
+      icon: catChanged ? ICON_BY_CAT[cat] || 'code' : original.icon || ICON_BY_CAT[cat] || 'code',
       stack: form.stack.split(',').map((x) => x.trim()).filter(Boolean),
       desc,
       long: form.long.trim() || desc,
       features: form.features.split('\n').map((x) => x.trim()).filter(Boolean),
-      links: { site: form.site.trim() || null, repo: form.repo.trim() || null }
+      links: {
+        ...(original?.links || {}),
+        site: form.site.trim() || null,
+        repo: form.repo.trim() || null
+      }
     };
-    os.addProject(project);
-    os.toast('Projet ajouté', `${name} rejoint la collection.`, 'projects');
+    if (form.id) {
+      os.updateProject(form.id, changes);
+      os.toast(t('Projet modifié'), t('{name} a été mis à jour.', { name }), 'check');
+    } else {
+      os.addProject({ id: 'p' + Date.now(), custom: true, ...changes });
+      os.toast('Projet ajouté', `${name} rejoint la collection.`, 'projects');
+    }
     setForm(null);
     setFilter('all');
     setQuery('');
   };
+
+  const editProject = (p) => setForm(formFromProject(p));
 
   const removeCustom = (p) => {
     os.removeProject(p.id);
@@ -160,6 +189,13 @@ export default function Projects({ win }) {
             )}
 
             <div className="pj-actions">
+              <button
+                className="btn btn-sm btn-ghost pj-edit"
+                onClick={() => editProject(p)}
+                title={t('Modifier ce projet')}
+              >
+                <Icon name="edit" />{t('Modifier')}
+              </button>
               {p.links.site && (
                 <button className="btn btn-sm btn-ghost" onClick={() => os.openExternal(p.links.site)}>
                   <Icon name="external" /> Site
@@ -216,9 +252,14 @@ export default function Projects({ win }) {
             if (e.target === e.currentTarget) setForm(null);
           }}
         >
-          <form className="pj-modal" onSubmit={submitProject} aria-label={t('Nouveau projet')}>
+          <form
+            className="pj-modal"
+            data-mode={form.id ? 'edit' : 'add'}
+            onSubmit={submitProject}
+            aria-label={t(form.id ? 'Modifier le projet' : 'Nouveau projet')}
+          >
             <header className="pj-modal-head">
-              <h3>{t('Nouveau projet')}</h3>
+              <h3>{t(form.id ? 'Modifier le projet' : 'Nouveau projet')}</h3>
               <button
                 type="button"
                 className="pj-modal-x"
@@ -318,7 +359,9 @@ export default function Projects({ win }) {
                 Annuler
               </button>
               <button type="submit" className="btn btn-sm btn-primary">
-                <Icon name="plus" />{t('Ajouter le projet')}</button>
+                <Icon name={form.id ? 'check' : 'plus'} />
+                {t(form.id ? 'Enregistrer les modifications' : 'Ajouter le projet')}
+              </button>
             </footer>
           </form>
         </div>
