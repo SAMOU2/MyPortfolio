@@ -559,6 +559,32 @@ try {
   check(!$('.skeleton'), 'chargement refermé');
   check(!$('.greeting'), 'accueil refermé');
   check($$('.dicon').length >= 8, 'icônes du bureau');
+  {
+    const icon = $('[data-icon-id="projects"]');
+    const before = icon ? `${icon.style.left},${icon.style.top}` : '';
+    if (icon) {
+      icon.dispatchEvent(new window.MouseEvent('pointerdown', {
+        bubbles: true, button: 0, clientX: 100, clientY: 100
+      }));
+      window.dispatchEvent(new window.MouseEvent('pointermove', {
+        bubbles: true, clientX: 180, clientY: 180
+      }));
+      window.dispatchEvent(new window.MouseEvent('pointerup', {
+        bubbles: true, clientX: 180, clientY: 180
+      }));
+    }
+    await wait(120);
+    check(
+      icon && `${icon.style.left},${icon.style.top}` !== before &&
+        JSON.parse(window.localStorage.getItem('samuel-os:desktop-icon-positions') || '{}').projects,
+      'icônes : glisser déplace réellement l’icône et mémorise sa position'
+    );
+    $('.panel.top')?.dispatchEvent(new window.MouseEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 500, clientY: 14
+    }));
+    await wait(80);
+    check($$('.snowflake').length >= 20, 'barre du haut : la neige apparaît au toucher');
+  }
   const photoWall = $('.wallpaper-fit .wp-fg');
   check(
     (photoWall?.getAttribute('src') || '').includes('samuel.jpg'),

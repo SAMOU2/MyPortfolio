@@ -9,6 +9,7 @@ import Window from './Window.jsx';
 import EyesWallpaper from './EyesWallpaper.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import Toasts from './Toasts.jsx';
+import Snowfall from './Snowfall.jsx';
 import AssistantOrb from './AssistantOrb.jsx';
 import Intro from './Intro.jsx';
 import { useSystemInfo } from '../os/sysinfo.js';
@@ -18,6 +19,9 @@ export default function Desktop() {
   const { t } = useLang();
   const [menu, setMenu] = useState(null);
   const [entering, setEntering] = useState(true);
+  const [snow, setSnow] = useState(null);
+  const snowTimer = useRef(null);
+  const snowSeq = useRef(0);
   const { data: host } = useSystemInfo();
   const hidden = (os.prefs && os.prefs.hiddenWalls) || [];
   const allWalls = [...os.wallpapers, ...((os.prefs && os.prefs.customWalls) || [])].filter(
@@ -37,6 +41,14 @@ export default function Desktop() {
     return () => clearTimeout(t);
   }, []);
 
+  useEffect(() => () => window.clearTimeout(snowTimer.current), []);
+
+  const triggerSnow = (x) => {
+    const id = ++snowSeq.current;
+    setSnow({ id, x });
+    window.clearTimeout(snowTimer.current);
+    snowTimer.current = window.setTimeout(() => setSnow(null), 3600);
+  };
 
   /* notification de session remplie avec les mesures réelles du serveur */
   const notified = useRef(false);
@@ -115,7 +127,7 @@ export default function Desktop() {
       )}
       <div className="wallpaper-vignette" />
 
-      <TopPanel />
+      <TopPanel onSnow={triggerSnow} />
 
       {os.prefs.showIcons && <DesktopIcons />}
 
@@ -131,6 +143,7 @@ export default function Desktop() {
 
       <BottomPanel />
       <Toasts />
+      {snow && <Snowfall key={snow.id} originX={snow.x} />}
 
       {menu && (
         <ContextMenu
