@@ -3,7 +3,7 @@
    • la photo est lue pixel par pixel : sa **luminance** devient une hauteur,
      donc un relief (les zones claires ressortent, les sombres s'enfoncent) ;
    • le fond uniforme de la photo est **reconnu et découpé** : l'objet a une
-     vraie silhouette, avec un **dos plat** et des **parois** — ce n'est plus
+     vraie silhouette, un **dos à l'endroit** et une **tranche** qui ferme l'objet — ce n'est plus
      une plaque ondulée, on tourne autour d'un objet ;
    • la scène est présentée comme un studio : fond en dégradé, **ombre douce**
      sous l'objet, lumière à trois sources (clair principal, remplissage,
@@ -21,9 +21,12 @@ export const GRID_MAX = 256; // sommets par côté au maximum (finesse du relief
 export const CPU_GRID = 96;
 export const DEPTH = 0.12; // profondeur par défaut : un objet lisible, photo fidèle
 /* Façon « sticker » (comme les autocollants 3D découpés au laser) : le dos est
-   la **même surface décalée le long de sa normale**, donc l'épaisseur est
-   constante partout — ni plaque plate, ni lentille déformée, ni intérieur creux
-   quand on tourne. Le dos porte la photo lisible à l'endroit (UV retournées).
+   la **même surface, reprise dans le même gabarit et reculée vers l'arrière** —
+   empreinte identique, épaisseur constante partout : ni plaque plate, ni lentille
+   déformée, ni intérieur creux quand on tourne, et surtout pas cette seconde
+   paroi texturée qui doublonnait le sujet quand on décalait le dos le long de sa
+   normale. Le dos porte la photo lisible à l'endroit (UV retournées) et son
+   relief en creux, comme une pièce emboutie.
    STICKER_T : cette épaisseur, exprimée en largeur de photo (0,06 = 6 %),
    indépendante du réglage « Relief ». */
 export const STICKER_T = 0.06;
@@ -482,7 +485,17 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
      la carte du modèle est rendue par niveaux (sortie quantifiée) : deux passes
      de plus cassent ces paliers sans effacer le galbe des surfaces */
   blurHeights(field.h, cols, rows, dmap ? 5 : 3);
+  /* l'ombre portée n'est pas une bosse : sur la luminance seule, on retire la
+     part très basse fréquence du signal avant d'étirer le contraste */
+  separateShading(field.h, cols, rows, dmap ? 1 : 0.45);
   normalizeHeights(field.h, field.mask);
+  /* aucune falaille : 10 % de la hauteur par cellule, la falaise devient rampe */
+  /* aucune falaille. La borne est une PENTE, pas un pas absolu : une cellule
+     vaut 1 / cols de la largeur et le relief complet vaut `depth`, donc imposer
+     0,03 par cellule sur une grille de 256 interdit les pentes proches de 45°
+     qui font se replier la coque sur elle-même — alors que la même valeur sur
+     une petite grille écraserait un relief parfaitement net. */
+  limitSlope(field.h, cols, rows, Math.min(0.5, 5.8 / Math.max(cols, rows)));
   flattenBorders(field.h, cols, rows);
   /* bords du sujet nets : le relief ne déforme pas la silhouette */
   if (field.mask) flattenCutEdges(field.h, cols, rows, field.mask);
@@ -493,6 +506,50 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
     for (let k = 0; k < field.h.length; k += 1) if (!field.mask[k]) field.h[k] = 0;
   }
   return field;
+}
+
+/* pente maximale par cellule.
+   Une carte de luminance (ou un masque de silhouette) produit des falaises :
+   une cellule passe du fond au sommet en un seul pas. Trois conséquences, toutes
+   visibles : la coque se replie sur elle-même à l'oblique (points noirs quand le
+   rendu écarte les faces détournées), le contour fait des marches d'escalier, et
+   l'ombre portée devient un gradin. On borne donc la différence entre deux
+   cellules voisines, en plusieurs passes : la falaise devient une rampe, la
+   silhouette garde sa place, et le sujet ne perd pas sa hauteur moyenne. */
+function limitSlope(h, cols, rows, maxStep, passes = 3) {
+  if (!(maxStep > 0)) return;
+  const n = cols * rows;
+  const tmp = new Float32Array(n);
+  for (let p = 0; p < passes; p += 1) {
+    tmp.set(h);
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const k = j * cols + i;
+        let v = tmp[k];
+        if (i > 0) {
+          const d = v - tmp[k - 1];
+          if (d > maxStep) v = tmp[k - 1] + maxStep;
+          else if (d < -maxStep) v = tmp[k - 1] - maxStep;
+        }
+        if (i < cols - 1) {
+          const d = v - tmp[k + 1];
+          if (d > maxStep) v = Math.min(v, tmp[k + 1] + maxStep);
+          else if (d < -maxStep) v = Math.max(v, tmp[k + 1] - maxStep);
+        }
+        if (j > 0) {
+          const d = v - tmp[k - cols];
+          if (d > maxStep) v = Math.min(v, tmp[k - cols] + maxStep);
+          else if (d < -maxStep) v = Math.max(v, tmp[k - cols] - maxStep);
+        }
+        if (j < rows - 1) {
+          const d = v - tmp[k + cols];
+          if (d > maxStep) v = Math.min(v, tmp[k + cols] + maxStep);
+          else if (d < -maxStep) v = Math.max(v, tmp[k + cols] - maxStep);
+        }
+        h[k] = v;
+      }
+    }
+  }
 }
 
 /* lissage séparable : une photo brute donne un relief bruité (effet « pointillés ») */
@@ -539,6 +596,22 @@ function flattenBorders(h, cols, rows) {
 
 /* étale les hauteurs du SUJET sur toute la plage : le fond découpé (souvent
    très sombre) ne vole pas le contraste au sujet, et rien ne déborde de [0,1] */
+/* séparer la FORME de l'OMBRAGE.
+   Une ombre portée, un vignettage ou un ciel voilé sont des dégradés larges et
+   doux : la luminance y voit une hauteur, et l'objet se couvre de ballons
+   terrassés qui n'existent pas dans la scène. Un flou très large isole cette
+   part « fondée » ; on n'en garde qu'une fraction (keepLow) — assez pour que le
+   sujet reste une masse distincte, pas assez pour que son ombre devienne un relief.
+   Les arêtes, elles, survivent intactes : c'est elles qui donnent la forme.
+   Avec une carte de profondeur mesurée, il n'y a pas d'ombrage à retirer :
+   keepLow vaut 1, la carte est laissée telle quelle. */
+function separateShading(h, cols, rows, keepLow) {
+  if (!(keepLow < 1)) return;
+  const low = Float32Array.from(h);
+  blurHeights(low, cols, rows, 14);
+  for (let i = 0; i < h.length; i += 1) h[i] = keepLow * low[i] + (h[i] - low[i]);
+}
+
 function normalizeHeights(h, mask) {
   let min = Infinity;
   let max = -Infinity;
@@ -617,6 +690,166 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
    • aucun trou : chaque cellule est remplie, le fond de l'image est simplement
      plus enfoncé que le sujet.
    C'est aussi ce que produit l'OBJ : la surface seule, recto-verso. */
+/* ============================================================ ORIENTATION
+   Le maillage est monté pièce par pièce (face, dos, tranche) : il peut être
+   fermé tout en ayant deux faces voisines qui parcourent l'arête partagée dans
+   le MÊME sens. L'objet n'a alors plus d'« extérieur » défini : l'élimination
+   des faces détournées perce des fentes, et l'OBJ importé ailleurs a des
+   normales retournées. La passe ci-dessous répare cela une fois pour toutes :
+
+   1. soudure des sommets par position (la tranche duplique les siens) ;
+   2. parcours des faces adjacentes, en inversant celles qu'il faut pour que
+      chaque arête soit parcourue en sens opposés par ses deux faces ;
+   3. aucune inversion globale : la convention du recto est déjà celle du
+      rasteriseur, on ne touche qu'aux incohérences locales.
+   Renvoie le nombre de faces encore incohérentes (0 = volume clos et orienté). */
+function orientMesh(vertices, indices, vcount) {
+  const faces = Math.floor(indices.length / 3);
+  /* 1. soudure */
+  const weld = new Map();
+  const w = new Int32Array(vcount);
+  let wid = 0;
+  for (let k = 0; k < vcount; k += 1) {
+    const key =
+      Math.round(vertices[k * 3] * 1e4) +
+      '|' +
+      Math.round(vertices[k * 3 + 1] * 1e4) +
+      '|' +
+      Math.round(vertices[k * 3 + 2] * 1e4);
+    let id = weld.get(key);
+    if (id === undefined) {
+      id = wid;
+      weld.set(key, id);
+      wid += 1;
+    }
+    w[k] = id;
+  }
+  /* 2. paires de faces qui partagent une arête, avec le sens de chacun */
+  const seen = new Map();
+  const faceA = [];
+  const faceB = [];
+  const dirA = [];
+  const dirB = [];
+  for (let t = 0; t < faces; t += 1) {
+    const a = w[indices[t * 3]];
+    const b = w[indices[t * 3 + 1]];
+    const c = w[indices[t * 3 + 2]];
+    const tri = [a, b, c];
+    for (let e = 0; e < 3; e += 1) {
+      const p = tri[e];
+      const q = tri[(e + 1) % 3];
+      const dir = p < q ? 1 : -1;
+      const key = (p < q ? p : q) * wid + (p < q ? q : p);
+      const prev = seen.get(key);
+      if (prev === undefined) seen.set(key, t * 2 + (dir === 1 ? 0 : 1));
+      else {
+        seen.delete(key);
+        faceA.push(prev >> 1);
+        faceB.push(t);
+        dirA.push(prev % 2 === 0 ? 1 : -1);
+        dirB.push(dir);
+      }
+    }
+  }
+  const adj = new Array(faces);
+  for (let i = 0; i < faceA.length; i += 1) {
+    if (!adj[faceA[i]]) adj[faceA[i]] = [];
+    adj[faceA[i]].push(i << 1);
+    if (!adj[faceB[i]]) adj[faceB[i]] = [];
+    adj[faceB[i]].push((i << 1) | 1);
+  }
+  const sign = new Int8Array(faces);
+  const queue = new Int32Array(faces);
+  let conflicts = 0;
+  for (let start = 0; start < faces; start += 1) {
+    if (sign[start] !== 0) continue;
+    sign[start] = 1;
+    let head = 0;
+    let tail = 0;
+    queue[tail] = start;
+    tail += 1;
+    while (head < tail) {
+      const f = queue[head];
+      head += 1;
+      const list = adj[f];
+      if (!list) continue;
+      for (let j = 0; j < list.length; j += 1) {
+        const li = list[j] >> 1;
+        const mine = list[j] & 1;
+        const other = mine === 0 ? faceB[li] : faceA[li];
+        const dSelf = mine === 0 ? dirA[li] : dirB[li];
+        const dOther = mine === 0 ? dirB[li] : dirA[li];
+        /* signe[f] * dSelf + signe[other] * dOther doit faire 0 */
+        const want = -sign[f] * dSelf * dOther;
+        if (sign[other] === 0) {
+          sign[other] = want;
+          queue[tail] = other;
+          tail += 1;
+        } else if (sign[other] !== want) conflicts += 1;
+      }
+    }
+  }
+  let flipped = 0;
+  for (let t = 0; t < faces; t += 1) {
+    if (sign[t] === -1) {
+      const tmp = indices[t * 3 + 1];
+      indices[t * 3 + 1] = indices[t * 3 + 2];
+      indices[t * 3 + 2] = tmp;
+      flipped += 1;
+    }
+  }
+  orientMesh.flipped = flipped;
+  return conflicts;
+}
+
+/* Vérification indépendante du volume clos : soudure, arêtes non partagées
+   (trou), arêtes parcourues deux fois dans le même sens (face retournée),
+   faces isolées. Utilisé par le test de fumée — le drapeau `closed` seul ne
+   prouve rien. */
+export function meshReport(mesh) {
+  const V = mesh.vertices;
+  const vcount = mesh.vcount || V.length / 3;
+  /* soudure complète d'abord : la clé d'une arête dépend du nombre total de
+     sommets soudus, il doit être fixe avant de compter */
+  const weld = new Map();
+  const w = new Int32Array(vcount);
+  let wid = 0;
+  for (let k = 0; k < vcount; k += 1) {
+    const key =
+      Math.round(V[k * 3] * 1e4) +
+      '|' +
+      Math.round(V[k * 3 + 1] * 1e4) +
+      '|' +
+      Math.round(V[k * 3 + 2] * 1e4);
+    let id = weld.get(key);
+    if (id === undefined) {
+      id = wid;
+      weld.set(key, id);
+      wid += 1;
+    }
+    w[k] = id;
+  }
+  const E = new Map();
+  const faces = Math.floor(mesh.indices.length / 3);
+  for (let t = 0; t < faces; t += 1) {
+    const tri = [w[mesh.indices[t * 3]], w[mesh.indices[t * 3 + 1]], w[mesh.indices[t * 3 + 2]]];
+    for (let e = 0; e < 3; e += 1) {
+      const p = tri[e];
+      const q = tri[(e + 1) % 3];
+      const key = (p < q ? p : q) * wid + (p < q ? q : p);
+      E.set(key, (E.get(key) || 0) + (p < q ? 1 : -1));
+    }
+  }
+  let open = 0;
+  let same = 0;
+  for (const v of E.values()) {
+    if (v === 0) continue;
+    if (Math.abs(v) === 1) open += 1;
+    else same += 1;
+  }
+  return { welded: wid, edges: E.size, open, flipped: same, faces };
+}
+
 export function meshFromField(field, depth = DEPTH) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
@@ -714,48 +947,36 @@ export function meshFromField(field, depth = DEPTH) {
     }
   }
 
-  /* ---------- dos : la même surface, décalée le long de sa normale ----------
-     chaque sommet du dos est à STICKER_T derrière son jumeau de face, le long de
-     la normale : l'épaisseur est constante partout (ni plaque plate, ni lentille
-     déformée). Le décalage latéral est ramené au cadre, donc la silhouette reste
-     celle de la photo. Les UV sont retournées pour que la photo se lise à
-     l'endroit vu de dos, et les normales sont pointées vers l'arrière. */
+  /* ---------- dos : la même surface, reculée vers l'arrière ----------
+     chaque sommet du dos est exactement sous son jumeau de face, à STICKER_T
+     derrière lui : les deux coques partagent le même gabarit, donc aucune ne peut
+     dépasser l'autre et le silhouette reste celui de la photo à tous les angles.
+     Les UV sont retournées pour que la photo se lise à l'endroit vu de dos, et
+     les normales sont pointées vers l'arrière pour que le dos soit éclairé. */
   const backI = new Int32Array(cols * rows);
   /* z est plus tard multiplié par le réglage « Relief » : divisé ici, l'épaisseur
      réellement rendue reste STICKER_T quel que soit le réglage (sinon elle
      vaudrait STICKER_T² / depth, deux fois trop fine et inverse du curseur) */
   const dz = 1 / Math.max(0.02, depth);
-  /* l'empreinte exacte de la photo : le dos ne doit jamais en sortir, sinon les
-     forts pendages font des ailettes au silhouette */
-  let xlo = Infinity;
-  let xhi = -Infinity;
-  let ylo = Infinity;
-  let yhi = -Infinity;
-  for (let i = 0; i < cols; i += 1) {
-    if (px(i) < xlo) xlo = px(i);
-    if (px(i) > xhi) xhi = px(i);
-  }
-  for (let j = 0; j < rows; j += 1) {
-    if (py(j) < ylo) ylo = py(j);
-    if (py(j) > yhi) yhi = py(j);
-  }
   /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
-     mêmes nombres, sinon le volume se rouvre */
+     mêmes nombres, sinon le volume se rouvre.
+
+     LE DOS NE BOUGE PAS LATÉRALEMENT. Décaler le dos le long de la normale
+     (nx, ny inclus) donne une épaisseur perpendiculaire parfaite, mais fait
+     sortir le dos de l'empreinte de la face partout où la pente est forte : vu
+     de trois quarts, on voyait alors une seconde paroi texturée, doublon
+     fantôme du sujet — exactement la « faute » reprochée. Une coque réelle
+     (autocollant, badge embouti) est découpée dans le même gabarit que sa
+     face : empreinte identique, épaisseur mesurée selon z. */
   const bx = new Float32Array(cols * rows);
   const by = new Float32Array(cols * rows);
   const bz = new Float32Array(cols * rows);
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const k = j * cols + i;
-      let x = px(i) - STICKER_T * nxA[k];
-      let y = py(j) - STICKER_T * nyA[k];
-      if (x < xlo) x = xlo;
-      else if (x > xhi) x = xhi;
-      if (y < ylo) y = ylo;
-      else if (y > yhi) y = yhi;
-      bx[k] = x;
-      by[k] = y;
-      bz[k] = h[k] - 0.5 - STICKER_T * nzA[k] * dz;
+      bx[k] = px(i);
+      by[k] = py(j);
+      bz[k] = h[k] - 0.5 - STICKER_T * dz;
     }
   }
   for (let j = 0; j < rows; j += 1) {
@@ -801,8 +1022,8 @@ export function meshFromField(field, depth = DEPTH) {
     const y1 = py(j1);
     const zf0 = h[k0] - 0.5;
     const zf1 = h[k1] - 0.5;
-    /* les deux faces étant décalées le long de leur normale, la tranche suit
-       le même décalage : épaisseur uniforme, sans ailette aux forts pendages */
+    /* les deux coques ayant la même empreinte, la tranche est un mur vertical
+       de hauteur constante : coupe franche, comme un autocollant découpé */
     const xb0 = bx[k0];
     const yb0 = by[k0];
     const xb1 = bx[k1];
@@ -842,7 +1063,12 @@ export function meshFromField(field, depth = DEPTH) {
     rim(j * cols + cols - 1, j * cols + cols * 2 - 1);
   }
 
-  return {
+  const IndexArray = V.length / 3 > 65535 ? Uint32Array : Uint16Array;
+  const indices = new IndexArray(I);
+  /* fermer ne suffit pas : il faut que « dehors » veuille dire la même chose
+     partout, sinon l'élimination des faces détournées perce des fentes */
+  orientMesh(V, indices, V.length / 3);
+  const mesh = {
     cols,
     rows,
     ratio,
@@ -850,13 +1076,18 @@ export function meshFromField(field, depth = DEPTH) {
     vertices: new Float32Array(V),
     uvs: new Float32Array(U),
     normals: new Float32Array(N),
-    indices: new (V.length / 3 > 65535 ? Uint32Array : Uint16Array)(I),
+    indices,
     colors: new Uint8ClampedArray(C),
     ao: new Float32Array(AO),
     heights: h,
-    vcount: V.length / 3,
-    closed: true
+    vcount: V.length / 3
   };
+  /* `closed` vient de la vérification réelle, plus d'un drapeau déclaré */
+  const report = meshReport(mesh);
+  mesh.open = report.open;
+  mesh.flipped = report.flipped;
+  mesh.closed = report.open === 0 && report.flipped === 0;
+  return mesh;
 }
 
 /* fichier OBJ : sommets colorés (v x y z r g b) + facettes triangles */
