@@ -362,7 +362,6 @@ EN['Suppression impossible'] = 'Delete failed';
 EN['Aucun fichier sélectionné.'] = 'No file selected.';
 
 /* --- assistant : toutes les phrases calculées, dans les deux langues ------ */
-EN['données réelles · mesures live'] = 'real data · live readings';
 EN['Bonjour 👋 Je suis l’assistant de Samou Megharba. Mes réponses sont calculées à partir des données réelles du portfolio, des mesures du serveur et des informations de votre navigateur. Posez votre question.'] =
   'Hello 👋 I am Samou Megharba’s assistant. My answers are computed from the real data of the portfolio, from the server measurements and from information about your browser. Ask your question.';
 EN['Bonjour {name} 👋 Je peux vous parler des projets de Samou, de ses compétences, de son parcours, de ses coordonnées, ou vous donner les mesures réelles de la machine et de votre propre appareil.'] =
@@ -722,6 +721,12 @@ EN['Choisissez une image (PNG, JPEG, WebP).'] = 'Choose an image (PNG, JPEG, Web
 EN['Cette image ne peut pas être lue.'] = 'This image cannot be read.';
 /* profondeur estimée localement (Photo 3D) */
 EN['Profondeur IA'] = 'AI depth';
+EN['Profondeur IA activée'] = 'AI depth enabled';
+EN['Profondeur IA désactivée'] = 'AI depth disabled';
+EN['Profondeur IA indisponible'] = 'AI depth unavailable';
+EN['Réglage Profondeur IA de Photo 3D'] = 'AI depth setting in 3D photo';
+EN['Importez une photo pour lancer l’analyse.'] = 'Import a photo to start the analysis.';
+EN['Le réglage est enregistré sur cet appareil.'] = 'The setting is saved on this device.';
 EN['Analyse…'] = 'Analyzing…';
 EN['Chargement du modèle'] = 'Loading the model';
 EN['Préparation…'] = 'Preparing…';
@@ -732,7 +737,6 @@ EN['Distance réelle des objets, estimée sur votre ordinateur — rien n’est 
   'Real distance of the objects, estimated on your computer — nothing is sent';
 EN['Profondeur estimée'] = 'Depth estimated';
 EN['Le relief suit la distance réelle des objets.'] = 'The relief now follows real distances.';
-EN['Profondeur IA indisponible'] = 'AI depth unavailable';
 EN['Le relief suit de nouveau la clarté de la photo.'] =
   'The relief follows the photo brightness again.';
 EN['Le relief suit la distance réelle, estimée par le modèle sur votre appareil.'] =

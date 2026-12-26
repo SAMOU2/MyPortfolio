@@ -704,6 +704,15 @@ try {
     'panneau supérieur sans « Samuel OS »'
   );
   check(!!$('.win.app-assistant'), 'Assistant ouvert');
+  {
+    const assistantWin = $('.win.app-assistant');
+    const badge = assistantWin?.querySelector('.ai-depth-badge.off');
+    check(
+      badge?.textContent.includes('Profondeur IA désactivée') &&
+        !assistantWin.textContent.includes('données réelles · mesures live'),
+      'Assistant : « données réelles · mesures live » remplacé par le badge Profondeur IA désactivée'
+    );
+  }
   check(!!$('.win.app-image'), 'Visionneuse ouverte');
 
   /* le registre des fenêtres et les icônes du bureau doivent se correspondre :
@@ -1452,6 +1461,25 @@ try {
       /container-type:\s*inline-size/.test(cssNow) && /container-name:\s*win/.test(cssNow),
       'fenêtre = conteneur : les apps réagissent à leur fenêtre, pas à l’écran'
     );
+    const pjTabletCss = cssNow.match(/@container win \(max-width: 900px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    const pjPhoneCss = cssNow.match(/@container win \(max-width: 620px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    check(
+      /\.pj-head-actions \{[^}]*flex: 1 1 100%/.test(pjTabletCss) &&
+        /\.pj-modal \{[^}]*max-height: calc\(100dvh - var\(--panel-top\) - var\(--panel-bottom\) - 24px\)/.test(pjTabletCss),
+      'Projets tablette : ajout toujours visible et formulaire borné à la hauteur de l’écran'
+    );
+    check(
+      /\.pj-head-actions \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(pjPhoneCss) &&
+        /\.pj-modal \{[^}]*max-height: calc\(100dvh - var\(--panel-top\) - var\(--panel-bottom\) - 16px\)/.test(pjPhoneCss) &&
+        /\.pj-modal-row \{ grid-template-columns: 1fr;/.test(pjPhoneCss) &&
+        /\.pj-modal-foot \{[^}]*grid-template-columns: 1fr 1fr/.test(pjPhoneCss) &&
+        /\.pj-modal-foot \.btn \{[^}]*min-height: 40px/.test(pjPhoneCss),
+      'Projets téléphone : recherche, bouton, champs et actions sur une colonne tactile'
+    );
+    check(
+      /body:has\(\.pj-modal-layer\) \.toasts \{ display: none; \}/.test(cssNow),
+      'Projets : une notification ne recouvre jamais le formulaire ou ses actions'
+    );
     check(
       /@container win \(max-width: 740px\)[\s\S]{0,400}?\.set-side \{[\s\S]{0,200}?flex-wrap:\s*wrap/.test(cssNow),
       'Paramètres : onglets en lignes dans la fenêtre (« Fond d’écran » toujours visible)'
@@ -1472,6 +1500,30 @@ try {
     const p3 = $('.win.app-photo3d');
     check(!!p3.querySelector('.p3d-canvas') && !!p3.querySelector('input[type="file"]'), 'Photo 3D : aperçu et import');
     check(!!p3.querySelector('.p3d-dl'), 'Photo 3D : bouton de téléchargement');
+    /* les deux états sont cliquables même sans photo importée : le badge de
+       l'Assistant et la préférence persistante suivent exactement le bouton. */
+    check(
+      p3.querySelector('.p3d-ai.off')?.textContent.includes('Profondeur IA désactivée'),
+      'Photo 3D : état initial Profondeur IA désactivée'
+    );
+    click(p3.querySelector('.p3d-ai'));
+    await wait(140);
+    const depthPrefsOn = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+    check(
+      p3.querySelector('.p3d-ai.on')?.textContent.includes('Profondeur IA activée') &&
+        $('.win.app-assistant .ai-depth-badge.on')?.textContent.includes('Profondeur IA activée') &&
+        depthPrefsOn.aiDepth === true,
+      'Photo 3D → Assistant : activation visible et persistée'
+    );
+    click(p3.querySelector('.p3d-ai'));
+    await wait(140);
+    const depthPrefsOff = JSON.parse(window.localStorage.getItem('samuel-os:prefs') || '{}');
+    check(
+      p3.querySelector('.p3d-ai.off')?.textContent.includes('Profondeur IA désactivée') &&
+        $('.win.app-assistant .ai-depth-badge.off')?.textContent.includes('Profondeur IA désactivée') &&
+        depthPrefsOff.aiDepth === false,
+      'Photo 3D → Assistant : désactivation visible et persistée'
+    );
     check(
       certIcons.indexOf('Photo 3D') === certIcons.indexOf('Contact') + 1,
       'icône « Photo 3D » juste sous « Contact » sur le bureau'
@@ -3325,7 +3377,10 @@ try {
             /I am Samou Megharba’s assistant/.test(aiWin.textContent),
             'assistant : message d’accueil en anglais'
           );
-          check(/real data · live readings/.test(aiWin.textContent), 'assistant : sous-titre traduit');
+          check(
+            /AI depth (enabled|disabled)/.test(aiWin.querySelector('.ai-depth-badge')?.textContent || ''),
+            'assistant : badge Profondeur IA traduit en anglais'
+          );
           setValue(aiWin.querySelector('.ai-input input'), 'what are his skills?');
           aiWin
             .querySelector('form')

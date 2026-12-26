@@ -613,6 +613,7 @@ const GREETING =
 export default function Assistant({ win }) {
   const os = useOS();
   const { t } = useLang();
+  const depthAiEnabled = Boolean(os.prefs.aiDepth);
   /* le message d’accueil est marqué : il est rendu à la langue courante, donc
      il change dès qu’on bascule le bureau en anglais */
   const [messages, setMessages] = useState([{ id: 'm0', from: 'bot', greet: true }]);
@@ -671,8 +672,14 @@ export default function Assistant({ win }) {
         </span>
         <div>
           <b>{t('Assistant Samuel')}</b>
-          <span className="ai-online">
-            <i /> {t('données réelles · mesures live')}
+          <span
+            className={'ai-depth-badge ' + (depthAiEnabled ? 'on' : 'off')}
+            role="status"
+            aria-live="polite"
+            title={t('Réglage Profondeur IA de Photo 3D')}
+          >
+            <Icon name={depthAiEnabled ? 'check' : 'close'} />
+            {t(depthAiEnabled ? 'Profondeur IA activée' : 'Profondeur IA désactivée')}
           </span>
         </div>
       </header>

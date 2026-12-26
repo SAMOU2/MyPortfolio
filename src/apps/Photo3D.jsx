@@ -55,15 +55,13 @@ const SPIN_GPU = 0.008; // radian par image (~13 s par tour)
 const SPIN_CPU = 0.034; // le rendu logiciel tourne ~4 fois moins souvent
 /* regroupement de l'avance du téléchargement, en millisecondes */
 const AI_THROTTLE = 120;
-/* libellés de l'état d'analyse (t() les traduit à l'affichage) */
+/* libellés des états en cours (t() les traduit à l'affichage).
+   Hors analyse, le bouton affiche explicitement « activée » ou « désactivée ». */
 const AI_LABEL = {
-  idle: 'Profondeur IA',
   queue: 'Analyse…',
   model: 'Chargement du modèle',
   load: 'Préparation…',
-  run: 'Estimation…',
-  ok: 'Profondeur IA',
-  erreur: 'IA indisponible'
+  run: 'Estimation…'
 };
 
 /* ------------------------------ shaders -------------------------------- */
@@ -201,9 +199,11 @@ export default function Photo3D({ win }) {
   const [busy, setBusy] = useState(false);
   const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
   /* profondeur estimée localement (src/os/depth.js) : l'image est gardée pour
-     pouvoir recalculer le maillage avec ou sans le modèle */
-  const [ai, setAi] = useState(false);
-  const [aiState, setAiState] = useState('idle'); // idle | model | load | run | ok | erreur
+     pouvoir recalculer le maillage avec ou sans le modèle. Le réglage est
+     partagé avec l'Assistant et mémorisé : le badge montre le même état. */
+  const ai = Boolean(os.prefs.aiDepth);
+  const setAi = (enabled) => os.setPrefs({ aiDepth: Boolean(enabled) });
+  const [aiState, setAiState] = useState('idle'); // idle | queue | model | load | run | ok | erreur
   const [aiPct, setAiPct] = useState(0); // téléchargement du modèle, en pourcentage réel
   const [aiBytes, setAiBytes] = useState(0); // ou, à défaut, les octets réellement reçus
   const [aiError, setAiError] = useState('');
@@ -696,6 +696,14 @@ export default function Photo3D({ win }) {
   };
 
   const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
+  const aiButtonLabel =
+    aiState === 'erreur'
+      ? 'Profondeur IA indisponible'
+      : aiRunning
+        ? AI_LABEL[aiState] || 'Analyse…'
+        : ai
+          ? 'Profondeur IA activée'
+          : 'Profondeur IA désactivée';
 
   /* avance : le changement d'état passe tout de suite, les chiffres sont limités
      à un par 120 ms (le premier morceau s'affiche immédiatement, le dernier est
@@ -768,19 +776,38 @@ export default function Photo3D({ win }) {
   };
 
   const toggleAi = () => {
+    if (aiRunning) return;
+    const enabled = !ai;
+    setAi(enabled);
+    setAiState('idle');
+    /* Le réglage reste modifiable avant l'import : l'Assistant peut ainsi
+       montrer une vraie activée/désactivée, et l'analyse démarre à l'import. */
     if (!rawRef.current) {
-      os.toast(t('Rien à analyser'), t('Importez d’abord une photo.'), 'warning');
-      return;
+      os.toast(
+        t(enabled ? 'Profondeur IA activée' : 'Profondeur IA désactivée'),
+        enabled
+          ? t('Importez une photo pour lancer l’analyse.')
+          : t('Le réglage est enregistré sur cet appareil.'),
+        enabled ? 'check' : 'info'
+      );
     }
-    if (ai) {
-      setAi(false);
+  };
+
+  /* Une autre fenêtre ou la réinitialisation des réglages peut changer la
+     préférence : le relief suit le même état que le badge de l'Assistant. */
+  useEffect(() => {
+    if (!rawRef.current) return;
+    if (!ai) {
       rebuild(null); /* retour à la luminance : instantané, rien à recalculer */
       return;
     }
-    setAi(true);
-    if (depthRef.current) rebuild(depthRef.current);
-    else runAi();
-  };
+    if (depthRef.current) {
+      rebuild(depthRef.current);
+      setAiState('ok');
+    } else {
+      runAi();
+    }
+  }, [ai]);
 
   /* ------------------------------ import ------------------------------- */
   const importPhoto = (file) => {
@@ -958,16 +985,21 @@ export default function Photo3D({ win }) {
         </label>
 
         <button
-          className={'btn btn-sm btn-ghost' + (ai ? ' on' : '')}
+          className={
+            'btn btn-sm btn-ghost p3d-ai' +
+            (ai ? ' on' : ' off') +
+            (aiState === 'erreur' ? ' error' : '')
+          }
           onClick={toggleAi}
           disabled={aiRunning}
+          aria-pressed={ai}
           title={
             aiError
               ? t(aiError)
               : t('Distance réelle des objets, estimée sur votre ordinateur — rien n’est envoyé')
           }
         >
-          <Icon name="bot" /> {t(AI_LABEL[aiState] || 'Profondeur IA')}
+          <Icon name={aiState === 'erreur' ? 'warning' : ai ? 'check' : 'bot'} /> {t(aiButtonLabel)}
           {aiState === 'model'
             ? aiPct
               ? ` ${aiPct} %`
