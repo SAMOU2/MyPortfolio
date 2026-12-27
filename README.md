@@ -141,19 +141,6 @@ photo ne quitte jamais l'appareil**. Le bouton **« Profondeur IA activée/désa
 | **Phrase d'accueil** | Au premier affichage du bureau (une fois par session), une **petite phrase** de présentation se pose en bas de l'écran — fondu + montée légère, pastille d'accent —, reste le temps de la lire (6,2 s), puis **se dissipe** (fondu + flou vers le haut) et disparaît du DOM. Un clic la renvoie aussitôt ; `prefers-reduced-motion` remplace le mouvement par un simple fondu. Il n'y a **plus de fenêtre « Bienvenue »** : le bureau s'ouvre directement. |
 | **Certifications** | **Application à part entière**, ouverte par son **icône du bureau juste sous « Projets »** (menu Applications → Portfolio, terminal `open certifications`, assistant). Un certificat au moins est **livré avec le dépôt** (`public/certifications/`, listé dans `src/os/certifications.js` → `BUILTIN_CERTIFICATIONS`) : il est donc visible par **tous les visiteurs, y compris sur Vercel** où rien ne persiste, et il n'est pas supprimable (marqueur « livré avec le portfolio »). Les certificats sont **importés** (PDF, PNG, JPEG, WebP, 25 Mo max) et **réellement enregistrés sur le serveur** (`server/uploads/certifications/` + `server/data/certifications.json`) : ils réapparaissent au rechargement et après un redémarrage, se consultent dans un aperçu intégré (iframe pour un PDF, image sinon, Échap pour fermer) et se suppriment depuis la carte, fichier compris. Rien n'est simulé : si l'écriture échoue (ou sur un hébergeur sans disque persistant comme Vercel), l'import est **refusé avec le motif** au lieu d'être affiché « pour la session ». |
 
-## Basket paramétrique dans Photo 3D
-
-Le bouton **« Modèle basket »** charge une basket entièrement calculée localement dans
-`src/os/sneaker3d.js`, sans photo ni service externe. Le modèle paramétrique comporte une
-semelle noire à base plane et une semelle moyenne blanche continue, un avant-pied turquoise,
-une tige bleu royal, trois bandes orange symétriques sur chaque face, une languette et des
-lacets. L'ouverture du col est un vrai renfoncement avec un insert sombre et un liseré ;
-les deux faces sont générées avec les mêmes profils. La texture de maille est une palette
-générée sur canevas, avec des marges qui empêchent les bavures de couleurs. Le rendu WebGL
-et le repli JavaScript utilisent le même maillage, et **« Télécharger la 3D »** exporte les
-sommets colorés et les facettes dans un OBJ sans ajouter le fond du studio ni son ombre.
-L'import d'une photo reste disponible et repasse automatiquement au relief photo classique.
-
 ## Le terminal
 
 ```

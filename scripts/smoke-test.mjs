@@ -15,6 +15,8 @@ import {
   camera,
   studioColor,
   silhouetteMask,
+  resampleMask,
+  isReliableMask,
   meshReport,
   STICKER_T,
   STICKER_DOME,
@@ -22,7 +24,6 @@ import {
   MATERIAL,
   glslSurface
 } from '../src/os/photo3d.js';
-import { createSneakerMesh, SNEAKER_COLORS } from '../src/os/sneaker3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage, progressGate, depthBudget, TIGHT_INPUT, MODEL_BYTES, MODEL_HUMAN } from '../src/os/depth.js';
 import { humanMediaSize } from '../src/os/media.js';
 import {
@@ -296,65 +297,6 @@ const setSelect = (el, value) => {
   setter.call(el, value);
   el.dispatchEvent(new window.Event('change', { bubbles: true }));
 };
-
-{
-  log('\n0b. Basket paramétrique (géométrie locale)');
-  const shoe = createSneakerMesh();
-  check(
-    shoe.kind === 'sneaker' && shoe.closed && shoe.open === 0 && shoe.flipped === 0,
-    'Basket 3D : volume fermé et orienté, sans arête ouverte'
-  );
-  check(
-    shoe.vcount > 1000 && shoe.indices.length % 3 === 0 && shoe.parts.length >= 18 &&
-      shoe.parts.every((p) => p.vertexCount > 0 && p.faceCount > 0) &&
-      !shoe.parts.some((p) => /background|shadow/.test(p.name)),
-    'Basket 3D : maillage complet, sans fond ni ombre exportés'
-  );
-  let minY = Infinity;
-  let belowBase = 0;
-  let bottomVertices = 0;
-  for (let k = 0; k < shoe.vcount; k += 1) {
-    const y = shoe.vertices[k * 3 + 1];
-    minY = Math.min(minY, y);
-    if (y < shoe.baseY - 1e-5) belowBase += 1;
-    if (Math.abs(y - shoe.baseY) < 1e-5) bottomVertices += 1;
-  }
-  check(
-    bottomVertices >= 64 && belowBase === 0 && Math.abs(minY - shoe.baseY) < 1e-5,
-    'Basket 3D : dessous de semelle plat, sans point sous le plan'
-  );
-  const colors = new Set();
-  for (let k = 0; k < shoe.vcount; k += 1) colors.add(`${shoe.colors[k * 3]},${shoe.colors[k * 3 + 1]},${shoe.colors[k * 3 + 2]}`);
-  check(
-    [SNEAKER_COLORS.upper, SNEAKER_COLORS.toe, SNEAKER_COLORS.stripe, SNEAKER_COLORS.midsole, SNEAKER_COLORS.outsole]
-      .every((c) => colors.has(c.join(','))),
-    'Basket 3D : bleu royal, turquoise, orange et semelles blanches/noires présents'
-  );
-  const stripes = shoe.parts.filter((p) => p.name.startsWith('stripe-'));
-  const leftStripes = stripes.filter((p) => p.name.startsWith('stripe-left-'));
-  const rightStripes = stripes.filter((p) => p.name.startsWith('stripe-right-'));
-  check(
-    leftStripes.length === 3 && rightStripes.length === 3 &&
-      leftStripes.every((p, i) => p.vertexCount === rightStripes[i].vertexCount && p.faceCount === rightStripes[i].faceCount),
-    'Basket 3D : bandes orange symétriques sur les deux faces'
-  );
-  check(
-    shoe.parts.some((p) => p.name === 'recessed-opening') && shoe.openingDepth >= 0.08,
-    'Basket 3D : ouverture réelle en renfoncement'
-  );
-  const shoeObj = objFromMesh(shoe, { depth: 0.12 });
-  const objVertices = shoeObj.split('\n').filter((l) => l.startsWith('v '));
-  let nonzeroZ = 0;
-  while (nonzeroZ < shoe.vcount && Math.abs(shoe.vertices[nonzeroZ * 3 + 2]) < 0.1) nonzeroZ += 1;
-  const objZ = nonzeroZ < objVertices.length ? Number(objVertices[nonzeroZ].split(' ')[3]) : NaN;
-  check(
-    objVertices.length === shoe.vcount &&
-      (shoeObj.match(/^f /gm) || []).length === shoe.indices.length / 3 &&
-      !/NaN|Infinity/.test(shoeObj) &&
-      Math.abs(objZ - shoe.vertices[nonzeroZ * 3 + 2] * 240) < 0.02,
-    'Basket 3D : OBJ fermé et proportions de profondeur conservées'
-  );
-}
 
 /* Le serveur Express est un vrai processus Node : on le démarre pour vérifier
    qu'il s'importe et répond (un export manquant dans data.js casse tout ici). */
@@ -2039,6 +1981,128 @@ try {
       silhouetteMask(4, 4, new Uint8Array(4 * 4 * 3)) === null,
       'Photo 3D : découpe refusée quand tout se ressemble (plaque complète)'
     );
+    /* Objets génériques : aucune forme ou aucun modèle prédéfini n'est requis.
+       Ces cas vérifient le maillage, les normales, le rendu et l'OBJ, pas seulement
+       la présence d'un drapeau `cutout`. */
+    {
+      const n = 32;
+      const makeImage = (inside, transparent = false, noisy = false) => {
+        const pixels = new Uint8ClampedArray(n * n * 4);
+        for (let y = 0; y < n; y += 1) {
+          for (let x = 0; x < n; x += 1) {
+            const k = (y * n + x) * 4;
+            const on = inside(x, y);
+            const v = noisy && !on ? (x * 37 + y * 61) % 255 : 220;
+            pixels[k] = on ? 30 : v;
+            pixels[k + 1] = on ? 80 : v;
+            pixels[k + 2] = on ? 160 : v;
+            pixels[k + 3] = transparent && !on ? 0 : 255;
+          }
+        }
+        return { data: pixels, width: n, height: n };
+      };
+      const makeMask = (inside, alpha = false) => {
+        const pixels = new Uint8ClampedArray(n * n * 4);
+        for (let y = 0; y < n; y += 1) {
+          for (let x = 0; x < n; x += 1) {
+            const k = (y * n + x) * 4;
+            const on = inside(x, y);
+            pixels[k] = pixels[k + 1] = pixels[k + 2] = on ? 255 : 0;
+            pixels[k + 3] = alpha ? (on ? 255 : 0) : 255;
+          }
+        }
+        return { data: pixels, width: n, height: n };
+      };
+      const shapes = [
+        ['disque', (x, y) => Math.hypot(x - 15.5, y - 15.5) < 10],
+        ['carré', (x, y) => x >= 7 && x <= 24 && y >= 7 && y <= 24],
+        ['irrégulier', (x, y) => Math.hypot(x - 15.5, y - 15.5) < 10 || (x > 20 && x < 27 && y > 8 && y < 15)],
+        ['anneau', (x, y) => {
+          const d = Math.hypot(x - 15.5, y - 15.5);
+          return d < 11 && d > 6;
+        }]
+      ];
+      let genericOK = true;
+      let genericDetail = '';
+      for (const [label, inside] of shapes) {
+        const image = makeImage(inside);
+        const field = heightField(image, n, n * n);
+        const cut = meshFromField(field, 0.12, { cutout: true });
+        const full = meshFromField(field, 0.12, { cutout: false });
+        const report = meshReport(cut);
+        const obj = objFromMesh(cut);
+        const objVertices = obj.split('\n').filter((line) => line.startsWith('v ')).length;
+        const objFaces = obj.split('\n').filter((line) => line.startsWith('f ')).length;
+        const rendered = renderRelief(cut, image, 48, 48, { yaw: 0.35, pitch: -0.1, depth: 0.12 });
+        let normalsOK = true;
+        for (let t = 0; t < cut.indices.length; t += 3) {
+          const ids = [cut.indices[t], cut.indices[t + 1], cut.indices[t + 2]];
+          const p = ids.map((i) => [cut.vertices[i * 3], cut.vertices[i * 3 + 1], cut.vertices[i * 3 + 2] * 0.12]);
+          const [a, b, c] = p;
+          const u = b.map((value, i) => value - a[i]);
+          const v = c.map((value, i) => value - a[i]);
+          const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          const normal = ids.map((i) => [cut.normals[i * 3], cut.normals[i * 3 + 1], cut.normals[i * 3 + 2]]);
+          const avg = normal.reduce((sum, value) => sum.map((component, i) => component + value[i]), [0, 0, 0]);
+          if (cross[0] * avg[0] + cross[1] * avg[1] + cross[2] * avg[2] < -1e-8) normalsOK = false;
+        }
+        const valid = cut.cutout === true && report.open === 0 && report.flipped === 0 &&
+          cut.vcount < full.vcount && normalsOK && objVertices === cut.vcount &&
+          objFaces === cut.indices.length / 3 && !/NaN|Infinity/.test(obj) && rendered.length === 48 * 48 * 4;
+        if (!valid) {
+          genericOK = false;
+          genericDetail += ` ${label}`;
+        }
+      }
+      check(genericOK, 'Photo 3D : objets génériques fermés, orientés, rendus et exportés' + genericDetail);
+
+      const transparentImage = makeImage((x, y) => x >= 5 && x <= 26 && y >= 5 && y <= 26, true);
+      const transparentField = heightField(transparentImage, n, n * n);
+      const transparentMesh = meshFromField(transparentField, 0.12, { cutout: true });
+      check(
+        transparentField.maskSource === 'auto' && transparentMesh.cutout && meshReport(transparentMesh).open === 0,
+        'Photo 3D : la transparence PNG définit une silhouette fiable, même sans couleur de fond uniforme'
+      );
+
+      const complexInside = (x, y) => x >= 5 && x <= 26 && y >= 6 && y <= 25;
+      const complexImage = makeImage(complexInside, false, true);
+      const complexMaskImage = makeMask(complexInside);
+      /* L'import navigateur stocke une ImageData dans un objet { data, ... } :
+         ce test couvre exactement cette forme, pas seulement un tableau brut. */
+      const complexMask = { data: complexMaskImage, width: n, height: n };
+      const complexField = heightField(complexImage, n, n * n, null, complexMask);
+      const complexMesh = meshFromField(complexField, 0.12, { cutout: true });
+      const resampled = resampleMask(complexMask, n, n, 16, 16);
+      check(
+        complexField.maskSource === 'png' && complexMesh.cutout && meshReport(complexMesh).open === 0 &&
+          resampled.length === 16 * 16 && isReliableMask(resampled, 16, 16, true),
+        'Photo 3D : masque PNG local sur un fond complexe et rééchantillonnage'
+      );
+
+      const twoInside = (x, y) => Math.hypot(x - 9, y - 15.5) < 5 || Math.hypot(x - 23, y - 15.5) < 5;
+      const twoField = heightField(makeImage(twoInside), n, n * n, null, makeMask(twoInside, true));
+      const twoMesh = meshFromField(twoField, 0.12, { cutout: true });
+      check(
+        twoField.maskSource === 'png' && twoMesh.cutout && meshReport(twoMesh).open === 0 && meshReport(twoMesh).flipped === 0,
+        'Photo 3D : plusieurs objets peuvent partager un même masque local'
+      );
+
+      const autoImage = makeImage(shapes[0][1]);
+      const autoField = heightField(autoImage, n, n * n);
+      const autoFull = meshFromField(autoField, 0.12, { cutout: false });
+      let fallbackOK = true;
+      for (const badMask of [new Uint8Array(n * n).fill(1), new Uint8Array(n * n), new Uint8Array(2)]) {
+        const field = heightField(autoImage, n, n * n, null, badMask);
+        const mesh = meshFromField(field, 0.12, { cutout: true });
+        if (field.mask || mesh.cutout || mesh.vcount !== autoFull.vcount) fallbackOK = false;
+      }
+      const wholeField = heightField(autoImage, n, n * n, null, false);
+      const wholeMesh = meshFromField(wholeField, 0.12, { cutout: false });
+      check(
+        fallbackOK && !wholeField.mask && !wholeMesh.cutout && wholeMesh.vcount === autoFull.vcount,
+        'Photo 3D : masque invalide ou mode photo entière conserve toujours le repli complet'
+      );
+    }
     /* sans ce tampon lié, drawElements ne dessine rien (écran noir) */
     check(
       /idxBuf,\s*\n\s*count:/.test(p3dSrc) && /bindBuffer\(gl\.ELEMENT_ARRAY_BUFFER, buffers\.idxBuf\)/.test(p3dSrc),
