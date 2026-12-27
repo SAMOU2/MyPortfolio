@@ -710,6 +710,14 @@ EN['Veille'] = 'Sleep';
 EN['Réveiller la session'] = 'Wake the session';
 /* --- photo 3D --- */
 EN['Photo 3D'] = '3D photo';
+EN['Modèle basket'] = 'Sneaker model';
+EN['Modèle basket paramétrique'] = 'Parametric sneaker model';
+EN['Modèle basket chargé'] = 'Sneaker model loaded';
+EN['Semelle plane, ouverture creuse et faces symétriques.'] = 'Flat sole, recessed opening and symmetrical sides.';
+EN['Basket paramétrique : semelle plane, ouverture creuse et faces symétriques.'] = 'Parametric sneaker: flat sole, recessed opening and symmetrical sides.';
+EN['Modèle indisponible'] = 'Model unavailable';
+EN['Le canevas 2D est nécessaire pour préparer la basket.'] = 'A 2D canvas is needed to prepare the sneaker.';
+EN['La basket paramétrique n’a pas pu être créée.'] = 'The parametric sneaker could not be created.';
 EN['Aperçu 3D de la photo'] = '3D preview of the photo';
 EN['Importez une photo : sa lumière devient du relief, en 3D.'] = 'Import a photo: its light becomes relief, in 3D.';
 EN['Importer une photo'] = 'Import a photo';

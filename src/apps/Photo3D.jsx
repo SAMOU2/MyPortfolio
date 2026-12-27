@@ -18,6 +18,7 @@ import {
   glslSurface,
   MATERIAL
 } from '../os/photo3d.js';
+import { createSneakerMesh, createSneakerTexture } from '../os/sneaker3d.js';
 import {
   estimateDepth,
   depthErrorMessage,
@@ -198,6 +199,9 @@ export default function Photo3D({ win }) {
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
   const [cpu, setCpu] = useState(false); // repli : rendu en JavaScript
+  const [sneaker, setSneaker] = useState(false);
+  const sneakerRef = useRef(false);
+  const modelRevision = useRef(0);
   /* profondeur estimée localement (src/os/depth.js) : l'image est gardée pour
      pouvoir recalculer le maillage avec ou sans le modèle. Le réglage est
      mémorisé sur l'appareil et affiché par le bouton Photo 3D. */
@@ -366,8 +370,9 @@ export default function Photo3D({ win }) {
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const nearest = Boolean(tex.procedural);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, nearest ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, nearest ? gl.NEAREST : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.activeTexture(gl.TEXTURE0);
@@ -468,7 +473,7 @@ export default function Photo3D({ win }) {
           new Float32Array([rot[0], rot[1], rot[2], rot[4], rot[5], rot[6], rot[8], rot[9], rot[10]])
         );
       }
-      gl.uniform1f(uDepth, v.depth);
+      gl.uniform1f(uDepth, sneakerRef.current ? 1 : v.depth);
       if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
 
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.idxBuf);
@@ -633,7 +638,7 @@ export default function Photo3D({ win }) {
       const data = renderRelief(cpuMesh, pixels, w, h, {
         yaw: v.yaw + phase.current,
         pitch: v.pitch,
-        depth: v.depth,
+        depth: sneakerRef.current ? 1 : v.depth,
         zoom: v.zoom,
         scratch
       });
@@ -695,6 +700,41 @@ export default function Photo3D({ win }) {
     setCpuMesh(meshFromField(heightField(data, Math.min(CPU_GRID, cols), CPU_GRID * CPU_GRID, map)));
   };
 
+  const loadSneaker = () => {
+    const nextTexture = createSneakerTexture();
+    if (!nextTexture) {
+      os.toast(t('Modèle indisponible'), t('Le canevas 2D est nécessaire pour préparer la basket.'), 'warning');
+      return;
+    }
+    try {
+      const nextMesh = createSneakerMesh();
+      modelRevision.current += 1;
+      sneakerRef.current = true;
+      setSneaker(true);
+      rawRef.current = null;
+      depthRef.current = null;
+      setMesh(nextMesh);
+      setCpuMesh(nextMesh);
+      setTex(nextTexture);
+      setSrc('');
+      setName('basket-parametrique');
+      setAiState('idle');
+      setAiError('');
+      setBusy(false);
+      phase.current = 0;
+      setYaw(START.yaw);
+      setPitch(START.pitch);
+      setZoom(1);
+      os.toast(
+        t('Modèle basket chargé'),
+        t('Semelle plane, ouverture creuse et faces symétriques.'),
+        'check'
+      );
+    } catch {
+      os.toast(t('Modèle indisponible'), t('La basket paramétrique n’a pas pu être créée.'), 'warning');
+    }
+  };
+
   const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
   const aiButtonLabel =
     aiState === 'erreur'
@@ -709,6 +749,7 @@ export default function Photo3D({ win }) {
      à un par 120 ms (le premier morceau s'affiche immédiatement, le dernier est
      toujours rendu — sinon la barre resterait à 99 %) */
   const onProgress = (p) => {
+    if (sneakerRef.current) return;
     const st = p.state === 'done' ? 'ok' : p.state;
     setAiState((prev) => (prev === st ? prev : st)); /* même valeur : aucun re-render */
     const gate = aiGate.current;
@@ -753,16 +794,19 @@ export default function Photo3D({ win }) {
      aucun envoi, aucune photo sur un serveur */
   const runAi = async () => {
     const data = rawRef.current;
-    if (!data) return;
+    if (!data || sneakerRef.current) return;
+    const revision = modelRevision.current;
     setAiState('queue');
     setAiError('');
     try {
       const map = await estimateDepth(data, onProgress);
+      if (revision !== modelRevision.current || sneakerRef.current || !rawRef.current) return;
       depthRef.current = map;
       rebuild(map);
       setAiState('ok');
       os.toast(t('Profondeur estimée'), t('Le relief suit la distance réelle des objets.'), 'check');
     } catch (err) {
+      if (revision !== modelRevision.current || sneakerRef.current) return;
       setAi(false);
       setAiState('erreur');
       const why = depthErrorMessage(err);
@@ -776,7 +820,7 @@ export default function Photo3D({ win }) {
   };
 
   const toggleAi = () => {
-    if (aiRunning) return;
+    if (aiRunning || sneakerRef.current) return;
     const enabled = !ai;
     setAi(enabled);
     setAiState('idle');
@@ -796,7 +840,7 @@ export default function Photo3D({ win }) {
   /* Une autre fenêtre ou la réinitialisation des réglages peut changer la
      préférence : le relief suit le réglage mémorisé. */
   useEffect(() => {
-    if (!rawRef.current) return;
+    if (!rawRef.current || sneakerRef.current) return;
     if (!ai) {
       rebuild(null); /* retour à la luminance : instantané, rien à recalculer */
       return;
@@ -827,6 +871,9 @@ export default function Photo3D({ win }) {
         os.toast(t('Import impossible'), t('Cette image ne peut pas être lue.'), 'warning');
         return;
       }
+      modelRevision.current += 1;
+      sneakerRef.current = false;
+      setSneaker(false);
       /* la photo est réduite à 1024 px : assez net à l'écran, et légère */
       const k = Math.min(1, TEX_MAX / Math.max(img.width, img.height));
       const cw = Math.max(2, Math.round(img.width * k));
@@ -877,7 +924,7 @@ export default function Photo3D({ win }) {
       return;
     }
     /* le fichier reprend le relief réglé à l'écran */
-    const obj = objFromMesh(mesh, { depth });
+    const obj = objFromMesh(mesh, { depth: sneakerRef.current ? 1 : depth });
     const blob = new Blob([obj], { type: 'model/obj' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -985,13 +1032,22 @@ export default function Photo3D({ win }) {
         </label>
 
         <button
+          className="btn btn-sm btn-ghost p3d-sneaker"
+          onClick={loadSneaker}
+          title={t('Modèle basket paramétrique')}
+        >
+          <Icon name="box" /> {t('Modèle basket')}
+        </button>
+
+        <button
           className={
             'btn btn-sm btn-ghost p3d-ai' +
             (ai ? ' on' : ' off') +
             (aiState === 'erreur' ? ' error' : '')
           }
           onClick={toggleAi}
-          disabled={aiRunning}
+          disabled={aiRunning || sneaker}
+          style={{ display: sneaker ? 'none' : undefined }}
           aria-pressed={ai}
           title={
             aiError
@@ -1009,7 +1065,11 @@ export default function Photo3D({ win }) {
             : ''}
         </button>
 
-        <label className="p3d-depth" title={t('Profondeur du relief')}>
+        <label
+          className="p3d-depth"
+          title={t('Profondeur du relief')}
+          style={{ display: sneaker ? 'none' : undefined }}
+        >
           <span className="p3d-depth-name">{t('Relief')}</span>
           <input
             type="range"
@@ -1051,13 +1111,15 @@ export default function Photo3D({ win }) {
       </div>
 
       <p className="p3d-note">
-        {mesh
-          ? t('{n} sommets · {f} facettes · glissez pour tourner, molette pour zoomer.', {
+        {sneaker
+          ? t('Basket paramétrique : semelle plane, ouverture creuse et faces symétriques.')
+          : mesh
+            ? t('{n} sommets · {f} facettes · glissez pour tourner, molette pour zoomer.', {
               n: mesh.vcount,
               f: mesh.indices.length / 3
             })
           : t('La photo reste sur votre appareil : rien n’est envoyé au serveur.')}
-        {mesh &&
+        {!sneaker && mesh &&
           (ai && depthRef.current
             ? ' ' + t('Le relief suit la distance réelle, estimée par le modèle sur votre appareil.')
             : ' ' +
