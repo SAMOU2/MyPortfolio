@@ -119,6 +119,25 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
   if (!colors || n < 16) return null;
   const ring = Math.max(1, Math.min(2, Math.floor(Math.min(cols, rows) / 3)));
 
+  /* Si le PNG contient de la transparence, l'alpha est une information plus
+     fiable que les RGB : les pixels transparents peuvent avoir exactement la
+     même couleur que le sujet. On utilise donc directement cette silhouette,
+     sans laisser une flood couleur traverser l'objet. */
+  if (alpha) {
+    let transparent = 0;
+    for (let k = 0; k < n; k += 1) if (alpha[k] < 120) transparent += 1;
+    if (transparent) {
+      const mask = new Uint8Array(n);
+      let foreground = 0;
+      for (let k = 0; k < n; k += 1) {
+        mask[k] = alpha[k] >= 120 ? 1 : 0;
+        if (mask[k]) foreground += 1;
+      }
+      if (foreground < n * 0.02 || foreground > n * 0.98) return null;
+      return mask;
+    }
+  }
+
   /* couleur moyenne du tour de la photo */
   let sr = 0;
   let sg = 0;
@@ -228,6 +247,10 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
       if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
       const nk = nj * cols + ni;
       if (bg[nk]) continue;
+      /* la transparence est une frontière dure : un fond transparent ne doit
+         pas absorber un objet opaque simplement parce que leurs RGB se
+         ressemblent (souvent le cas des PNG exportés). */
+      if (alpha && alpha[k] < 120 && alpha[nk] >= 120) continue;
       if (alpha && alpha[nk] < 120) {
         push(nk);
         continue;
@@ -326,6 +349,52 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
           tail += 1;
         }
       }
+    }
+  }
+
+  /* Un trou réellement traversant (par exemple le centre d'un anneau) n'est
+     pas atteint par la flood depuis le bord : il resterait sinon rempli de
+     matière. On repère les composantes fermées dont la couleur et la texture
+     sont celles du fond. Les petits trous restent rebouchés, les grands trous
+     couleur fond redeviennent de vraies ouvertures. */
+  {
+    const seen = new Uint8Array(n);
+    const stack = new Int32Array(n);
+    const small = Math.max(4, Math.round(n * 0.015));
+    const likeBackground = (k) => diff(k, mr, mg, mb) <= tol && sigma[k] <= 12;
+    for (let start = 0; start < n; start += 1) {
+      if (cur[start] || seen[start] || !likeBackground(start)) continue;
+      let size = 0;
+      let top = 0;
+      let touchesBorder = false;
+      stack[top++] = start;
+      seen[start] = 1;
+      const part = [];
+      while (top) {
+        const k = stack[--top];
+        part.push(k);
+        size += 1;
+        const ki = k % cols;
+        const kj = (k / cols) | 0;
+        if (ki === 0 || kj === 0 || ki === cols - 1 || kj === rows - 1) touchesBorder = true;
+        const around = [
+          [ki + 1, kj],
+          [ki - 1, kj],
+          [ki, kj + 1],
+          [ki, kj - 1]
+        ];
+        for (let a = 0; a < 4; a += 1) {
+          const ni = around[a][0];
+          const nj = around[a][1];
+          if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+          const nk = nj * cols + ni;
+          if (cur[nk] || seen[nk] || !likeBackground(nk)) continue;
+          if (alpha && alpha[k] < 120 && alpha[nk] >= 120) continue;
+          seen[nk] = 1;
+          stack[top++] = nk;
+        }
+      }
+      if (size > small && !touchesBorder) for (const k of part) cur[k] = 1;
     }
   }
 
@@ -463,7 +532,9 @@ export function silhouetteMask(cols, rows, colors, alpha = null, opts = {}) {
   return mask;
 }
 
-/* ImageData → grille de hauteurs, de couleurs et de silhouette (cols × rows) */
+/* ImageData → grille de hauteurs, de couleurs et de silhouette (cols × rows).
+   Le dernier argument `mask` accepte une ImageData, un objet { data, width,
+   height } ou un tableau binaire ; `false` force la photo entière. */
 /* carte (profondeur, luminosité…) -> grille de cellules du maillage, bilinéaire,
    centres alignés : `depth` vient du modèle, `null` garde la luminance de la photo */
 export function resampleMap(map, sw, sh, cols, rows) {
@@ -495,7 +566,14 @@ export function resampleMap(map, sw, sh, cols, rows) {
 /* `depth` : carte de profondeur { data, width, height } issue du modèle local
    (src/os/depth.js) — le relief suit la géométrie réelle de la scène au lieu de
    suivre la clarté. Absente ou invalide, on retombe sur la luminance. */
-export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, depth = null) {
+export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, depth = null, mask = null) {
+  /* On accepte aussi { depth, mask } pour les appels qui veulent passer les
+     deux cartes sans ambiguïté. Le masque fourni est toujours local : il ne
+     quitte pas l'appareil et ne dépend d'aucune détection de modèle. */
+  if (depth && !depth.data && depth.mask !== undefined) {
+    mask = depth.mask;
+    depth = depth.depth || null;
+  }
   const { data, width, height } = image;
   const dmap =
     depth && depth.data && depth.width > 1 && depth.height > 1 ? depth : null;
@@ -513,7 +591,12 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
     rows,
     h: new Float32Array(cols * rows),
     c: new Uint8ClampedArray(cols * rows * 3),
-    mask: null
+    mask: null,
+    maskSource: null,
+    maskReliable: false,
+    maskRequested: false,
+    maskRejected: false,
+    allowBorder: false
   };
   const alpha = new Uint8Array(cols * rows);
   for (let j = 0; j < rows; j += 1) {
@@ -547,15 +630,33 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
   /* profondeur mesurée par le modèle : elle remplace la luminance comme hauteur,
      tout le reste du pipeline (silhouette, lissage, aplatissements) s'applique pareil */
   if (dmap) field.h.set(resampleMap(dmap.data, dmap.width, dmap.height, cols, rows));
-  /* silhouette du sujet (null = garder le rectangle) */
-  field.mask = silhouetteMask(cols, rows, field.c, alpha);
+  /* Un masque PNG explicite est prioritaire. Sans lui, la détection automatique
+     reste volontairement prudente : si le sujet touche le bord ou si le masque
+     est trop petit/trop grand, on conserve la photo entière. */
+  /* `mask: false` désactive explicitement la détection et le détourage : c'est
+     le chemin « photo entière », pas un masque vide accidentel. */
+  const disableMask = mask === false;
+  const hasSuppliedMask = !disableMask && mask !== null && mask !== undefined;
+  field.maskRequested = hasSuppliedMask;
+  const automatic = hasSuppliedMask || disableMask ? null : silhouetteMask(cols, rows, field.c, alpha);
+  const candidate = hasSuppliedMask ? suppliedMask(mask, cols, rows) : automatic;
+  const transparentBackground = !hasSuppliedMask && alpha.some((value) => value < 120);
+  field.allowBorder = transparentBackground;
+  const reliable = isReliableMask(candidate, cols, rows, {
+    manual: hasSuppliedMask,
+    allowBorder: transparentBackground
+  });
+  field.mask = reliable ? candidate : null;
+  field.maskSource = reliable ? (hasSuppliedMask ? 'png' : 'auto') : null;
+  field.maskReliable = reliable;
+  field.maskRejected = hasSuppliedMask ? !reliable : !disableMask && Boolean(automatic && !reliable);
   /* relief lisible : lissage puis normalisation du contraste.
      la carte du modèle est rendue par niveaux (sortie quantifiée) : deux passes
-     de plus cassent ces paliers sans effacer le galbe des surfaces */
-  blurHeights(field.h, cols, rows, dmap ? 5 : 3);
+     de plus cassent ces paliers sans effacer les galbes des surfaces */
+  blurHeights(field.h, cols, rows, dmap ? 5 : 3, field.mask);
   /* l'ombre portée n'est pas une bosse : sur la luminance seule, on retire la
      part très basse fréquence du signal avant d'étirer le contraste */
-  separateShading(field.h, cols, rows, dmap ? 1 : 0.45);
+  separateShading(field.h, cols, rows, dmap ? 1 : 0.45, field.mask);
   normalizeHeights(field.h, field.mask);
   /* aucune falaille : 10 % de la hauteur par cellule, la falaise devient rampe */
   /* aucune falaille. La borne est une PENTE, pas un pas absolu : une cellule
@@ -564,7 +665,10 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
      qui font se replier la coque sur elle-même — alors que la même valeur sur
      une petite grille écraserait un relief parfaitement net. */
   limitSlope(field.h, cols, rows, Math.min(0.5, 5.8 / Math.max(cols, rows)));
-  flattenBorders(field.h, cols, rows);
+  /* Sur une photo entière, les bords restent plats. Sur un objet découpé,
+     flattenCutEdges ci-dessous traite sa vraie frontière, y compris si celle-ci
+     touche le bord de la photo. */
+  if (!field.mask) flattenBorders(field.h, cols, rows);
   /* bords du sujet nets : le relief ne déforme pas la silhouette */
   if (field.mask) flattenCutEdges(field.h, cols, rows, field.mask);
   /* ciel traité comme ciel : le fond (flood de la découpe) devient un
@@ -621,25 +725,60 @@ function limitSlope(h, cols, rows, maxStep, passes = 3) {
 }
 
 /* lissage séparable : une photo brute donne un relief bruité (effet « pointillés ») */
-function blurHeights(h, cols, rows, passes = 3) {
+function blurHeights(h, cols, rows, passes = 3, mask = null) {
   const tmp = new Float32Array(h.length);
   for (let pass = 0; pass < passes; pass += 1) {
-    /* horizontal */
+    /* horizontal. Avec un masque, le fond ne doit pas lisser le relief du
+       sujet : seules les samples du même côté de la silhouette contribuent. */
     for (let j = 0; j < rows; j += 1) {
       for (let i = 0; i < cols; i += 1) {
-        const a = h[j * cols + Math.max(0, i - 1)];
-        const b = h[j * cols + i];
-        const c = h[j * cols + Math.min(cols - 1, i + 1)];
-        tmp[j * cols + i] = (a + 2 * b + c) / 4;
+        const k = j * cols + i;
+        if (mask && mask[k]) {
+          let sum = 0;
+          let count = 0;
+          for (let di = -1; di <= 1; di += 1) {
+            const ii = i + di;
+            if (ii < 0 || ii >= cols) continue;
+            const q = j * cols + ii;
+            if (!mask[q]) continue;
+            sum += h[q];
+            count += 1;
+          }
+          tmp[k] = count ? sum / count : h[k];
+        } else if (mask) {
+          tmp[k] = h[k];
+        } else {
+          const a = h[j * cols + Math.max(0, i - 1)];
+          const b = h[k];
+          const c = h[j * cols + Math.min(cols - 1, i + 1)];
+          tmp[k] = (a + 2 * b + c) / 4;
+        }
       }
     }
     /* vertical */
     for (let j = 0; j < rows; j += 1) {
       for (let i = 0; i < cols; i += 1) {
-        const a = tmp[Math.max(0, j - 1) * cols + i];
-        const b = tmp[j * cols + i];
-        const c = tmp[Math.min(rows - 1, j + 1) * cols + i];
-        h[j * cols + i] = (a + 2 * b + c) / 4;
+        const k = j * cols + i;
+        if (mask && mask[k]) {
+          let sum = 0;
+          let count = 0;
+          for (let dj = -1; dj <= 1; dj += 1) {
+            const jj = j + dj;
+            if (jj < 0 || jj >= rows) continue;
+            const q = jj * cols + i;
+            if (!mask[q]) continue;
+            sum += tmp[q];
+            count += 1;
+          }
+          h[k] = count ? sum / count : tmp[k];
+        } else if (mask) {
+          h[k] = tmp[k];
+        } else {
+          const a = tmp[Math.max(0, j - 1) * cols + i];
+          const b = tmp[k];
+          const c = tmp[Math.min(rows - 1, j + 1) * cols + i];
+          h[k] = (a + 2 * b + c) / 4;
+        }
       }
     }
   }
@@ -681,11 +820,14 @@ function flattenBorders(h, cols, rows, level = BORDER_LEVEL) {
    Les arêtes, elles, survivent intactes : c'est elles qui donnent la forme.
    Avec une carte de profondeur mesurée, il n'y a pas d'ombrage à retirer :
    keepLow vaut 1, la carte est laissée telle quelle. */
-function separateShading(h, cols, rows, keepLow) {
+function separateShading(h, cols, rows, keepLow, mask = null) {
   if (!(keepLow < 1)) return;
   const low = Float32Array.from(h);
-  blurHeights(low, cols, rows, 14);
-  for (let i = 0; i < h.length; i += 1) h[i] = keepLow * low[i] + (h[i] - low[i]);
+  blurHeights(low, cols, rows, 14, mask);
+  for (let i = 0; i < h.length; i += 1) {
+    if (mask && !mask[i]) continue;
+    h[i] = keepLow * low[i] + (h[i] - low[i]);
+  }
 }
 
 function normalizeHeights(h, mask) {
@@ -758,14 +900,10 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
   }
 }
 
-/* grille → maillage de SURFACE en relief :
-   • une seule face, celle de la photo, entière ;
-   • vue des DEUX côtés : le shader GPU comme le rendu logiciel retournent la
-     normale quand on regarde le verso, donc le dos est éclairé lui aussi —
-     le relief se lit en tournant, sans jamais de panneau derrière ;
-   • aucun trou : chaque cellule est remplie, le fond de l'image est simplement
-     plus enfoncé que le sujet.
-   C'est aussi ce que produit l'OBJ : la surface seule, recto-verso. */
+/* grille → maillage en relief. Par défaut, la plaque complète est construite
+   (repli sûr pour les appels bas niveau) ; `options.cutout` applique le masque
+   fiable et produit l'objet fermé avec face, dos et tranche. Dans les deux
+   cas, le GPU, le rendu logiciel et l'OBJ utilisent le même maillage. */
 /* ============================================================ ORIENTATION
    Le maillage est monté pièce par pièce (face, dos, tranche) : il peut être
    fermé tout en ayant deux faces voisines qui parcourent l'arête partagée dans
@@ -779,7 +917,7 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
    3. aucune inversion globale : la convention du recto est déjà celle du
       rasteriseur, on ne touche qu'aux incohérences locales.
    Renvoie le nombre de faces encore incohérentes (0 = volume clos et orienté). */
-export function orientMesh(vertices, indices, vcount) {
+function orientMesh(vertices, indices, vcount) {
   const faces = Math.floor(indices.length / 3);
   /* 1. soudure */
   const weld = new Map();
@@ -878,6 +1016,59 @@ export function orientMesh(vertices, indices, vcount) {
   return conflicts;
 }
 
+/* Recalcule les normales APRÈS la correction d'orientation des triangles.
+   orientMesh peut inverser une facette ; les normales d'origine ne doivent pas
+   rester attachées à son ancien sens. Le z est mis à l'échelle du relief, comme
+   dans le rendu et dans l'OBJ, pour que l'éclairage suive la vraie géométrie. */
+function recalculateNormals(vertices, indices, vcount, depth = DEPTH) {
+  const normals = new Float32Array(vcount * 3);
+  const zScale = Number.isFinite(depth) && depth > 0 ? depth : 1;
+  for (let t = 0; t < indices.length; t += 3) {
+    const ia = indices[t];
+    const ib = indices[t + 1];
+    const ic = indices[t + 2];
+    const a = ia * 3;
+    const b = ib * 3;
+    const c = ic * 3;
+    const ux = vertices[b] - vertices[a];
+    const uy = vertices[b + 1] - vertices[a + 1];
+    const uz = (vertices[b + 2] - vertices[a + 2]) * zScale;
+    const vx = vertices[c] - vertices[a];
+    const vy = vertices[c + 1] - vertices[a + 1];
+    const vz = (vertices[c + 2] - vertices[a + 2]) * zScale;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    if (![nx, ny, nz].every(Number.isFinite)) continue;
+    /* le produit vectoriel non normalisé pondère naturellement les grandes
+       facettes et évite les normales nulles sur les petites cellules */
+    normals[a] += nx;
+    normals[a + 1] += ny;
+    normals[a + 2] += nz;
+    normals[b] += nx;
+    normals[b + 1] += ny;
+    normals[b + 2] += nz;
+    normals[c] += nx;
+    normals[c + 1] += ny;
+    normals[c + 2] += nz;
+  }
+  for (let k = 0; k < vcount; k += 1) {
+    const p = k * 3;
+    const length = Math.hypot(normals[p], normals[p + 1], normals[p + 2]);
+    if (length > 1e-12) {
+      normals[p] /= length;
+      normals[p + 1] /= length;
+      normals[p + 2] /= length;
+    } else {
+      /* une facette dégénérée ne doit pas produire NaN dans le shader/OBJ */
+      normals[p] = 0;
+      normals[p + 1] = 0;
+      normals[p + 2] = 1;
+    }
+  }
+  return normals;
+}
+
 /* Vérification indépendante du volume clos : soudure, arêtes non partagées
    (trou), arêtes parcourues deux fois dans le même sens (face retournée),
    faces isolées. Utilisé par le test de fumée — le drapeau `closed` seul ne
@@ -926,7 +1117,367 @@ export function meshReport(mesh) {
   return { welded: wid, edges: E.size, open, flipped: same, faces };
 }
 
-export function meshFromField(field, depth = DEPTH) {
+/* Rééchantillonne un masque binaire sans jamais inventer de pixel intermédiaire. */
+export function resampleMask(mask, sw, sh, cols, rows) {
+  if (!mask || !(sw > 0) || !(sh > 0) || !(cols > 0) || !(rows > 0)) return null;
+  /* Accepte à la fois une ImageData et { data: ImageData, width, height },
+     forme utilisée par l'import local du masque. */
+  const image = mask.data && mask.data.data ? mask.data : mask;
+  const source = image.data || image;
+  const count = sw * sh;
+  const single = source.length === count;
+  const rgba = source.length >= count * 4;
+  if (!single && !rgba) return null;
+  const binary = new Uint8Array(count);
+  let transparent = image.alpha === true;
+  if (rgba && image.alpha !== false) {
+    for (let k = 0; k < count; k += 1) {
+      if (source[k * 4 + 3] < 250) {
+        transparent = true;
+        break;
+      }
+    }
+  }
+  for (let k = 0; k < count; k += 1) {
+    if (single) binary[k] = source[k] ? 1 : 0;
+    else if (transparent) binary[k] = source[k * 4 + 3] >= 128 ? 1 : 0;
+    else binary[k] = luminance(source[k * 4], source[k * 4 + 1], source[k * 4 + 2]) >= 0.5 ? 1 : 0;
+  }
+  if (sw === cols && sh === rows) return binary;
+  const out = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j += 1) {
+    const sy = Math.min(sh - 1, Math.max(0, ((j + 0.5) / rows) * sh - 0.5));
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const fy = sy - y0;
+    for (let i = 0; i < cols; i += 1) {
+      const sx = Math.min(sw - 1, Math.max(0, ((i + 0.5) / cols) * sw - 0.5));
+      const x0 = Math.floor(sx);
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const fx = sx - x0;
+      const a = binary[y0 * sw + x0];
+      const b = binary[y0 * sw + x1];
+      const c = binary[y1 * sw + x0];
+      const d = binary[y1 * sw + x1];
+      const value = (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+      out[j * cols + i] = value >= 0.5 ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+function suppliedMask(mask, cols, rows) {
+  if (!mask) return null;
+  if (!mask.data && mask.length === cols * rows) return Uint8Array.from(mask, (v) => (v ? 1 : 0));
+  const image = mask.data && mask.data.data ? mask.data : mask;
+  if (!image.data || !(image.width > 0) || !(image.height > 0)) return null;
+  return resampleMask(image, image.width, image.height, cols, rows);
+}
+
+/* Un masque n'est utilisé pour découper que s'il laisse une vraie part de fond
+   et un sujet identifiable. Le mode automatique est plus strict qu'un masque
+   PNG choisi par l'utilisateur : un objet qui touche le bord ne doit pas être
+   deviné automatiquement, mais peut être découpé avec son masque explicite. */
+export function isReliableMask(mask, cols, rows, manual = false) {
+  if (!mask || !(cols > 0) || !(rows > 0) || mask.length !== cols * rows) return false;
+  const options = typeof manual === 'object' ? manual : {};
+  const manualMode = typeof manual === 'object' ? Boolean(manual.manual) : Boolean(manual);
+  const allowBorder = Boolean(options.allowBorder);
+  const n = cols * rows;
+  let foreground = 0;
+  let border = 0;
+  let borderBackground = 0;
+  let borderForeground = 0;
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      const on = Boolean(mask[j * cols + i]);
+      if (on) foreground += 1;
+      if (i === 0 || j === 0 || i === cols - 1 || j === rows - 1) {
+        border += 1;
+        if (on) borderForeground += 1;
+        else borderBackground += 1;
+      }
+    }
+  }
+  const background = n - foreground;
+  const minPart = manualMode ? 2 : Math.max(4, Math.round(n * 0.12));
+  const minBackground = manualMode ? 2 : Math.max(4, Math.round(n * 0.08));
+  if (foreground < minPart || background < minBackground) return false;
+  if (!manualMode) {
+    if (foreground > n * 0.9) return false;
+    if (!allowBorder) {
+      if (borderForeground > 0) return false;
+      if (borderBackground < border * 0.75) return false;
+    }
+  } else if (foreground > n * 0.98 || background > n * 0.98) {
+    return false;
+  }
+  return true;
+}
+
+/* Nettoie les petites components de cellules sans effacer les vraies ouvertures.
+   Les composantes minuscules sont des fragments de masque, pas des objets. */
+function cleanCells(cells, cols, rows, aggressive = true) {
+  const n = cols * rows;
+  const minPart = Math.max(2, Math.round(n * 0.001));
+  const labels = new Int32Array(n).fill(-1);
+  const stack = new Int32Array(n);
+  const sizes = [];
+  for (let start = 0; start < n; start += 1) {
+    if (!cells[start] || labels[start] >= 0) continue;
+    const id = sizes.length;
+    let size = 0;
+    let top = 0;
+    stack[top++] = start;
+    labels[start] = id;
+    while (top) {
+      const k = stack[--top];
+      size += 1;
+      const i = k % cols;
+      const j = (k / cols) | 0;
+      if (i > 0 && cells[k - 1] && labels[k - 1] < 0) {
+        labels[k - 1] = id;
+        stack[top++] = k - 1;
+      }
+      if (i + 1 < cols && cells[k + 1] && labels[k + 1] < 0) {
+        labels[k + 1] = id;
+        stack[top++] = k + 1;
+      }
+      if (j > 0 && cells[k - cols] && labels[k - cols] < 0) {
+        labels[k - cols] = id;
+        stack[top++] = k - cols;
+      }
+      if (j + 1 < rows && cells[k + cols] && labels[k + cols] < 0) {
+        labels[k + cols] = id;
+        stack[top++] = k + cols;
+      }
+    }
+    sizes.push(size);
+  }
+  const largest = sizes.length ? Math.max(...sizes) : 0;
+  if (!aggressive) return;
+  for (let k = 0; k < n; k += 1) {
+    if (!cells[k]) continue;
+    const size = sizes[labels[k]] || 0;
+    if (size < minPart || size < largest * 0.01) cells[k] = 0;
+  }
+}
+
+/* Découpe générique d'un objet dans la grille photo. Le maillage complet est
+   construit d'abord, puis seules les cellules sûrement appartenant au sujet sont
+   conservées. La frontière devient une tranche fermée ; le fond et les sommets
+   inutilisés ne sont ni affichés ni exportés. */
+function cutoutMesh(source, mask, { manual = false, allowBorder = false } = {}) {
+  const { cols, rows } = source;
+  const cellCols = cols - 1;
+  const cellRows = rows - 1;
+  const gridCount = cols * rows;
+  if (
+    !mask ||
+    cellCols < 1 ||
+    cellRows < 1 ||
+    !isReliableMask(mask, cols, rows, { manual, allowBorder })
+  )
+    return source;
+  const cells = new Uint8Array(cellCols * cellRows);
+  let cellCount = 0;
+  for (let j = 0; j < cellRows; j += 1) {
+    for (let i = 0; i < cellCols; i += 1) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const d = a + cols;
+      const e = d + 1;
+      /* Exiger les quatre coins évite de faire passer le fond dans une
+         facette : en cas de doute, on garde plutôt la photo entière. */
+      if (mask[a] && mask[b] && mask[d] && mask[e]) {
+        cells[j * cellCols + i] = 1;
+        cellCount += 1;
+      }
+    }
+  }
+  if (!cellCount || cellCount >= cellCols * cellRows * 0.98) return source;
+  if (!manual) cleanCells(cells, cellCols, cellRows, true);
+  cellCount = cells.reduce((sum, value) => sum + value, 0);
+  if (!cellCount || cellCount >= cellCols * cellRows * 0.98) return source;
+
+  /* Reprendre uniquement les sommets avant et dos de la grille ; l'ancienne
+     tranche rectangulaire sera remplacée par la frontière réelle du sujet. */
+  const initialCount = gridCount * 2;
+  const V = Array.from(source.vertices.slice(0, initialCount * 3));
+  const U = Array.from(source.uvs.slice(0, initialCount * 2));
+  const N = Array.from(source.normals.slice(0, initialCount * 3));
+  const C = Array.from(source.colors.slice(0, initialCount * 3));
+  const AO = Array.from(source.ao.slice(0, initialCount));
+  const MAT = Array.from(source.mat.slice(0, initialCount * 2));
+  const I = [];
+  const cellAt = (i, j) =>
+    i >= 0 && j >= 0 && i < cellCols && j < cellRows && cells[j * cellCols + i] === 1;
+
+  for (let j = 0; j < cellRows; j += 1) {
+    for (let i = 0; i < cellCols; i += 1) {
+      if (!cellAt(i, j)) continue;
+      const a = j * cols + i;
+      const b = a + 1;
+      const d = a + cols;
+      const e = d + 1;
+      I.push(a, d, b, b, d, e);
+      const ba = gridCount + a;
+      const bb = gridCount + b;
+      const bd = gridCount + d;
+      const be = gridCount + e;
+      I.push(ba, bb, bd, bb, be, bd);
+    }
+  }
+
+  /* La tranche prend sa couleur dans le sujet, jamais dans le fond gris. */
+  const tone = MATERIAL.backTint;
+  let br = 0;
+  let bg = 0;
+  let bb = 0;
+  let bn = 0;
+  for (let k = 0; k < gridCount; k += 1) {
+    if (!mask[k]) continue;
+    br += source.colors[k * 3];
+    bg += source.colors[k * 3 + 1];
+    bb += source.colors[k * 3 + 2];
+    bn += 1;
+  }
+  const cm = MATERIAL.cutMix;
+  const cutColor = bn
+    ? [
+        Math.round(cm * tone[0] * 255 + (1 - cm) * (br / bn)),
+        Math.round(cm * tone[1] * 255 + (1 - cm) * (bg / bn)),
+        Math.round(cm * tone[2] * 255 + (1 - cm) * (bb / bn))
+      ]
+    : source.cutColor || [220, 214, 204];
+
+  const rimVertex = (k, back, nx, ny) => {
+    const sourceIndex = back ? gridCount + k : k;
+    const p = sourceIndex * 3;
+    const index = V.length / 3;
+    V.push(V[p], V[p + 1], V[p + 2]);
+    U.push(U[sourceIndex * 2], U[sourceIndex * 2 + 1]);
+    N.push(nx, ny, 0);
+    C.push(cutColor[0], cutColor[1], cutColor[2]);
+    AO.push(back ? 0.6 : 0.92);
+    MAT.push(0, 1);
+    return index;
+  };
+  const rim = (k0, k1, nx, ny) => {
+    const f0 = rimVertex(k0, false, nx, ny);
+    const f1 = rimVertex(k1, false, nx, ny);
+    const b1 = rimVertex(k1, true, nx, ny);
+    const b0 = rimVertex(k0, true, nx, ny);
+    I.push(f0, f1, b1, f0, b1, b0);
+  };
+
+  for (let j = 0; j < cellRows; j += 1) {
+    for (let i = 0; i < cellCols; i += 1) {
+      if (!cellAt(i, j)) continue;
+      const a = j * cols + i;
+      const b = a + 1;
+      const d = a + cols;
+      const e = d + 1;
+      if (!cellAt(i, j - 1)) rim(a, b, 0, 1);
+      if (!cellAt(i, j + 1)) rim(d, e, 0, -1);
+      if (!cellAt(i - 1, j)) rim(a, d, -1, 0);
+      if (!cellAt(i + 1, j)) rim(b, e, 1, 0);
+    }
+  }
+
+  /* Supprime les sommets orphelins et remappe tous les attributs. */
+  const oldCount = V.length / 3;
+  const remap = new Int32Array(oldCount);
+  remap.fill(-1);
+  let count = 0;
+  for (const index of I) {
+    if (remap[index] < 0) remap[index] = count++;
+  }
+  const vertices = new Float32Array(count * 3);
+  const uvs = new Float32Array(count * 2);
+  const normals = new Float32Array(count * 3);
+  const colors = new Uint8ClampedArray(count * 3);
+  const ao = new Float32Array(count);
+  const mat = new Float32Array(count * 2);
+  for (let old = 0; old < oldCount; old += 1) {
+    const next = remap[old];
+    if (next < 0) continue;
+    vertices[next * 3] = V[old * 3];
+    vertices[next * 3 + 1] = V[old * 3 + 1];
+    vertices[next * 3 + 2] = V[old * 3 + 2];
+    uvs[next * 2] = U[old * 2];
+    uvs[next * 2 + 1] = U[old * 2 + 1];
+    normals[next * 3] = N[old * 3];
+    normals[next * 3 + 1] = N[old * 3 + 1];
+    normals[next * 3 + 2] = N[old * 3 + 2];
+    colors[next * 3] = C[old * 3];
+    colors[next * 3 + 1] = C[old * 3 + 1];
+    colors[next * 3 + 2] = C[old * 3 + 2];
+    ao[next] = AO[old];
+    mat[next * 2] = MAT[old * 2];
+    mat[next * 2 + 1] = MAT[old * 2 + 1];
+  }
+  const IndexArray = count > 65535 ? Uint32Array : Uint16Array;
+  const indices = new IndexArray(I.length);
+  for (let t = 0; t < I.length; t += 1) indices[t] = remap[I[t]];
+  orientMesh(vertices, indices, count);
+  const finalNormals = recalculateNormals(vertices, indices, count, source.depth);
+
+  /* Recentrer et normaliser le sujet : la caméra et l'ombre ne doivent plus
+     calculer leur cadre sur les dimensions de la photo, mais sur l'objet. */
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let k = 0; k < count; k += 1) {
+    minX = Math.min(minX, vertices[k * 3]);
+    maxX = Math.max(maxX, vertices[k * 3]);
+    minY = Math.min(minY, vertices[k * 3 + 1]);
+    maxY = Math.max(maxY, vertices[k * 3 + 1]);
+    minZ = Math.min(minZ, vertices[k * 3 + 2]);
+    maxZ = Math.max(maxZ, vertices[k * 3 + 2]);
+  }
+  const width = maxX - minX;
+  const height = maxY - minY;
+  if (!(width > 1e-6) || !(height > 1e-6)) return source;
+  const scale = 1 / width;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  for (let k = 0; k < count; k += 1) {
+    vertices[k * 3] = (vertices[k * 3] - cx) * scale;
+    vertices[k * 3 + 1] = (vertices[k * 3 + 1] - cy) * scale;
+    vertices[k * 3 + 2] = (vertices[k * 3 + 2] - cz) * scale;
+  }
+  const result = {
+    ...source,
+    kind: 'object',
+    cutout: true,
+    ratio: height * scale,
+    thickness: Math.max(0.001, (maxZ - minZ) * scale * source.depth),
+    zoff: 0,
+    vertices,
+    uvs,
+    normals: finalNormals,
+    colors,
+    ao,
+    mat,
+    cutColor,
+    indices,
+    vcount: count,
+    heights: null
+  };
+  const report = meshReport(result);
+  if (report.open || report.flipped) return source;
+  result.open = 0;
+  result.flipped = 0;
+  result.closed = true;
+  return result;
+}
+
+export function meshFromField(field, depth = DEPTH, options = {}) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
   const V = [];
@@ -1252,6 +1803,28 @@ export function meshFromField(field, depth = DEPTH) {
   /* l'objet n'est pas centré sur z = 0 (il part vers l'arrière) : sans ça, la
      rotation le fait osciller hors cadre sans que la boîte le prévoie */
   mesh.zoff = (0.5 + backZ(0.5)) / 2 * depth;
+  mesh.cutout = false;
+  mesh.maskSource = field.maskSource || null;
+  const hasOptionMask = options.mask !== null && options.mask !== undefined;
+  const candidate = hasOptionMask ? suppliedMask(options.mask, cols, rows) : field.mask;
+  const manual = hasOptionMask || field.maskSource === 'png';
+  const cutoutRequested = options.cutout === false ? false : options.cutout === true || hasOptionMask;
+  if (
+    cutoutRequested &&
+    candidate &&
+    isReliableMask(candidate, cols, rows, { manual, allowBorder: field.allowBorder })
+  ) {
+    const cut = cutoutMesh(mesh, candidate, { manual, allowBorder: field.allowBorder });
+    if (cut !== mesh) {
+      cut.maskSource = hasOptionMask ? 'png' : field.maskSource || 'auto';
+      cut.maskReliable = true;
+      return cut;
+    }
+  }
+  /* Les normales du maillage complet subissent le même contrôle que celles du
+     maillage découpé : une facette corrigée par orientMesh ne conserve pas une
+     normale retournée. */
+  mesh.normals = recalculateNormals(mesh.vertices, mesh.indices, mesh.vcount, depth);
   const report = meshReport(mesh);
   mesh.open = report.open;
   mesh.flipped = report.flipped;
@@ -1262,23 +1835,19 @@ export function meshFromField(field, depth = DEPTH) {
 /* fichier OBJ : sommets colorés (v x y z r g b) + facettes triangles */
 export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } = {}) {
   const { vertices, colors, indices, cols, rows } = mesh;
-  const isSneaker = mesh.kind === 'sneaker';
-  const zDepth = isSneaker ? 1 : depth;
   const vcount = mesh.vcount || vertices.length / 3;
   const out = [
-    `# ${isSneaker ? 'Basket paramétrique' : 'Photo 3D'} — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)`,
+    '# Photo 3D — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)',
     '# sommets : couleur par sommet (r g b dans 0-1), facettes : triangles',
-    isSneaker
-      ? '# volume ferme, semelle plane, ouverture creuse et faces symmetriques'
-      : '# surface en relief, vue des deux cotes (pas de fond plat, pas de paroi)',
-    isSneaker ? `# maillage parametrique — ${vcount} sommets` : `# grille : ${cols} x ${rows} — ${vcount} sommets`,
+    '# objet ferme : face, dos et tranche ; aucun fond exporte',
+    `# grille : ${cols} x ${rows} — ${vcount} sommets`,
     ''
   ];
   const fmt = (n) => (Math.abs(n) < 1e-6 ? '0' : n.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
   for (let k = 0; k < vcount; k += 1) {
     out.push(
       `v ${fmt(vertices[k * 3] * scale)} ${fmt(vertices[k * 3 + 1] * scale)} ${fmt(
-        vertices[k * 3 + 2] * zDepth * scale
+        vertices[k * 3 + 2] * depth * scale
       )} ${(colors[k * 3] / 255).toFixed(3)} ${(colors[k * 3 + 1] / 255).toFixed(3)} ${(
         colors[k * 3 + 2] / 255
       ).toFixed(3)}`
@@ -1540,7 +2109,6 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   }
   if (!mesh || !width || !height) return out;
 
-  const zDepth = mesh.kind === 'sneaker' ? 1 : depth;
   const spread = mesh.thickness || 0;
   const zoff = mesh.zoff || 0;
   const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom, spread, zoff);
@@ -1583,7 +2151,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   for (let k = 0; k < n; k += 1) {
     const x = vertices[k * 3];
     const y = vertices[k * 3 + 1];
-    const z = vertices[k * 3 + 2] * zDepth;
+    const z = vertices[k * 3 + 2] * depth;
     const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
     const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
     const cz = mvp[2] * x + mvp[6] * y + mvp[10] * z + mvp[14];
