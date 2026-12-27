@@ -21,6 +21,7 @@ export default function Desktop() {
   const [entering, setEntering] = useState(true);
   const [snow, setSnow] = useState(null);
   const snowTimer = useRef(null);
+  const snowActive = useRef(false);
   const snowSeq = useRef(0);
   const { data: host } = useSystemInfo();
   const hidden = (os.prefs && os.prefs.hiddenWalls) || [];
@@ -41,13 +42,22 @@ export default function Desktop() {
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(snowTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(snowTimer.current);
+    snowActive.current = false;
+  }, []);
 
   const triggerSnow = (x) => {
+    /* Un nouveau contact pendant la rafale ne doit pas repousser son arrêt. */
+    if (snowActive.current) return;
+    snowActive.current = true;
     const id = ++snowSeq.current;
     setSnow({ id, x });
-    window.clearTimeout(snowTimer.current);
-    snowTimer.current = window.setTimeout(() => setSnow(null), 3600);
+    snowTimer.current = window.setTimeout(() => {
+      snowActive.current = false;
+      snowTimer.current = null;
+      setSnow(null);
+    }, 3600);
   };
 
   /* notification de session remplie avec les mesures réelles du serveur */
