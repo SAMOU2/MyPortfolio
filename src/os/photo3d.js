@@ -779,7 +779,7 @@ function flattenCutEdges(h, cols, rows, mask, reach = 3) {
    3. aucune inversion globale : la convention du recto est déjà celle du
       rasteriseur, on ne touche qu'aux incohérences locales.
    Renvoie le nombre de faces encore incohérentes (0 = volume clos et orienté). */
-function orientMesh(vertices, indices, vcount) {
+export function orientMesh(vertices, indices, vcount) {
   const faces = Math.floor(indices.length / 3);
   /* 1. soudure */
   const weld = new Map();
@@ -1262,19 +1262,23 @@ export function meshFromField(field, depth = DEPTH) {
 /* fichier OBJ : sommets colorés (v x y z r g b) + facettes triangles */
 export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } = {}) {
   const { vertices, colors, indices, cols, rows } = mesh;
+  const isSneaker = mesh.kind === 'sneaker';
+  const zDepth = isSneaker ? 1 : depth;
   const vcount = mesh.vcount || vertices.length / 3;
   const out = [
-    '# Photo 3D — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)',
+    `# ${isSneaker ? 'Basket paramétrique' : 'Photo 3D'} — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)`,
     '# sommets : couleur par sommet (r g b dans 0-1), facettes : triangles',
-    '# surface en relief, vue des deux cotes (pas de fond plat, pas de paroi)',
-    `# grille : ${cols} x ${rows} — ${vcount} sommets`,
+    isSneaker
+      ? '# volume ferme, semelle plane, ouverture creuse et faces symmetriques'
+      : '# surface en relief, vue des deux cotes (pas de fond plat, pas de paroi)',
+    isSneaker ? `# maillage parametrique — ${vcount} sommets` : `# grille : ${cols} x ${rows} — ${vcount} sommets`,
     ''
   ];
   const fmt = (n) => (Math.abs(n) < 1e-6 ? '0' : n.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
   for (let k = 0; k < vcount; k += 1) {
     out.push(
       `v ${fmt(vertices[k * 3] * scale)} ${fmt(vertices[k * 3 + 1] * scale)} ${fmt(
-        vertices[k * 3 + 2] * depth * scale
+        vertices[k * 3 + 2] * zDepth * scale
       )} ${(colors[k * 3] / 255).toFixed(3)} ${(colors[k * 3 + 1] / 255).toFixed(3)} ${(
         colors[k * 3 + 2] / 255
       ).toFixed(3)}`
@@ -1536,6 +1540,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   }
   if (!mesh || !width || !height) return out;
 
+  const zDepth = mesh.kind === 'sneaker' ? 1 : depth;
   const spread = mesh.thickness || 0;
   const zoff = mesh.zoff || 0;
   const { mvp, rot } = camera(width / height, yaw, pitch, mesh.ratio, zoom, spread, zoff);
@@ -1578,7 +1583,7 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
   for (let k = 0; k < n; k += 1) {
     const x = vertices[k * 3];
     const y = vertices[k * 3 + 1];
-    const z = vertices[k * 3 + 2] * depth;
+    const z = vertices[k * 3 + 2] * zDepth;
     const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
     const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
     const cz = mvp[2] * x + mvp[6] * y + mvp[10] * z + mvp[14];

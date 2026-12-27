@@ -22,6 +22,7 @@ import {
   MATERIAL,
   glslSurface
 } from '../src/os/photo3d.js';
+import { createSneakerMesh, SNEAKER_COLORS } from '../src/os/sneaker3d.js';
 import { depthInputSize, normalizeDepth, depthErrorMessage, progressGate, depthBudget, TIGHT_INPUT, MODEL_BYTES, MODEL_HUMAN } from '../src/os/depth.js';
 import { humanMediaSize } from '../src/os/media.js';
 import {
@@ -295,6 +296,65 @@ const setSelect = (el, value) => {
   setter.call(el, value);
   el.dispatchEvent(new window.Event('change', { bubbles: true }));
 };
+
+{
+  log('\n0b. Basket paramétrique (géométrie locale)');
+  const shoe = createSneakerMesh();
+  check(
+    shoe.kind === 'sneaker' && shoe.closed && shoe.open === 0 && shoe.flipped === 0,
+    'Basket 3D : volume fermé et orienté, sans arête ouverte'
+  );
+  check(
+    shoe.vcount > 1000 && shoe.indices.length % 3 === 0 && shoe.parts.length >= 18 &&
+      shoe.parts.every((p) => p.vertexCount > 0 && p.faceCount > 0) &&
+      !shoe.parts.some((p) => /background|shadow/.test(p.name)),
+    'Basket 3D : maillage complet, sans fond ni ombre exportés'
+  );
+  let minY = Infinity;
+  let belowBase = 0;
+  let bottomVertices = 0;
+  for (let k = 0; k < shoe.vcount; k += 1) {
+    const y = shoe.vertices[k * 3 + 1];
+    minY = Math.min(minY, y);
+    if (y < shoe.baseY - 1e-5) belowBase += 1;
+    if (Math.abs(y - shoe.baseY) < 1e-5) bottomVertices += 1;
+  }
+  check(
+    bottomVertices >= 64 && belowBase === 0 && Math.abs(minY - shoe.baseY) < 1e-5,
+    'Basket 3D : dessous de semelle plat, sans point sous le plan'
+  );
+  const colors = new Set();
+  for (let k = 0; k < shoe.vcount; k += 1) colors.add(`${shoe.colors[k * 3]},${shoe.colors[k * 3 + 1]},${shoe.colors[k * 3 + 2]}`);
+  check(
+    [SNEAKER_COLORS.upper, SNEAKER_COLORS.toe, SNEAKER_COLORS.stripe, SNEAKER_COLORS.midsole, SNEAKER_COLORS.outsole]
+      .every((c) => colors.has(c.join(','))),
+    'Basket 3D : bleu royal, turquoise, orange et semelles blanches/noires présents'
+  );
+  const stripes = shoe.parts.filter((p) => p.name.startsWith('stripe-'));
+  const leftStripes = stripes.filter((p) => p.name.startsWith('stripe-left-'));
+  const rightStripes = stripes.filter((p) => p.name.startsWith('stripe-right-'));
+  check(
+    leftStripes.length === 3 && rightStripes.length === 3 &&
+      leftStripes.every((p, i) => p.vertexCount === rightStripes[i].vertexCount && p.faceCount === rightStripes[i].faceCount),
+    'Basket 3D : bandes orange symétriques sur les deux faces'
+  );
+  check(
+    shoe.parts.some((p) => p.name === 'recessed-opening') && shoe.openingDepth >= 0.08,
+    'Basket 3D : ouverture réelle en renfoncement'
+  );
+  const shoeObj = objFromMesh(shoe, { depth: 0.12 });
+  const objVertices = shoeObj.split('\n').filter((l) => l.startsWith('v '));
+  let nonzeroZ = 0;
+  while (nonzeroZ < shoe.vcount && Math.abs(shoe.vertices[nonzeroZ * 3 + 2]) < 0.1) nonzeroZ += 1;
+  const objZ = nonzeroZ < objVertices.length ? Number(objVertices[nonzeroZ].split(' ')[3]) : NaN;
+  check(
+    objVertices.length === shoe.vcount &&
+      (shoeObj.match(/^f /gm) || []).length === shoe.indices.length / 3 &&
+      !/NaN|Infinity/.test(shoeObj) &&
+      Math.abs(objZ - shoe.vertices[nonzeroZ * 3 + 2] * 240) < 0.02,
+    'Basket 3D : OBJ fermé et proportions de profondeur conservées'
+  );
+}
 
 /* Le serveur Express est un vrai processus Node : on le démarre pour vérifier
    qu'il s'importe et répond (un export manquant dans data.js casse tout ici). */
