@@ -3415,7 +3415,11 @@ html {
 .cert-del-bundled .ico { width: 13px; height: 13px; }
 
 /* ---------------------------------------------------------------- PHOTO 3D */
-.p3d { position: relative; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 12px; }
+.p3d {
+  position: relative; display: flex; flex-direction: column; gap: 10px;
+  height: 100%; min-height: 0; padding: 12px;
+  overflow-y: auto; overscroll-behavior: contain;
+}
 /* la scène : les deux canevas (carte graphique et repli) sont superposés */
 .p3d-stage {
   position: relative; flex: 1 1 auto; min-height: 180px; border-radius: 10px;
@@ -3486,9 +3490,6 @@ html {
 }
 .p3d-dl { margin-left: auto; }
 .p3d-note { margin: 0; font-size: 10px; color: #7f939b; }
-.p3d-mode { color: #9db2ba; }
-.p3d-cutout.on { border-color: var(--accent); color: var(--accent); }
-.p3d-mask .ico { width: 14px; height: 14px; flex: none; }
 .p3d-src-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .p3d-src { width: 34px; height: 26px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.16); }
 .p3d-arrow { color: #6f8891; font-size: 12px; }

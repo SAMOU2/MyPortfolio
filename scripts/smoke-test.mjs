@@ -14,9 +14,6 @@ import {
   renderRelief,
   camera,
   studioColor,
-  silhouetteMask,
-  resampleMask,
-  isReliableMask,
   meshReport,
   STICKER_T,
   STICKER_DOME,
@@ -1747,7 +1744,7 @@ try {
       'Photo 3D : face et dos ont la même empreinte (aucune paroi fantôme, aucune ailette)'
     );
     check(zMin < 0 && zMax > 0, 'Photo 3D : la face garde le relief de la photo');
-    /* relief lissé, normalisé, et bords aplatis (silhouette nette) */
+    /* relief lissé, normalisé, et bords rectangulaires aplatis */
     const big = 24;
     const bigData = new Uint8ClampedArray(big * big * 4);
     for (let i = 0; i < big * big; i += 1) {
@@ -1803,8 +1800,7 @@ try {
         cols: 8,
         rows: 8,
         h: new Float32Array(64).fill(0.8),
-        c: new Uint8ClampedArray(8 * 8 * 3).fill(120),
-        mask: null
+        c: new Uint8ClampedArray(8 * 8 * 3).fill(120)
       };
       pit.h[3 * 8 + 3] = 0.1;
       const pitMesh = meshFromField(pit);
@@ -1931,7 +1927,8 @@ try {
         'Photo 3D : la profondeur du modèle remplace la clarté (distance réelle)'
       );
     }
-    /* silhouette : un fond uniforme se découpe, un dégradé ne triche pas */
+    /* La photo entière est conservée : même un sujet net ne déclenche
+       aucune détection ni suppression de cellules. */
     const sN = 16;
     const sData = new Uint8ClampedArray(sN * sN * 4);
     for (let j = 0; j < sN; j += 1) {
@@ -1945,25 +1942,16 @@ try {
       }
     }
     const sField = heightField({ data: sData, width: sN, height: sN }, sN);
-    let sFg = 0;
-    if (sField.mask) for (let k = 0; k < sN * sN; k += 1) if (sField.mask[k]) sFg += 1;
+    const sMesh = meshFromField(sField);
+    const rimEdges = 4 * (sN - 1);
+    const fullVertices = 2 * sN * sN + rimEdges * 4;
     check(
-      !!sField.mask && sFg > sN * sN * 0.15 && sFg < sN * sN * 0.6,
-      'Photo 3D : silhouette découpée (le disque sombre sort du fond gris)'
+      !('mask' in sField) &&
+        sField.h.length === sN * sN &&
+        sMesh.vcount === fullVertices &&
+        !('cutout' in sMesh),
+      'Photo 3D : la photo entière est conservée, sans masque ni découpe'
     );
-    const gData = new Uint8ClampedArray(sN * sN * 4);
-    for (let j = 0; j < sN; j += 1) {
-      for (let i = 0; i < sN; i += 1) {
-        const k = (j * sN + i) * 4;
-        const v = Math.round((i * 200) / 15);
-        gData[k] = v;
-        gData[k + 1] = v;
-        gData[k + 2] = v;
-        gData[k + 3] = 255;
-      }
-    }
-    const gField = heightField({ data: gData, width: sN, height: sN }, sN);
-    check(gField.mask === null, 'Photo 3D : sans silhouette nette, la plaque reste complète');
     /* photo terne : le relief doit rester lisible (sinon « pas de 3D ») */
     const lcN = 64;
     const lcData = new Uint8ClampedArray(lcN * lcN * 4);
@@ -1977,132 +1965,12 @@ try {
     const lcField = heightField({ data: lcData, width: lcN, height: lcN }, 32);
     const lcAmp = Math.max(...lcField.h) - Math.min(...lcField.h);
     check(lcAmp > 0.4, 'Photo 3D : même une photo terne devient un relief lisible (pas de « 3D » absente)');
+    const wholeObj = objFromMesh(sMesh);
     check(
-      silhouetteMask(4, 4, new Uint8Array(4 * 4 * 3)) === null,
-      'Photo 3D : découpe refusée quand tout se ressemble (plaque complète)'
+      wholeObj.split('\n').filter((line) => line.startsWith('v ')).length === fullVertices &&
+        !/NaN|Infinity/.test(wholeObj),
+      'Photo 3D : l’OBJ conserve toute la photo, couleurs comprises'
     );
-    /* Objets génériques : aucune forme ou aucun modèle prédéfini n'est requis.
-       Ces cas vérifient le maillage, les normales, le rendu et l'OBJ, pas seulement
-       la présence d'un drapeau `cutout`. */
-    {
-      const n = 32;
-      const makeImage = (inside, transparent = false, noisy = false) => {
-        const pixels = new Uint8ClampedArray(n * n * 4);
-        for (let y = 0; y < n; y += 1) {
-          for (let x = 0; x < n; x += 1) {
-            const k = (y * n + x) * 4;
-            const on = inside(x, y);
-            const v = noisy && !on ? (x * 37 + y * 61) % 255 : 220;
-            pixels[k] = on ? 30 : v;
-            pixels[k + 1] = on ? 80 : v;
-            pixels[k + 2] = on ? 160 : v;
-            pixels[k + 3] = transparent && !on ? 0 : 255;
-          }
-        }
-        return { data: pixels, width: n, height: n };
-      };
-      const makeMask = (inside, alpha = false) => {
-        const pixels = new Uint8ClampedArray(n * n * 4);
-        for (let y = 0; y < n; y += 1) {
-          for (let x = 0; x < n; x += 1) {
-            const k = (y * n + x) * 4;
-            const on = inside(x, y);
-            pixels[k] = pixels[k + 1] = pixels[k + 2] = on ? 255 : 0;
-            pixels[k + 3] = alpha ? (on ? 255 : 0) : 255;
-          }
-        }
-        return { data: pixels, width: n, height: n };
-      };
-      const shapes = [
-        ['disque', (x, y) => Math.hypot(x - 15.5, y - 15.5) < 10],
-        ['carré', (x, y) => x >= 7 && x <= 24 && y >= 7 && y <= 24],
-        ['irrégulier', (x, y) => Math.hypot(x - 15.5, y - 15.5) < 10 || (x > 20 && x < 27 && y > 8 && y < 15)],
-        ['anneau', (x, y) => {
-          const d = Math.hypot(x - 15.5, y - 15.5);
-          return d < 11 && d > 6;
-        }]
-      ];
-      let genericOK = true;
-      let genericDetail = '';
-      for (const [label, inside] of shapes) {
-        const image = makeImage(inside);
-        const field = heightField(image, n, n * n);
-        const cut = meshFromField(field, 0.12, { cutout: true });
-        const full = meshFromField(field, 0.12, { cutout: false });
-        const report = meshReport(cut);
-        const obj = objFromMesh(cut);
-        const objVertices = obj.split('\n').filter((line) => line.startsWith('v ')).length;
-        const objFaces = obj.split('\n').filter((line) => line.startsWith('f ')).length;
-        const rendered = renderRelief(cut, image, 48, 48, { yaw: 0.35, pitch: -0.1, depth: 0.12 });
-        let normalsOK = true;
-        for (let t = 0; t < cut.indices.length; t += 3) {
-          const ids = [cut.indices[t], cut.indices[t + 1], cut.indices[t + 2]];
-          const p = ids.map((i) => [cut.vertices[i * 3], cut.vertices[i * 3 + 1], cut.vertices[i * 3 + 2] * 0.12]);
-          const [a, b, c] = p;
-          const u = b.map((value, i) => value - a[i]);
-          const v = c.map((value, i) => value - a[i]);
-          const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-          const normal = ids.map((i) => [cut.normals[i * 3], cut.normals[i * 3 + 1], cut.normals[i * 3 + 2]]);
-          const avg = normal.reduce((sum, value) => sum.map((component, i) => component + value[i]), [0, 0, 0]);
-          if (cross[0] * avg[0] + cross[1] * avg[1] + cross[2] * avg[2] < -1e-8) normalsOK = false;
-        }
-        const valid = cut.cutout === true && report.open === 0 && report.flipped === 0 &&
-          cut.vcount < full.vcount && normalsOK && objVertices === cut.vcount &&
-          objFaces === cut.indices.length / 3 && !/NaN|Infinity/.test(obj) && rendered.length === 48 * 48 * 4;
-        if (!valid) {
-          genericOK = false;
-          genericDetail += ` ${label}`;
-        }
-      }
-      check(genericOK, 'Photo 3D : objets génériques fermés, orientés, rendus et exportés' + genericDetail);
-
-      const transparentImage = makeImage((x, y) => x >= 5 && x <= 26 && y >= 5 && y <= 26, true);
-      const transparentField = heightField(transparentImage, n, n * n);
-      const transparentMesh = meshFromField(transparentField, 0.12, { cutout: true });
-      check(
-        transparentField.maskSource === 'auto' && transparentMesh.cutout && meshReport(transparentMesh).open === 0,
-        'Photo 3D : la transparence PNG définit une silhouette fiable, même sans couleur de fond uniforme'
-      );
-
-      const complexInside = (x, y) => x >= 5 && x <= 26 && y >= 6 && y <= 25;
-      const complexImage = makeImage(complexInside, false, true);
-      const complexMaskImage = makeMask(complexInside);
-      /* L'import navigateur stocke une ImageData dans un objet { data, ... } :
-         ce test couvre exactement cette forme, pas seulement un tableau brut. */
-      const complexMask = { data: complexMaskImage, width: n, height: n };
-      const complexField = heightField(complexImage, n, n * n, null, complexMask);
-      const complexMesh = meshFromField(complexField, 0.12, { cutout: true });
-      const resampled = resampleMask(complexMask, n, n, 16, 16);
-      check(
-        complexField.maskSource === 'png' && complexMesh.cutout && meshReport(complexMesh).open === 0 &&
-          resampled.length === 16 * 16 && isReliableMask(resampled, 16, 16, true),
-        'Photo 3D : masque PNG local sur un fond complexe et rééchantillonnage'
-      );
-
-      const twoInside = (x, y) => Math.hypot(x - 9, y - 15.5) < 5 || Math.hypot(x - 23, y - 15.5) < 5;
-      const twoField = heightField(makeImage(twoInside), n, n * n, null, makeMask(twoInside, true));
-      const twoMesh = meshFromField(twoField, 0.12, { cutout: true });
-      check(
-        twoField.maskSource === 'png' && twoMesh.cutout && meshReport(twoMesh).open === 0 && meshReport(twoMesh).flipped === 0,
-        'Photo 3D : plusieurs objets peuvent partager un même masque local'
-      );
-
-      const autoImage = makeImage(shapes[0][1]);
-      const autoField = heightField(autoImage, n, n * n);
-      const autoFull = meshFromField(autoField, 0.12, { cutout: false });
-      let fallbackOK = true;
-      for (const badMask of [new Uint8Array(n * n).fill(1), new Uint8Array(n * n), new Uint8Array(2)]) {
-        const field = heightField(autoImage, n, n * n, null, badMask);
-        const mesh = meshFromField(field, 0.12, { cutout: true });
-        if (field.mask || mesh.cutout || mesh.vcount !== autoFull.vcount) fallbackOK = false;
-      }
-      const wholeField = heightField(autoImage, n, n * n, null, false);
-      const wholeMesh = meshFromField(wholeField, 0.12, { cutout: false });
-      check(
-        fallbackOK && !wholeField.mask && !wholeMesh.cutout && wholeMesh.vcount === autoFull.vcount,
-        'Photo 3D : masque invalide ou mode photo entière conserve toujours le repli complet'
-      );
-    }
     /* sans ce tampon lié, drawElements ne dessine rien (écran noir) */
     check(
       /idxBuf,\s*\n\s*count:/.test(p3dSrc) && /bindBuffer\(gl\.ELEMENT_ARRAY_BUFFER, buffers\.idxBuf\)/.test(p3dSrc),
@@ -2131,10 +1999,10 @@ try {
     /* aucun trou interne : un triangle vu en coupe ne doit pas laisser
        passer le fond (aiguilles noires sur le repli logiciel) */
     {
-      const diskMesh = meshFromField(sField);
+      const wholeMesh = meshFromField(sField);
       const RW = 240;
       const RH = 240;
-      const holePx = renderRelief(diskMesh, { data: sData, width: sN, height: sN }, RW, RH, {
+      const holePx = renderRelief(wholeMesh, { data: sData, width: sN, height: sN }, RW, RH, {
         yaw: 0.7,
         pitch: -0.16,
         depth: 0.32,
@@ -2165,7 +2033,7 @@ try {
     }
     /* ---------------- MATIÈRE : tranche, dos, lumière ----------------
        Trois défauts trahissaient l'artisanat : la tranche portait de la photo
-       étirée (une découpe réelle est d'une couleur unie), le dos portait la
+       étirée (une tranche réelle est d'une couleur unie), le dos portait la
        photo clonée (un dos réel est teinté), et la lumière était plate.
        Contrôlé ici des DEUX côtés : le shader et le rendu logiciel doivent
        sortir de la même table MATERIAL. */
@@ -2241,11 +2109,11 @@ try {
            les sommets de tranche commencent après la face ET le dos */
           mmesh.ao[2 * mcr] > mmesh.ao[2 * mcr + 2] &&
           cspread < 120,
-        'Photo 3D : la couleur de découpe est neutre et la tranche s’assombrit vers son fond'
+        'Photo 3D : la couleur de la tranche est neutre et la tranche s’assombrit vers son fond'
       );
 
       /* mesure comportementale : sur les pixels que la matière change, la chroma
-         doit baisser — c'est exactement ce qui distinguait une découpe teintée
+         doit baisser — c'est exactement ce qui distinguait une tranche teintée
          d'une photo étirée, sans rien supposer de la géométrie */
       const RW2 = 300;
       const RH2 = 220;
