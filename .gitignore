@@ -7,3 +7,9 @@ server/data/certifications.json
 npm-debug.log*
 
 server/uploads/
+
+# Entraînement Python local : environnement, caches et checkpoints ne sont pas livrés.
+.venv/
+__pycache__/
+*.py[cod]
+runs/
