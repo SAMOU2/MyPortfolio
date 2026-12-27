@@ -725,17 +725,6 @@ EN['Photo convertie en 3D'] = 'Photo converted to 3D';
 EN['Faites glisser pour tourner le relief.'] = 'Drag to rotate the relief.';
 EN['Choisissez une image (PNG, JPEG, WebP).'] = 'Choose an image (PNG, JPEG, WebP).';
 EN['Cette image ne peut pas être lue.'] = 'This image cannot be read.';
-EN['Découper le sujet'] = 'Cut out the subject';
-EN['Photo entière'] = 'Whole photo';
-EN['Sujet découpé'] = 'Subject cut out';
-EN['Masque PNG'] = 'PNG mask';
-EN['Masque PNG appliqué : blanc ou opaque = sujet.'] = 'PNG mask applied: white or opaque = subject.';
-EN['Masque PNG invalide ou vide — photo entière conservée.'] = 'Invalid or empty PNG mask — the whole photo is kept.';
-EN['Choisissez un masque PNG.'] = 'Choose a PNG mask.';
-EN['Le masque doit avoir les mêmes proportions que la photo.'] = 'The mask must have the same aspect ratio as the photo.';
-EN['La photo a changé ; choisissez à nouveau le masque.'] = 'The photo has changed; choose the mask again.';
-EN['Découper le sujet quand un masque fiable existe, ou conserver la photo entière.'] = 'Cut out the subject when a reliable mask exists, or keep the whole photo.';
-EN['Masque PNG local : blanc ou opaque = sujet, noir ou transparent = fond.'] = 'Local PNG mask: white or opaque = subject, black or transparent = background.';
 /* profondeur estimée localement (Photo 3D) */
 EN['Profondeur IA'] = 'AI depth';
 EN['Profondeur IA activée'] = 'AI depth enabled';
