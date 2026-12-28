@@ -1792,13 +1792,14 @@ try {
         !/ctx\.fillStyle/.test(p3dSrc),
       'Photo 3D : rendu économe (texture ≤ 1024 px, rien à recalculer à l’arrêt)'
     );
-    /* l'objet est un volume fermé : deux fois plus de géométrie. Le rendu
-       logiciel de secours garde donc sa propre grille, plus légère, pour rester
-       sous les 60 ms par image mesurés */
+    /* La photo entière garde sa grille CPU allégée. Pour un cutout, le repli
+       réutilise au contraire le maillage fin déjà calculé : les contours fins
+       des jambes et des mains ne sont pas dégradés par une seconde grille. */
     check(
       /export const CPU_GRID = 96/.test(fs.readFileSync('src/os/photo3d.js', 'utf8')) &&
+        /fineMesh\.isCutout\s*\?\s*fineMesh/.test(p3dSrc) &&
         /Math\.min\(CPU_GRID, cols\), CPU_GRID \* CPU_GRID/.test(p3dSrc),
-      'Photo 3D : rendu logiciel borné (grille de secours 96, budget 60 ms tenu)'
+      'Photo 3D : repli CPU léger pour la photo entière et contour fin pour le cutout'
     );
     check(
       mesh.uvs.length === (mesh.vertices.length / 3) * 2 &&
@@ -1983,6 +1984,46 @@ try {
           cutReport.flipped === 0,
         'Photo 3D : le détourage IA produit une silhouette fermée et un repli sûr'
       );
+      const cutObj = objFromMesh(cutMesh);
+      let cutMinX = Infinity;
+      let cutMaxX = -Infinity;
+      let cutMinY = Infinity;
+      let cutMaxY = -Infinity;
+      for (let k = 0; k < cutMesh.vcount; k += 1) {
+        cutMinX = Math.min(cutMinX, cutMesh.vertices[k * 3]);
+        cutMaxX = Math.max(cutMaxX, cutMesh.vertices[k * 3]);
+        cutMinY = Math.min(cutMinY, cutMesh.vertices[k * 3 + 1]);
+        cutMaxY = Math.max(cutMaxY, cutMesh.vertices[k * 3 + 1]);
+      }
+      const cutWidth = cutMaxX - cutMinX;
+      check(
+        cutMesh.closed &&
+          !/NaN|Infinity/.test(cutObj) &&
+          cutMesh.uvs.every((value) => value >= 0 && value <= 1) &&
+          Math.abs((cutMinX + cutMaxX) / 2) < 1e-5 &&
+          Math.abs(cutWidth - 1) < 1e-4 &&
+          Math.abs(cutMesh.ratio - (cutMaxY - cutMinY) / cutWidth) < 1e-4,
+        'Photo 3D : cutout centré, UV bornés, cadrage XY cohérent et OBJ valide'
+      );
+      /* Un trou de segmentation d'un pixel ne doit pas devenir une fente dans
+         le volume. Une vraie ouverture plus grande reste, elle, intacte. */
+      const microN = 8 * 8;
+      const microBase = {
+        cols: 8,
+        rows: 8,
+        h: new Float32Array(microN).fill(0.5),
+        c: new Uint8ClampedArray(microN * 3).fill(120)
+      };
+      const microMask = new Uint8Array(microN).fill(1);
+      microMask[3 * 8 + 3] = 0;
+      const microMesh = meshFromField({ ...microBase, cutout: microMask });
+      const filledMesh = meshFromField({ ...microBase, cutout: new Uint8Array(microN).fill(1) });
+      check(
+        microMesh.closed &&
+          microMesh.vcount === filledMesh.vcount &&
+          microMesh.indices.length === filledMesh.indices.length,
+        'Photo 3D : les micro-trous du masque sont refermés sans changer le volume'
+      );
     }
     /* La photo entière est conservée : même un sujet net ne déclenche
        aucune détection ni suppression de cellules. */
@@ -2008,6 +2049,16 @@ try {
         sMesh.vcount === fullVertices &&
         !('cutout' in sMesh),
       'Photo 3D : la photo entière est conservée, sans masque ni découpe'
+    );
+    const emptyMaskMesh = meshFromField({ ...sField, cutout: new Uint8Array(sN * sN) });
+    const emptyMaskSame = ['vertices', 'uvs', 'normals', 'mat', 'indices', 'colors', 'ao'].every((key) => {
+      const a = sMesh[key];
+      const b = emptyMaskMesh[key];
+      return a.length === b.length && a.every((value, index) => value === b[index]);
+    });
+    check(
+      emptyMaskSame && !emptyMaskMesh.isCutout && emptyMaskMesh.closed,
+      'Photo 3D : un masque vide retombe sur la photo entière intacte'
     );
     /* photo terne : le relief doit rester lisible (sinon « pas de 3D ») */
     const lcN = 64;
