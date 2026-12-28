@@ -1,5 +1,5 @@
 /* Profondeur estimée localement — Depth Anything V2 Small (Vision Transformer,
-   export ONNX quantifié int8, 27 Mo, licence Apache-2.0 : public/models/NOTICE.md).
+   export ONNX quantifié int8, 28 Mo, licence Apache-2.0 : public/models/NOTICE.md).
 
    Tout se passe sur la machine : le modèle est téléchargé une seule fois depuis
    notre propre site, puis l'image est analysée par onnxruntime-web (wasm).
@@ -29,13 +29,13 @@ export function configureDepth(opts = {}) {
 /* le modèle est servi par le site lui-même (jamais un CDN : l'app reste autonome) */
 export const MODEL_URL = () => overrides.modelUrl || `${base()}models/depth-vits-q8.onnx`;
 
-/* Taille réelle du fichier servi : 27 258 801 octets, soit 26,0 Mio (le binaire
-   est dans public/models/). Le commentaire ci-dessus dit « 27 Mo » au sens
-   décimal — l'affichage, lui, divisera par 1 048 576 et lira « 26,0 Mio ». On
+/* Taille réelle du fichier servi : 27 764 667 octets, soit 26,5 Mio (le binaire
+   est dans public/models/). Le commentaire ci-dessus dit « 28 Mo » au sens
+   décimal — l'affichage, lui, divisera par 1 048 576 et lira « 26,5 Mio ». On
    n'appelle pas humanMediaSize ici (media.js tire tout un magasin de fichiers
    derrière lui) : la formule est reproduite à l'identique, et un contrôle de la
    suite de fumée vérifie que les deux ne divergent pas. */
-export const MODEL_BYTES = 27258801;
+export const MODEL_BYTES = 27764667;
 export const MODEL_HUMAN = (MODEL_BYTES / 1048576).toFixed(1).replace('.', ',') + ' Mio';
 
 /* Un téléphone n'a ni la mémoire ni le souffle d'un poste de travail. Le modèle
@@ -96,7 +96,7 @@ export function browserBudget() {
 }
 
 /* Regroupateur d'avancement. Le téléchargement du modèle signale chaque morceau
-   reçu : pour 27 Mo, le navigateur peut en livrer plusieurs milliers. Propager
+   reçu : pour 28 Mo, le navigateur peut en livrer plusieurs milliers. Propager
    chacun dans l'état de l'interface, c'est un tapis de re-rendus — sur un
    téléphone, la page décroche et l'affichage se déchire.
 
@@ -230,7 +230,7 @@ async function getOrt() {
   return ortPromise;
 }
 
-/* télécharge le modèle en signalant l'avancement (27 Mo, une fois, puis la réponse
+/* télécharge le modèle en signalant l'avancement (28 Mo, une fois, puis la réponse
    vient du cache HTTP) */
 async function fetchModel(onProgress) {
   const res = await fetch(MODEL_URL(), { cache: 'force-cache' });

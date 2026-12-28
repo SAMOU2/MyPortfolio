@@ -208,7 +208,7 @@ export default function Photo3D({ win }) {
   const [aiBytes, setAiBytes] = useState(0); // ou, à défaut, les octets réellement reçus
   const [aiError, setAiError] = useState('');
   const rawRef = useRef(null); // ImageData de la photo importée
-  /* L'avancement du téléchargement arrive par blocs : pour 27 Mo, le navigateur
+  /* L'avancement du téléchargement arrive par blocs : pour 28 Mo, le navigateur
      peut liviter plusieurs milliers de morceaux, donc appeler trois setState par
      morceau. Sur un téléphone, la page ne suit plus et l'affichage se déchire.
      Le CHANGEMENT d'état passe immédiatement (file → modèle → préparation →
@@ -268,7 +268,7 @@ export default function Photo3D({ win }) {
     }
 
     /* Contexte WebGL perdu : c'est ce qui se passe sur un téléphone quand la
-       mémoire se tend — le modèle de profondeur pèse 27 Mo et son arena de
+       mémoire se tend — le modèle de profondeur pèse 28 Mo et son arena de
        calcul davantage. Android Chrome reprend le contexte des pages sous
        pression ; sans écouteur, l'application continue de commander un contexte
        mort : le canevas rend des lignes arrachées, l'interface « bogue », et la
