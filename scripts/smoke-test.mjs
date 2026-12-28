@@ -2344,7 +2344,7 @@ try {
       );
 
       /* la taille annoncée doit être celle du fichier livré : l'affichage divise
-         par 1 048 576, les commentaires disent « 27 Mo » au sens décimal */
+         par 1 048 576, les commentaires disent « 28 Mo » au sens décimal */
       const onDisk = fs.statSync('public/models/depth-vits-q8.onnx').size;
       check(
         onDisk === MODEL_BYTES && MODEL_HUMAN === humanMediaSize(MODEL_BYTES),
