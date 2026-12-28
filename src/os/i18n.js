@@ -746,6 +746,8 @@ EN['Le relief suit de nouveau la clarté de la photo.'] =
   'The relief follows the photo brightness again.';
 EN['Le relief suit la distance réelle, estimée par le modèle sur votre appareil.'] =
   'The relief follows real distances, estimated by the model on your device.';
+EN['Sujet détouré par la carte IA ; la photo d’origine reste dans la miniature.'] =
+  'Subject cut out using the AI depth map; the original photo remains in the thumbnail.';
 EN['Téléchargement du modèle impossible — vérifiez la connexion.'] =
   'The model could not be downloaded — check your connection.';
 EN['Le moteur de calcul n’a pas pu démarrer sur ce navigateur.'] =

@@ -48,7 +48,9 @@ export const MATERIAL = {
   backTint: [0.86, 0.84, 0.8],
   backShade: 0.9,
   /* tranche : blanc cassé du bord, rapporté au bord réel de la photo */
-  cutMix: 0.6
+  cutMix: 0.6,
+  /* Un cutout IA a un dos et une tranche mats, pas une seconde photo grise. */
+  cutTint: [0.36, 0.33, 0.3]
 };
 
 /* Le bloc de calcul GLSL, écrit depuis MATERIAL — pas recopié à la main.
@@ -131,6 +133,546 @@ export function resampleMap(map, sw, sh, cols, rows) {
   return out;
 }
 
+/* --------------------------------------------------------------------------
+   Détourage guidé par la profondeur
+   La profondeur seule ne suffit pas : sur une plage, le sol est parfois plus
+   proche que le ciel et Otsu le prend pour le sujet. On utilise donc la carte
+   IA pour semer le sujet, puis les couleurs locales pour distinguer le sujet
+   du fond. C'est un traitement local, sans modèle supplémentaire ni envoi.
+   -------------------------------------------------------------------------- */
+function depthOtsu(values, n) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < n; i += 1) {
+    const v = Number.isFinite(values[i]) ? values[i] : 0;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  const range = max - min;
+  if (!(range > 1e-6)) return null;
+  const bins = 64;
+  const histogram = new Uint32Array(bins);
+  for (let i = 0; i < n; i += 1) {
+    const v = Number.isFinite(values[i]) ? values[i] : 0;
+    histogram[Math.min(bins - 1, Math.floor(((v - min) / range) * bins))] += 1;
+  }
+  let sum = 0;
+  for (let i = 0; i < bins; i += 1) sum += histogram[i] * (i + 0.5);
+  let backgroundWeight = 0;
+  let backgroundSum = 0;
+  let bestVariance = -1;
+  let bestBin = 0;
+  for (let i = 0; i < bins; i += 1) {
+    backgroundWeight += histogram[i];
+    backgroundSum += histogram[i] * (i + 0.5);
+    if (!backgroundWeight) continue;
+    const foregroundWeight = n - backgroundWeight;
+    if (!foregroundWeight) break;
+    const backgroundMean = backgroundSum / backgroundWeight;
+    const foregroundMean = (sum - backgroundSum) / foregroundWeight;
+    const variance = backgroundWeight * foregroundWeight * (backgroundMean - foregroundMean) ** 2;
+    if (variance > bestVariance) {
+      bestVariance = variance;
+      bestBin = i;
+    }
+  }
+  return { min, max, range, threshold: min + ((bestBin + 0.5) / bins) * range };
+}
+
+function randomGenerator(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6d2b79f5;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* Modèles de couleur diagonaux (quatre gaussiens au maximum). Le échantillonnage
+   borné garde le calcul léger même sur une grille de 256 × 256. */
+function fitColorModels(seed, colors, n) {
+  const ids = [];
+  for (let k = 0; k < n; k += 1) if (seed[k]) ids.push(k);
+  if (!ids.length) return null;
+  const maxSamples = 6000;
+  const step = Math.max(1, ids.length / maxSamples);
+  const samples = [];
+  for (let i = 0; i < ids.length && samples.length < maxSamples; i += step) {
+    samples.push(ids[Math.min(ids.length - 1, Math.floor(i))]);
+  }
+  const count = samples.length;
+  const k = Math.min(4, count);
+  const rng = randomGenerator(0x51f15e);
+  const centers = new Float64Array(k * 3);
+  const chosen = new Set();
+  while (chosen.size < k) chosen.add(Math.floor(rng() * count));
+  let ci = 0;
+  for (const index of chosen) {
+    const p = samples[index] * 3;
+    centers[ci * 3] = colors[p];
+    centers[ci * 3 + 1] = colors[p + 1];
+    centers[ci * 3 + 2] = colors[p + 2];
+    ci += 1;
+  }
+  const assignment = new Uint8Array(count);
+  for (let pass = 0; pass < 24; pass += 1) {
+    const sums = new Float64Array(k * 3);
+    const counts = new Uint32Array(k);
+    for (let s = 0; s < count; s += 1) {
+      const p = samples[s] * 3;
+      let best = 0;
+      let bestDistance = Infinity;
+      for (let j = 0; j < k; j += 1) {
+        const dr = colors[p] - centers[j * 3];
+        const dg = colors[p + 1] - centers[j * 3 + 1];
+        const db = colors[p + 2] - centers[j * 3 + 2];
+        const distance = dr * dr + dg * dg + db * db;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = j;
+        }
+      }
+      assignment[s] = best;
+      counts[best] += 1;
+      sums[best * 3] += colors[p];
+      sums[best * 3 + 1] += colors[p + 1];
+      sums[best * 3 + 2] += colors[p + 2];
+    }
+    let movement = 0;
+    for (let j = 0; j < k; j += 1) {
+      if (!counts[j]) continue;
+      for (let c = 0; c < 3; c += 1) {
+        const next = sums[j * 3 + c] / counts[j];
+        movement = Math.max(movement, Math.abs(next - centers[j * 3 + c]));
+        centers[j * 3 + c] = next;
+      }
+    }
+    if (movement < 0.25) break;
+  }
+  const models = [];
+  for (let j = 0; j < k; j += 1) {
+    const members = [];
+    for (let s = 0; s < count; s += 1) if (assignment[s] === j) members.push(samples[s]);
+    if (!members.length) continue;
+    const mean = [0, 0, 0];
+    const variance = [0, 0, 0];
+    for (const index of members) {
+      const p = index * 3;
+      mean[0] += colors[p];
+      mean[1] += colors[p + 1];
+      mean[2] += colors[p + 2];
+    }
+    for (let c = 0; c < 3; c += 1) mean[c] /= members.length;
+    for (const index of members) {
+      const p = index * 3;
+      for (let c = 0; c < 3; c += 1) {
+        const d = colors[p + c] - mean[c];
+        variance[c] += d * d;
+      }
+    }
+    for (let c = 0; c < 3; c += 1) variance[c] = variance[c] / members.length + 9;
+    models.push({ mean, variance, weight: Math.max(1, members.length) });
+  }
+  return models.length ? models : null;
+}
+
+function colorLikelihood(colors, models, n) {
+  const out = new Float32Array(n);
+  const scores = new Float64Array(models.length);
+  for (let k = 0; k < n; k += 1) {
+    const p = k * 3;
+    let maximum = -Infinity;
+    for (let j = 0; j < models.length; j += 1) {
+      const model = models[j];
+      let distance = 0;
+      let logVariance = 0;
+      for (let c = 0; c < 3; c += 1) {
+        const d = colors[p + c] - model.mean[c];
+        distance += (d * d) / model.variance[c];
+        logVariance += Math.log(model.variance[c]);
+      }
+      const score = -0.5 * (distance + logVariance) + Math.log(model.weight);
+      scores[j] = score;
+      if (score > maximum) maximum = score;
+    }
+    let sum = 0;
+    for (let j = 0; j < models.length; j += 1) sum += Math.exp(scores[j] - maximum);
+    out[k] = maximum + Math.log(sum);
+  }
+  return out;
+}
+
+function depthStatistics(values, seed, n) {
+  let count = 0;
+  let sum = 0;
+  let sum2 = 0;
+  for (let k = 0; k < n; k += 1) {
+    if (!seed[k]) continue;
+    const v = values[k];
+    count += 1;
+    sum += v;
+    sum2 += v * v;
+  }
+  if (count < 2) return null;
+  const mean = sum / count;
+  return { mean, variance: Math.max(0.0025, sum2 / count - mean * mean) };
+}
+
+function cleanCutoutComponents(labels, cols, rows, groundStart) {
+  const n = cols * rows;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const components = [];
+  let largest = -1;
+  let largestSize = 0;
+  for (let start = 0; start < n; start += 1) {
+    if (!labels[start] || seen[start]) continue;
+    let head = 0;
+    let tail = 0;
+    stack[tail++] = start;
+    seen[start] = 1;
+    const part = [];
+    while (head < tail) {
+      const k = stack[head++];
+      part.push(k);
+      const x = k % cols;
+      const y = Math.floor(k / cols);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (!dx && !dy) continue;
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || xx >= cols || yy < 0 || yy >= rows) continue;
+          const q = yy * cols + xx;
+          if (labels[q] && !seen[q]) {
+            seen[q] = 1;
+            stack[tail++] = q;
+          }
+        }
+      }
+    }
+    const id = components.length;
+    components.push(part);
+    if (part.length > largestSize) {
+      largestSize = part.length;
+      largest = id;
+    }
+  }
+  const mask = new Uint8Array(n);
+  const small = Math.max(2, Math.floor(n * 0.0005));
+  for (let id = 0; id < components.length; id += 1) {
+    const part = components[id];
+    const keep = id === largest || part.length >= small || (groundStart < rows && part.some((k) => Math.floor(k / cols) >= groundStart));
+    if (keep) for (const k of part) mask[k] = 1;
+  }
+  return mask;
+}
+
+function guidedDepthCutout(map, cols, rows, colors, alpha) {
+  const n = cols * rows;
+  const stats = depthOtsu(map, n);
+  if (!stats) return null;
+  /* Une image synthétique uniforme ne fournit pas de modèle couleur : on
+     conserve l'algorithme de profondeur simple et ses tests déterministes. */
+  let colorMin = 255;
+  let colorMax = 0;
+  for (let k = 0; k < n; k += 1) {
+    colorMin = Math.min(colorMin, colors[k * 3], colors[k * 3 + 1], colors[k * 3 + 2]);
+    colorMax = Math.max(colorMax, colors[k * 3], colors[k * 3 + 1], colors[k * 3 + 2]);
+  }
+  if (colorMax - colorMin < 12) return depthCutoutMaskSimple(map, cols, rows);
+
+  const raw = new Uint8Array(n);
+  for (let k = 0; k < n; k += 1) raw[k] = map[k] > stats.threshold ? 1 : 0;
+  const border = new Uint8Array(n);
+  const ground = new Uint8Array(n);
+  for (let k = 0; k < n; k += 1) {
+    const x = k % cols;
+    const y = Math.floor(k / cols);
+    border[k] = x === 0 || y === 0 || x === cols - 1 || y === rows - 1 ? 1 : 0;
+  }
+  let groundStart = rows;
+  for (let y = rows - 1; y >= 0; y -= 1) {
+    let count = 0;
+    let sum = 0;
+    let sum2 = 0;
+    for (let x = 0; x < cols; x += 1) {
+      const k = y * cols + x;
+      count += raw[k];
+      sum += map[k];
+      sum2 += map[k] * map[k];
+    }
+    const deviation = Math.sqrt(Math.max(0, sum2 / cols - (sum / cols) ** 2));
+    const coverage = count / cols;
+    /* Après les lignes de sol pleines, on accepte aussi leur transition
+       (couverture ≥ 18 %) : c'est là que subsistent souvent les derniers
+       pixels de sable. On s'arrête dès que la ligne redevient surtout le sujet. */
+    if (deviation < stats.range * 0.12 && (coverage >= 0.5 || (groundStart < rows && coverage >= 0.18))) {
+      groundStart = y;
+      ground.fill(1, y * cols, (y + 1) * cols);
+    } else break;
+  }
+
+  const foregroundSeed = new Uint8Array(n);
+  const backgroundSeed = new Uint8Array(n);
+  let foregroundCount = 0;
+  let backgroundCount = 0;
+  for (let k = 0; k < n; k += 1) {
+    foregroundSeed[k] = map[k] > stats.threshold + stats.range * 0.08 && !border[k] && !ground[k] ? 1 : 0;
+    foregroundCount += foregroundSeed[k];
+  }
+  if (foregroundCount < n * 0.005) {
+    foregroundCount = 0;
+    for (let k = 0; k < n; k += 1) {
+      foregroundSeed[k] = raw[k] && !border[k] && !ground[k] ? 1 : 0;
+      foregroundCount += foregroundSeed[k];
+    }
+  }
+  for (let k = 0; k < n; k += 1) {
+    backgroundSeed[k] = (!raw[k] || border[k] || ground[k]) && !foregroundSeed[k] ? 1 : 0;
+    backgroundCount += backgroundSeed[k];
+  }
+  if (foregroundCount < n * 0.005 || backgroundCount < n * 0.01) return null;
+  const foregroundModels = fitColorModels(foregroundSeed, colors, n);
+  const backgroundModels = fitColorModels(backgroundSeed, colors, n);
+  if (!foregroundModels || !backgroundModels) return null;
+  const foregroundDepth = depthStatistics(map, foregroundSeed, n);
+  const backgroundDepth = depthStatistics(map, backgroundSeed, n);
+  if (!foregroundDepth || !backgroundDepth) return null;
+
+  const foregroundColor = colorLikelihood(colors, foregroundModels, n);
+  const backgroundColor = colorLikelihood(colors, backgroundModels, n);
+  const colorScore = new Float32Array(n);
+  const score = new Float32Array(n);
+  for (let k = 0; k < n; k += 1) {
+    colorScore[k] = foregroundColor[k] - backgroundColor[k];
+    const v = map[k];
+    const fd = -0.5 * ((v - foregroundDepth.mean) ** 2 / foregroundDepth.variance + Math.log(foregroundDepth.variance));
+    const bd = -0.5 * ((v - backgroundDepth.mean) ** 2 / backgroundDepth.variance + Math.log(backgroundDepth.variance));
+    score[k] = colorScore[k] + 1.2 * (fd - bd);
+  }
+
+  let labels = raw.slice();
+  const hardForeground = foregroundSeed.slice();
+  const hardBackground = backgroundSeed.slice();
+  /* Un sujet qui touche le bord n'est pas du fond simplement parce qu'il est
+     au bord. Les graines de sol restent, elles, des contraintes de fond. */
+  for (let k = 0; k < n; k += 1) {
+    if (border[k] && raw[k] && !ground[k]) hardBackground[k] = 0;
+    if (foregroundSeed[k]) labels[k] = 1;
+    if (backgroundSeed[k]) labels[k] = 0;
+  }
+  const lambda = 3;
+  for (let iteration = 0; iteration < 12; iteration += 1) {
+    const next = new Uint8Array(n);
+    let changed = 0;
+    for (let k = 0; k < n; k += 1) {
+      const x = k % cols;
+      const y = Math.floor(k / cols);
+      let foregroundNeighbors = 0;
+      let backgroundNeighbors = 0;
+      if (x > 0) { if (labels[k - 1]) foregroundNeighbors += 1; else backgroundNeighbors += 1; }
+      if (x + 1 < cols) { if (labels[k + 1]) foregroundNeighbors += 1; else backgroundNeighbors += 1; }
+      if (y > 0) { if (labels[k - cols]) foregroundNeighbors += 1; else backgroundNeighbors += 1; }
+      if (y + 1 < rows) { if (labels[k + cols]) foregroundNeighbors += 1; else backgroundNeighbors += 1; }
+      const value = score[k] + lambda * (foregroundNeighbors - backgroundNeighbors) > 0 ? 1 : 0;
+      next[k] = hardForeground[k] ? 1 : hardBackground[k] ? 0 : value;
+      if (next[k] !== labels[k]) changed += 1;
+    }
+    labels = next;
+    if (!changed) break;
+  }
+
+  /* Dans la bande de sol, on ne suit qu'une piste étroite autour du sujet.
+     Le seuil élevé ne garde que les chaussures réellement distinctes du sable;
+     il empêche la mer et le sable de revenir comme une bande horizontale. */
+  if (groundStart < rows) {
+    /* Les intervalles entre les jambes existent déjà juste au-dessus du sol.
+       Les protéger empêche une ligne de sable de les relier artificiellement. */
+    const barriers = new Uint8Array(cols);
+    const previousRow = (groundStart - 1) * cols;
+    let runStart = -1;
+    let previousEnd = -1;
+    for (let x = 0; x <= cols; x += 1) {
+      const on = x < cols && labels[previousRow + x];
+      if (on && runStart < 0) runStart = x;
+      if (!on && runStart >= 0) {
+        if (previousEnd >= 0 && runStart - previousEnd > 2) {
+          for (let xx = previousEnd + 1; xx < runStart; xx += 1) barriers[xx] = 1;
+        }
+        previousEnd = x - 1;
+        runStart = -1;
+      }
+    }
+    for (let y = groundStart; y < rows; y += 1) {
+      const track = new Uint8Array(cols);
+      for (let x = 0; x < cols; x += 1) {
+        if (!labels[(y - 1) * cols + x]) continue;
+        for (let dx = -2; dx <= 2; dx += 1) {
+          const xx = x + dx;
+          if (xx >= 0 && xx < cols && !barriers[xx]) track[xx] = 1;
+        }
+      }
+      let count = 0;
+      for (let x = 0; x < cols; x += 1) {
+        const k = y * cols + x;
+        const value = track[x] && !barriers[x] && colorScore[k] + (raw[k] ? 4 : -8) > 35 ? 1 : 0;
+        labels[k] = value;
+        count += value;
+      }
+      if (!count) {
+        labels.fill(0, (y + 1) * cols, n);
+        break;
+      }
+    }
+  }
+
+  const mask = cleanCutoutComponents(labels, cols, rows, groundStart);
+  let count = 0;
+  for (let k = 0; k < n; k += 1) count += mask[k];
+  return count >= n * 0.01 && count <= n * 0.985 ? mask : null;
+}
+
+/* Segmente le sujet dans une carte de profondeur relative. Otsu trouve le
+   seuil entre le fond et les pixels plus proches ; les petites composantes
+   isolées sont retirées pour ne pas garder le bruit du modèle. Renvoie null
+   si la carte est plate ou si le masque serait vide/presque plein : dans ce
+   cas, Photo 3D conserve sa photo entière au lieu de produire un objet vide. */
+function depthCutoutMaskSimple(map, cols, rows) {
+  const n = cols * rows;
+  if (!map || map.length !== n || n < 16) return null;
+  const values = new Float32Array(n);
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < n; i += 1) {
+    const value = Number(map[i]);
+    const v = Number.isFinite(value) ? value : 0;
+    values[i] = v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  const range = max - min;
+  if (!(range > 1e-6)) return null;
+
+  /* Histogramme d'Otsu : maximise la variance entre fond et sujet. */
+  const bins = 64;
+  const histogram = new Uint32Array(bins);
+  for (let i = 0; i < n; i += 1) {
+    const bin = Math.min(bins - 1, Math.floor(((values[i] - min) / range) * bins));
+    histogram[bin] += 1;
+  }
+  let sum = 0;
+  for (let i = 0; i < bins; i += 1) sum += histogram[i] * (i + 0.5);
+  let backgroundWeight = 0;
+  let backgroundSum = 0;
+  let bestVariance = -1;
+  let bestBin = 0;
+  for (let i = 0; i < bins; i += 1) {
+    backgroundWeight += histogram[i];
+    backgroundSum += histogram[i] * (i + 0.5);
+    if (!backgroundWeight) continue;
+    const foregroundWeight = n - backgroundWeight;
+    if (!foregroundWeight) break;
+    const backgroundMean = backgroundSum / backgroundWeight;
+    const foregroundMean = (sum - backgroundSum) / foregroundWeight;
+    const variance = backgroundWeight * foregroundWeight * (backgroundMean - foregroundMean) ** 2;
+    if (variance > bestVariance) {
+      bestVariance = variance;
+      bestBin = i;
+    }
+  }
+  const threshold = min + ((bestBin + 0.5) / bins) * range;
+  const raw = new Uint8Array(n);
+  let count = 0;
+  for (let i = 0; i < n; i += 1) {
+    raw[i] = values[i] > threshold ? 1 : 0;
+    count += raw[i];
+  }
+
+  /* Un sol ou un fond plat peut former une bande très large sur le bord.
+     La retirer seulement si la ligne est presque pleine ET très uniforme
+     évite de couper un vêtement qui touche lui aussi le bord. */
+  const edgeRows = Math.max(1, Math.floor(rows * 0.12));
+  for (let y = 0; y < rows; y += 1) {
+    if (y >= edgeRows && y < rows - edgeRows) continue;
+    let rowCount = 0;
+    let rowSum = 0;
+    let rowSum2 = 0;
+    for (let x = 0; x < cols; x += 1) {
+      const k = y * cols + x;
+      rowCount += raw[k];
+      rowSum += values[k];
+      rowSum2 += values[k] * values[k];
+    }
+    const coverage = rowCount / cols;
+    const mean = rowSum / cols;
+    const deviation = Math.sqrt(Math.max(0, rowSum2 / cols - mean * mean));
+    if (coverage >= 0.65 && deviation < range * 0.12) {
+      for (let x = 0; x < cols; x += 1) {
+        const k = y * cols + x;
+        count -= raw[k];
+        raw[k] = 0;
+      }
+    }
+  }
+  if (count < n * 0.01 || count > n * 0.985) return null;
+
+  /* Conserve les composantes suffisamment grandes, sans imposer un seul
+     objet : une photo peut contenir plusieurs sujets. */
+  const seen = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  const cleaned = new Uint8Array(n);
+  const minArea = Math.max(3, Math.floor(n * 0.001));
+  let kept = 0;
+  for (let start = 0; start < n; start += 1) {
+    if (!raw[start] || seen[start]) continue;
+    const component = [];
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    seen[start] = 1;
+    while (head < tail) {
+      const k = queue[head++];
+      component.push(k);
+      const x = k % cols;
+      const y = Math.floor(k / cols);
+      if (x > 0 && raw[k - 1] && !seen[k - 1]) { seen[k - 1] = 1; queue[tail++] = k - 1; }
+      if (x + 1 < cols && raw[k + 1] && !seen[k + 1]) { seen[k + 1] = 1; queue[tail++] = k + 1; }
+      if (y > 0 && raw[k - cols] && !seen[k - cols]) { seen[k - cols] = 1; queue[tail++] = k - cols; }
+      if (y + 1 < rows && raw[k + cols] && !seen[k + cols]) { seen[k + cols] = 1; queue[tail++] = k + cols; }
+    }
+    if (component.length < minArea) continue;
+    for (const k of component) cleaned[k] = 1;
+    kept += component.length;
+  }
+  return kept >= n * 0.01 ? cleaned : null;
+}
+
+/* Point d'entrée public : avec les couleurs de la photo, le détourage utilise
+   les graines de profondeur et les modèles couleur. Sans couleurs (test
+   synthétique), le seuil de profondeur simple reste le repli déterministe. */
+export function depthCutoutMask(map, cols, rows, colors = null, alpha = null) {
+  const n = cols * rows;
+  if (!map || map.length !== n || n < 16) return null;
+  if (alpha) {
+    let transparent = 0;
+    for (let k = 0; k < n; k += 1) if (alpha[k] < 120) transparent += 1;
+    if (transparent) {
+      const mask = new Uint8Array(n);
+      let foreground = 0;
+      for (let k = 0; k < n; k += 1) {
+        mask[k] = alpha[k] >= 120 ? 1 : 0;
+        foreground += mask[k];
+      }
+      return foreground >= n * 0.01 && foreground <= n * 0.985 ? mask : null;
+    }
+  }
+  if (!colors || colors.length < n * 3) return depthCutoutMaskSimple(map, cols, rows);
+  return guidedDepthCutout(map, cols, rows, colors, alpha);
+}
+
 /* `depth` : carte de profondeur { data, width, height } issue du modèle local
    (src/os/depth.js) — le relief suit la géométrie réelle de la scène au lieu de
    suivre la clarté. Absente ou invalide, on retombe sur la luminance. */
@@ -153,6 +695,7 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
     h: new Float32Array(cols * rows),
     c: new Uint8ClampedArray(cols * rows * 3)
   };
+  const alpha = new Uint8Array(cols * rows);
   for (let j = 0; j < rows; j += 1) {
     const sy = Math.min(height - 1, Math.floor(((j + 0.5) / rows) * height));
     for (let i = 0; i < cols; i += 1) {
@@ -162,6 +705,7 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
       const r = data[p];
       const g = data[p + 1];
       const b = data[p + 2];
+      alpha[k] = data[p + 3] === undefined ? 255 : data[p + 3];
       /* moyenne sur un petit voisinage pour adoucir les marches */
       let sum = 0;
       let n = 0;
@@ -182,7 +726,8 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
   }
   /* profondeur mesurée par le modèle : elle remplace la luminance comme hauteur,
      tout le reste du pipeline (lissage et aplatissements) s'applique pareil */
-  if (dmap) field.h.set(resampleMap(dmap.data, dmap.width, dmap.height, cols, rows));
+  const measured = dmap ? resampleMap(dmap.data, dmap.width, dmap.height, cols, rows) : null;
+  if (measured) field.h.set(measured);
   /* relief lisible : lissage puis normalisation du contraste.
      la carte du modèle est rendue par niveaux (sortie quantifiée) : deux passes
      de plus cassent ces paliers sans effacer le galbe des surfaces */
@@ -198,7 +743,18 @@ export function heightField(image, cols = GRID_MAX, cap = GRID_MAX * GRID_MAX, d
      qui font se replier la coque sur elle-même — alors que la même valeur sur
      une petite grille écraserait un relief parfaitement net. */
   limitSlope(field.h, cols, rows, Math.min(0.5, 5.8 / Math.max(cols, rows)));
-  flattenBorders(field.h, cols, rows);
+  /* Une carte IA peut avoir un fond à 0 alors que son sujet est plus clair.
+     Forcer les bords à 0,5 placerait alors le cadre devant le sujet et
+     masquerait son relief. On conserve le fond mesuré pour l'IA ; la luminance
+     garde son plan médian historique. */
+  const borderLevel = dmap
+    ? field.h.reduce((min, value) => Math.min(min, value), Infinity)
+    : BORDER_LEVEL;
+  flattenBorders(field.h, cols, rows, borderLevel);
+  if (measured) {
+    const cutout = depthCutoutMask(measured, cols, rows, field.c, alpha);
+    if (cutout) field.cutout = cutout;
+  }
   return field;
 }
 
@@ -555,6 +1111,11 @@ export function meshReport(mesh) {
 export function meshFromField(field, depth = DEPTH) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
+  const gridSize = cols * rows;
+  const cutout = field.cutout && field.cutout.length === gridSize ? field.cutout : null;
+  const frontI = new Int32Array(gridSize);
+  frontI.fill(-1);
+  const frontEdges = cutout ? new Map() : null;
   const V = [];
   const U = [];
   const N = [];
@@ -598,13 +1159,15 @@ export function meshFromField(field, depth = DEPTH) {
     }
   }
   const cm = MATERIAL.cutMix;
-  const cutColor = bn
-    ? [
-        Math.round(cm * tone[0] * 255 + (1 - cm) * (br / bn)),
-        Math.round(cm * tone[1] * 255 + (1 - cm) * (bg / bn)),
-        Math.round(cm * tone[2] * 255 + (1 - cm) * (bb / bn))
-      ]
-    : [Math.round(tone[0] * 255), Math.round(tone[1] * 255), Math.round(tone[2] * 255)];
+  const cutColor = cutout
+    ? MATERIAL.cutTint.map((value) => Math.round(value * 255))
+    : bn
+      ? [
+          Math.round(cm * tone[0] * 255 + (1 - cm) * (br / bn)),
+          Math.round(cm * tone[1] * 255 + (1 - cm) * (bg / bn)),
+          Math.round(cm * tone[2] * 255 + (1 - cm) * (bb / bn))
+        ]
+      : [Math.round(tone[0] * 255), Math.round(tone[1] * 255), Math.round(tone[2] * 255)];
 
   /* matière par sommet : (poids verso, poids tranche) — le shader comme le
      rendu logiciel lisent ces deux nombres, rien n'est déduit de la géométrie */
@@ -683,23 +1246,40 @@ export function meshFromField(field, depth = DEPTH) {
       nxA[k] = -sx / len;
       nyA[k] = sy / len;
       nzA[k] = 1 / len;
-      push(x, y, h[k] - 0.5, u, v, nxA[k], nyA[k], nzA[k], k, aoG[k]);
+      if (cutout && !cutout[k]) continue;
+      frontI[k] = push(x, y, h[k] - 0.5, u, v, nxA[k], nyA[k], nzA[k], k, aoG[k]);
     }
   }
 
 
 
-  /* chaque cellule, sans exception. Les sommets étant poussés dans l'ordre de la
-     grille, l'indice du sommet d'une cellule est son index de grille : la surface
-     reste continue d'un bout à l'autre de la photo, et c'est la même face que
-     l'on regarde des deux côtés — il n'y a plus de panneau de fond. */
+  /* Sans masque, chaque cellule est conservée. Avec une carte IA, seuls les
+     triangles dont les trois sommets appartiennent au sujet sont gardés. Les
+     arêtes restantes seront fermées par les parois du pourtour. */
+  const addFrontTriangle = (a, b, c, ga, gb, gc) => {
+    I.push(a, b, c);
+    if (!frontEdges) return;
+    for (const [p, q, gp, gq] of [[a, b, ga, gb], [b, c, gb, gc], [c, a, gc, ga]]) {
+      const key = gp < gq ? gp * gridSize + gq : gq * gridSize + gp;
+      if (frontEdges.has(key)) frontEdges.delete(key);
+      else frontEdges.set(key, [gp, gq]);
+    }
+  };
   for (let j = 0; j < rows - 1; j += 1) {
     for (let i = 0; i < cols - 1; i += 1) {
-      const a = j * cols + i;
-      const b = a + 1;
-      const d = a + cols;
-      const e = d + 1;
-      I.push(a, d, b, b, d, e);
+      const ga = j * cols + i;
+      const gb = ga + 1;
+      const gd = ga + cols;
+      const ge = gd + 1;
+      const a = frontI[ga];
+      const b = frontI[gb];
+      const d = frontI[gd];
+      const e = frontI[ge];
+      /* Chaque triangle est retenu s'il a ses trois sommets dans le sujet.
+         Exiger les quatre sommets d'une cellule effaçait les diagonales et
+         créait un escalier sur toute la silhouette. */
+      if (a >= 0 && b >= 0 && d >= 0) addFrontTriangle(a, d, b, ga, gd, gb);
+      if (b >= 0 && d >= 0 && e >= 0) addFrontTriangle(b, d, e, gb, gd, ge);
     }
   }
 
@@ -728,6 +1308,7 @@ export function meshFromField(field, depth = DEPTH) {
        plate (h = 0), jamais en dessous, donc aucune arête où les deux coques se
        toucheraient. */
   const backI = new Int32Array(cols * rows);
+  backI.fill(-1);
   const dome = STICKER_DOME;
   /* z est plus tard multiplié par le réglage « Relief » : divisé ici, le décrochage
      se lit en largeur de photo à l'écran, quel que soit le curseur (sinon
@@ -745,7 +1326,12 @@ export function meshFromField(field, depth = DEPTH) {
      validé au round 111 disparaît. L'arête est donc fine sur le fond découpé
      (h = 0 → exactement STICKER_T) et épaisse là où un sujet touche vraiment la
      ligne de bord, comme une tranche réelle. */
-  const backZ = (f) => -f * dome - off;
+  /* Pour un cutout, le dos suit exactement le relief de la face, mais est
+     décalé d'une épaisseur constante et peint en matière mate. Un dos plat
+     ne suivrait pas la projection de la face à l'oblique : il créerait une
+     seconde silhouette. Ici face et dos ont la même empreinte à tout angle,
+     tandis que le dos ne restitue jamais la texture. */
+  const backZ = cutout ? (f) => f - STICKER_T * dz : (f) => -f * dome - off;
   /* coordonnées du dos pré-calculées : la tranche doit souder exactement les
      mêmes nombres, sinon le volume se rouvre */
   const bz = new Float32Array(cols * rows);
@@ -755,6 +1341,7 @@ export function meshFromField(field, depth = DEPTH) {
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const k = j * cols + i;
+      if (cutout && !cutout[k]) continue;
       backI[k] = push(
         px(i),
         py(j),
@@ -766,19 +1353,24 @@ export function meshFromField(field, depth = DEPTH) {
         -nzA[k],
         k,
         aoG[k],
-        MATERIAL.backMix,
-        0
+        cutout ? 0 : MATERIAL.backMix,
+        cutout ? 1 : 0
       );
     }
   }
   /* triangles du dos : ordre inverse (la face regarde vers l'arrière) */
   for (let j = 0; j < rows - 1; j += 1) {
     for (let i = 0; i < cols - 1; i += 1) {
-      const a = j * cols + i;
-      const b = a + 1;
-      const d = a + cols;
-      const e = d + 1;
-      I.push(backI[a], backI[b], backI[d], backI[b], backI[e], backI[d]);
+      const ga = j * cols + i;
+      const gb = ga + 1;
+      const gd = ga + cols;
+      const ge = gd + 1;
+      const a = backI[ga];
+      const b = backI[gb];
+      const d = backI[gd];
+      const e = backI[ge];
+      if (a >= 0 && b >= 0 && d >= 0) I.push(a, b, d);
+      if (b >= 0 && d >= 0 && e >= 0) I.push(b, e, d);
     }
   }
 
@@ -786,7 +1378,7 @@ export function meshFromField(field, depth = DEPTH) {
      deux triangles par arête de bord, normale sortante, entre la face avant et
      la face arrière. Le maillage ainsi obtenu est fermé : aucun rayon ne le
      traverse, donc le rendu logiciel peut écarter les faces cachées. */
-  const rim = (k0, k1) => {
+  const rim = (k0, k1, directed = false) => {
     const i0 = k0 % cols;
     const j0 = (k0 - i0) / cols;
     const i1 = k1 % cols;
@@ -811,8 +1403,10 @@ export function meshFromField(field, depth = DEPTH) {
     const el = Math.hypot(ex, ey) || 1;
     let nx = ey / el;
     let ny = -ex / el;
-    /* la normale pointe vers l'extérieur du cadre (le centre est en 0,0) */
-    if (nx * (x0 + x1) + ny * (y0 + y1) < 0) {
+    /* Pour le rectangle, la normale sort vers l'extérieur du cadre. Pour une
+       silhouette, l'arête orientée de la face donne directement la normale
+       vers l'extérieur, y compris dans les creux et les trous. */
+    if (!directed && nx * (x0 + x1) + ny * (y0 + y1) < 0) {
       nx = -nx;
       ny = -ny;
     }
@@ -841,13 +1435,48 @@ export function meshFromField(field, depth = DEPTH) {
     if (cxv * nx + cyv * ny >= 0) I.push(p0, p2, p1, p0, p3, p2);
     else I.push(p0, p1, p2, p0, p2, p3);
   };
-  for (let i = 0; i < cols - 1; i += 1) {
-    rim(i, i + 1);
-    rim((rows - 1) * cols + i, (rows - 1) * cols + i + 1);
+  if (cutout) {
+    /* Les arêtes restantes de la face sont exactement le pourtour du sujet
+       (y compris les trous). Elles sont orientées par les triangles avant. */
+    for (const [a, b] of frontEdges.values()) rim(a, b, true);
+  } else {
+    for (let i = 0; i < cols - 1; i += 1) {
+      rim(i, i + 1);
+      rim((rows - 1) * cols + i, (rows - 1) * cols + i + 1);
+    }
+    for (let j = 0; j < rows - 1; j += 1) {
+      rim(j * cols, j * cols + cols);
+      rim(j * cols + cols - 1, j * cols + cols * 2 - 1);
+    }
   }
-  for (let j = 0; j < rows - 1; j += 1) {
-    rim(j * cols, j * cols + cols);
-    rim(j * cols + cols - 1, j * cols + cols * 2 - 1);
+
+  /* Le cadrage doit suivre le sujet détouré, pas le rectangle d'origine.
+     On recentre et on normalise ses coordonnées sans changer les UV : la
+     texture reste alignée et la photo d'origine reste disponible séparément. */
+  let meshRatio = ratio;
+  if (cutout && V.length) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let k = 0; k < V.length; k += 3) {
+      minX = Math.min(minX, V[k]);
+      maxX = Math.max(maxX, V[k]);
+      minY = Math.min(minY, V[k + 1]);
+      maxY = Math.max(maxY, V[k + 1]);
+    }
+    const width = maxX - minX;
+    const height = maxY - minY;
+    if (width > 1e-6 && height > 1e-6) {
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const scale = 1 / width;
+      for (let k = 0; k < V.length; k += 3) {
+        V[k] = (V[k] - cx) * scale;
+        V[k + 1] = (V[k + 1] - cy) * scale;
+      }
+      meshRatio = height / width;
+    }
   }
 
   const IndexArray = V.length / 3 > 65535 ? Uint32Array : Uint16Array;
@@ -858,7 +1487,7 @@ export function meshFromField(field, depth = DEPTH) {
   const mesh = {
     cols,
     rows,
-    ratio,
+    ratio: meshRatio,
     depth,
     vertices: new Float32Array(V),
     uvs: new Float32Array(U),
@@ -871,13 +1500,14 @@ export function meshFromField(field, depth = DEPTH) {
     heights: h,
     vcount: V.length / 3
   };
+  if (cutout) mesh.isCutout = true;
   /* `closed` vient de la vérification réelle, plus d'un drapeau déclaré */
   /* épaisseur maximale réellement rendue (au sommet du relief) : sert à
      reculer la caméra quand l'objet est gros, sinon la tranche sort du cadre */
-  mesh.thickness = STICKER_T + (1 + dome) * depth;
+  mesh.thickness = cutout ? STICKER_T + depth : STICKER_T + (1 + dome) * depth;
   /* l'objet n'est pas centré sur z = 0 (il part vers l'arrière) : sans ça, la
      rotation le fait osciller hors cadre sans que la boîte le prévoie */
-  mesh.zoff = (0.5 + backZ(0.5)) / 2 * depth;
+  mesh.zoff = cutout ? -STICKER_T / 2 : (0.5 + backZ(0.5)) / 2 * depth;
   /* orientMesh peut inverser une facette : recalculer les normales après. */
   mesh.normals = recalculateNormals(mesh.vertices, mesh.indices, mesh.vcount, depth);
   const report = meshReport(mesh);
@@ -894,7 +1524,9 @@ export function objFromMesh(mesh, { scale = 240, depth = mesh.depth || DEPTH } =
   const out = [
     '# Photo 3D — modele genere par Samuel OS (portfolio de MEGHARBA SAMOU)',
     '# sommets : couleur par sommet (r g b dans 0-1), facettes : triangles',
-    '# volume ferme : face, dos et tranche ; la photo entiere est conservee',
+    mesh.isCutout
+      ? '# volume ferme : face, dos et tranche ; sujet detoure par la carte IA'
+      : '# volume ferme : face, dos et tranche ; la photo entiere est conservee',
     `# grille : ${cols} x ${rows} — ${vcount} sommets`,
     ''
   ];
@@ -1336,19 +1968,32 @@ export function renderRelief(mesh, photo, width, height, { yaw, pitch, depth = D
           g = w0 * colors[a * 3 + 1] + w1 * colors[b * 3 + 1] + w2 * colors[c * 3 + 1];
           b2 = w0 * colors[a * 3 + 2] + w1 * colors[b * 3 + 2] + w2 * colors[c * 3 + 2];
         }
+        /* Sur un cutout fermé, une face avant vue par derrière ne doit pas
+           réapparaître comme une seconde photo. Elle prend la matière mate du
+           cutout ; le verso réel garde sa propre orientation. */
+        const backFacing = mesh.isCutout && area > 0;
+        if (backFacing) {
+          r = cutC[0];
+          g = cutC[1];
+          b2 = cutC[2];
+        }
         /* matière, dans le même ordre que glslSurface() : verso dé-saturé et
            tiédi, puis tranche non imprimée.
            ATTENTION : dans cette boucle `b` est l'INDICE DU SOMMET, le canal
            bleu s'appelle b2 — lire b pour la luminance donnait ~20 000 et un
            dos saturé en blanc (constaté sur les captures de test). */
-        const mb = w0 * matA[a * 2] + w1 * matA[b * 2] + w2 * matA[c * 2];
+        let mb = w0 * matA[a * 2] + w1 * matA[b * 2] + w2 * matA[c * 2];
+        let mc = w0 * matA[a * 2 + 1] + w1 * matA[b * 2 + 1] + w2 * matA[c * 2 + 1];
+        if (backFacing) {
+          mb = 0;
+          mc = 1;
+        }
         if (mb > 0.002) {
           const lum = 0.299 * r + 0.587 * g + 0.114 * b2;
           r += (lum * M.backTint[0] * M.backShade - r) * mb;
           g += (lum * M.backTint[1] * M.backShade - g) * mb;
           b2 += (lum * M.backTint[2] * M.backShade - b2) * mb;
         }
-        const mc = w0 * matA[a * 2 + 1] + w1 * matA[b * 2 + 1] + w2 * matA[c * 2 + 1];
         if (mc > 0.002) {
           r += (cutC[0] - r) * mc;
           g += (cutC[1] - g) * mc;

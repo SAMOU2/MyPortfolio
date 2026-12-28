@@ -29,16 +29,15 @@ import {
 import { humanMediaSize } from '../os/media.js';
 
 /* Photo 3D : on importe une photo, sa lumière devient un relief sur toute
-   la photo, sans détourer le sujet. La surface forme un volume fermé qui se
-   regarde des deux côtés : aucun panneau derrière, aucun trou. On tourne
-   autour d'elle comme dans un vrai visionneur 3D (fond en dégradé, ombre
-   douce, lumière de studio). « Télécharger » donne le vrai modèle OBJ,
-   couleurs comprises.
+   la photo. La surface forme un volume fermé qui se regarde des deux côtés :
+   aucun panneau derrière, aucun trou. On tourne autour d'elle comme dans un
+   vrai visionneur 3D (fond en dégradé, ombre douce, lumière de studio).
+   « Télécharger » donne le vrai modèle OBJ, couleurs comprises.
 
-   Le bouton « Profondeur IA » remplace la clarté par la distance réelle des
-   objets, estimée sur l'appareil par un modèle de vision (src/os/depth.js) : le
-   modèle est téléchargé une fois depuis ce site, l'image n'est jamais envoyée,
-   et si l'estimation échoue on revient à la luminance en disant pourquoi.
+   Le bouton « Profondeur IA » utilise la carte estimée sur l'appareil
+   (src/os/depth.js) pour détourer le fond et obtenir la silhouette du sujet.
+   La photo d'origine reste visible dans la miniature ; si l'estimation échoue
+   ou si la segmentation est impossible, on revient à la photo entière.
 
    Le rendu passe d'abord par la carte graphique (WebGL) : un seul appel de
    dessin, donc aucune couture entre les facettes. Si le pilote refuse de
@@ -119,6 +118,7 @@ const FRAG = [
   'uniform sampler2D uTex;',
   'uniform float uMode;',
   'uniform vec3 uCut;',
+  'uniform float uCutout;',
   'varying vec2 vUV;',
   'varying float vAO;',
   'varying vec3 vNrm;',
@@ -146,6 +146,7 @@ const FRAG = [
      table que le rendu logiciel. Deux copies de la formule finiraient par
      montrer deux objets différents selon le pilote graphique. */
   ...glslSurface(MATERIAL).split('\n'),
+  '  if (uCutout > 0.5 && !gl_FrontFacing) { gl_FragColor = vec4(uCut * 0.75, 1.0); }',
   '  }',
   '}'
 ].join('\n');
@@ -305,6 +306,7 @@ export default function Photo3D({ win }) {
     const uYBot = gl.getUniformLocation(prog, 'uYBot');
     const uTex = gl.getUniformLocation(prog, 'uTex');
     const uCut = gl.getUniformLocation(prog, 'uCut');
+    const uCutout = gl.getUniformLocation(prog, 'uCutout');
     if (aPos < 0 || aUV < 0) {
       setCpu(true);
       return undefined;
@@ -458,6 +460,7 @@ export default function Photo3D({ win }) {
         const cc = mesh.cutColor || MATERIAL.backTint;
         gl.uniform3f(uCut, cc[0] / 255, cc[1] / 255, cc[2] / 255);
       }
+      if (uCutout) gl.uniform1f(uCutout, mesh.isCutout ? 1 : 0);
 
       gl.uniformMatrix4fv(uMVP, false, mvp);
       if (uRot) {
@@ -1058,7 +1061,12 @@ export default function Photo3D({ win }) {
           : t('La photo reste sur votre appareil : rien n’est envoyé au serveur.')}
         {mesh &&
           (ai && depthRef.current
-            ? ' ' + t('Le relief suit la distance réelle, estimée par le modèle sur votre appareil.')
+            ? ' ' +
+              t(
+                mesh.isCutout
+                  ? 'Sujet détouré par la carte IA ; la photo d’origine reste dans la miniature.'
+                  : 'Le relief suit la distance réelle, estimée par le modèle sur votre appareil.'
+              )
             : ' ' +
               t('Le relief suit les lumières : les zones claires ressortent, les sombres s’enfoncent.'))}
       </p>
