@@ -1109,6 +1109,23 @@ export function meshReport(mesh) {
 }
 
 export function meshFromField(field, depth = DEPTH) {
+  const cutout = field.cutout && field.cutout.length === field.cols * field.rows ? field.cutout : null;
+  /* Un masque vide ne doit pas produire un objet invisible : on conserve alors
+     la photo entière, exactement comme quand aucune découpe n'est possible. */
+  if (cutout && cutout.some((value) => value)) {
+    const mesh = meshFromCutoutField(field, depth);
+    if (mesh.vcount > 0 && mesh.indices.length >= 3) return mesh;
+  }
+  /* Un masque vide (ou un masque dégénéré) ne doit pas produire un objet
+     invisible : la photo entière redevient le fallback, sans ancien chemin de
+     découpe qui chercherait encore à supprimer toutes ses cellules. */
+  return meshFromFullField({ ...field, cutout: null }, depth);
+}
+
+/* La photo entière garde le maillage rectangulaire historique. Les masques IA
+   passent par meshFromCutoutField, qui suit le contour au lieu de relier des
+   sommets isolés de part et d'autre du fond. */
+function meshFromFullField(field, depth = DEPTH) {
   const { cols, rows, h, c } = field;
   const ratio = rows / cols;
   const gridSize = cols * rows;
@@ -1509,6 +1526,343 @@ export function meshFromField(field, depth = DEPTH) {
      rotation le fait osciller hors cadre sans que la boîte le prévoie */
   mesh.zoff = cutout ? -STICKER_T / 2 : (0.5 + backZ(0.5)) / 2 * depth;
   /* orientMesh peut inverser une facette : recalculer les normales après. */
+  mesh.normals = recalculateNormals(mesh.vertices, mesh.indices, mesh.vcount, depth);
+  const report = meshReport(mesh);
+  mesh.open = report.open;
+  mesh.flipped = report.flipped;
+  mesh.closed = report.open === 0 && report.flipped === 0;
+  return mesh;
+}
+
+/* Les composantes de fond encerclées par le sujet sont des ouvertures possibles
+   (par exemple entre deux objets). Ne combler que les micro-trous de la
+   segmentation : ils apparaissent souvent comme des fentes d'un ou deux pixels
+   sur une photo, alors qu'une vraie ouverture reste préservée. */
+function fillCutoutMicroHoles(mask, cols, rows) {
+  const n = cols * rows;
+  const out = mask.slice();
+  const seen = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  const maxArea = Math.max(4, Math.floor(n * 0.0002));
+  for (let start = 0; start < n; start += 1) {
+    if (out[start] || seen[start]) continue;
+    const part = [];
+    let head = 0;
+    let tail = 0;
+    let border = false;
+    queue[tail++] = start;
+    seen[start] = 1;
+    while (head < tail) {
+      const k = queue[head++];
+      part.push(k);
+      const x = k % cols;
+      const y = Math.floor(k / cols);
+      if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) border = true;
+      if (x > 0 && !out[k - 1] && !seen[k - 1]) {
+        seen[k - 1] = 1;
+        queue[tail++] = k - 1;
+      }
+      if (x + 1 < cols && !out[k + 1] && !seen[k + 1]) {
+        seen[k + 1] = 1;
+        queue[tail++] = k + 1;
+      }
+      if (y > 0 && !out[k - cols] && !seen[k - cols]) {
+        seen[k - cols] = 1;
+        queue[tail++] = k - cols;
+      }
+      if (y + 1 < rows && !out[k + cols] && !seen[k + cols]) {
+        seen[k + cols] = 1;
+        queue[tail++] = k + cols;
+      }
+    }
+    if (!border && part.length <= maxArea) for (const k of part) out[k] = 1;
+  }
+  return out;
+}
+
+/* --------------------------------------------------------------------------
+   Maillage d'un sujet détourné
+
+   Le masque est binaire sur une grille : relier simplement les sommets marqués
+   « sujet » fait franchir au triangle des zones de fond, surtout sur des jambes
+   fines. On applique donc un contour de marching squares dans chaque cellule.
+   Les intersections sont partagées par les cellules voisines ; le dos utilise
+   les mêmes empreintes et les parois ferment chaque arête de contour. Le volume
+   reste fermé, y compris pour les trous et les plusieurs sujets.
+   -------------------------------------------------------------------------- */
+function meshFromCutoutField(field, depth = DEPTH, options = {}) {
+  const { cols, rows, h, c } = field;
+  const cutout = fillCutoutMicroHoles(field.cutout, cols, rows);
+  const ratio = rows / cols;
+  const gridSize = cols * rows;
+  const stepX = 1 / Math.max(1, cols - 1);
+  const stepY = ratio / Math.max(1, rows - 1);
+  const px = (i) => i * stepX - 0.5;
+  const py = (j) => (0.5 - j / Math.max(1, rows - 1)) * ratio;
+  const pu = (i) => i / Math.max(1, cols - 1);
+  const pv = (j) => j / Math.max(1, rows - 1);
+  const dz = 1 / Math.max(0.02, depth);
+  const bias = options.bias ?? 0.5;
+  const uvClamp = options.uvClamp ?? 1;
+  const cutColor = MATERIAL.cutTint.map((value) => Math.round(value * 255));
+
+  /* Normales et ombres de contact sur la grille d'origine. Les sommets mới de
+     contour interpolent ces attributs ; les normales sont recalculées après
+     l'orientation du volume, comme pour la photo entière. */
+  const nxA = new Float32Array(gridSize);
+  const nyA = new Float32Array(gridSize);
+  const nzA = new Float32Array(gridSize);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      const k = j * cols + i;
+      const hl = h[j * cols + Math.max(0, i - 1)];
+      const hr = h[j * cols + Math.min(cols - 1, i + 1)];
+      const hu = h[Math.max(0, j - 1) * cols + i];
+      const hd = h[Math.min(rows - 1, j + 1) * cols + i];
+      const clamp = (t) => (t > 2.5 ? 2.5 : t < -2.5 ? -2.5 : t);
+      const sx = clamp(((hr - hl) / (2 * stepX)) * depth * 2.2);
+      const sy = clamp(((hd - hu) / (2 * stepY)) * depth * 2.2);
+      const len = Math.hypot(sx, sy, 1) || 1;
+      nxA[k] = -sx / len;
+      nyA[k] = sy / len;
+      nzA[k] = 1 / len;
+    }
+  }
+  const aoG = new Float32Array(gridSize);
+  {
+    const R = 2;
+    const GAIN = 1.7;
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        let sum = 0;
+        let n = 0;
+        for (let dj = -R; dj <= R; dj += 1) {
+          for (let di = -R; di <= R; di += 1) {
+            const jj = Math.max(0, Math.min(rows - 1, j + dj));
+            const ii = Math.max(0, Math.min(cols - 1, i + di));
+            sum += h[jj * cols + ii];
+            n += 1;
+          }
+        }
+        aoG[j * cols + i] = 1 - Math.min(0.55, Math.max(0, (sum / n - h[j * cols + i]) * GAIN));
+      }
+    }
+  }
+
+  const V = [];
+  const U = [];
+  const N = [];
+  const C = [];
+  const I = [];
+  const AO = [];
+  const MAT = [];
+  const corner = (i, j) => ({ kind: 'c', i, j, key: `c:${i}:${j}` });
+  const edge = (kind, i, j, t = 0.5) => ({
+    kind,
+    i,
+    j,
+    t,
+    key: `${kind}:${i}:${j}:${t.toFixed(4)}`
+  });
+  const endpoints = (v) => {
+    if (v.kind === 'c') return [v.i + v.j * cols, v.i + v.j * cols];
+    if (v.kind === 'h') return [v.i + v.j * cols, v.i + 1 + v.j * cols];
+    return [v.i + v.j * cols, v.i + (v.j + 1) * cols];
+  };
+  const attributeCache = new Map();
+  const attrs = (v) => {
+    if (attributeCache.has(v.key)) return attributeCache.get(v.key);
+    const [a, b] = endpoints(v);
+    const mix = (arr, channels = 1) => {
+      if (a === b) return Array.from({ length: channels }, (_, q) => arr[a * channels + q]);
+      const t = v.t ?? 0.5;
+      return Array.from(
+        { length: channels },
+        (_, q) => arr[a * channels + q] * (1 - t) + arr[b * channels + q] * t
+      );
+    };
+    let ca = mix(c, 3);
+    const na = mix(nxA);
+    const nb = mix(nyA);
+    const nc = mix(nzA);
+    const aa = mix(aoG)[0];
+    const hh = mix(h)[0];
+    let ii = v.i;
+    let jj = v.j;
+    if (v.kind === 'h') ii += v.t ?? 0.5;
+    if (v.kind === 'v') jj += v.t ?? 0.5;
+    let uvU = pu(ii);
+    let uvV = pv(jj);
+    /* Au bord, la texture doit venir du côté sujet, jamais du pixel de fond.
+       Sans ce clamp, un liseré bleu/blanc apparaît sur le ciel ou la mer. */
+    if (uvClamp && v.kind !== 'c' && cutout[a] !== cutout[b]) {
+      const fg = cutout[a] ? a : b;
+      const fi = fg % cols;
+      const fj = Math.floor(fg / cols);
+      const amount = uvClamp === true ? 1 : uvClamp;
+      uvU += (pu(fi) - uvU) * amount;
+      uvV += (pv(fj) - uvV) * amount;
+      ca = ca.map((value, q) => value + (c[fg * 3 + q] - value) * amount);
+    }
+    const result = {
+      x: px(ii),
+      y: py(jj),
+      z: hh - 0.5,
+      u: uvU,
+      v: uvV,
+      rgb: ca,
+      normal: [na[0], nb[0], nc[0]],
+      ao: aa
+    };
+    attributeCache.set(v.key, result);
+    return result;
+  };
+
+  const caches = { front: new Map(), back: new Map(), rimFront: new Map(), rimBack: new Map() };
+  const add = (cache, key, a, back = false, rim = false) => {
+    if (cache.has(key)) return cache.get(key);
+    const index = V.length / 3;
+    const z = back ? a.z - STICKER_T * dz : a.z;
+    const u = back ? 1 - a.u : a.u;
+    const normal = back ? a.normal.map((value) => -value) : a.normal;
+    V.push(a.x, a.y, z);
+    U.push(u, a.v);
+    N.push(...normal);
+    AO.push(rim ? (back ? 0.6 : 0.92) : a.ao);
+    MAT.push(0, (back || rim) ? 1 : 0);
+    if (back || rim) C.push(...cutColor);
+    else C.push(...a.rgb);
+    cache.set(key, index);
+    return index;
+  };
+  const front = (v) => add(caches.front, v.key, attrs(v));
+  const back = (v) => add(caches.back, v.key, attrs(v), true);
+  const rimFront = (v) => add(caches.rimFront, v.key, attrs(v), false, true);
+  const rimBack = (v) => add(caches.rimBack, v.key, attrs(v), true, true);
+  const edgeKey = (a, b) => (a.key < b.key ? `${a.key}|${b.key}` : `${b.key}|${a.key}`);
+  const edges = new Map();
+  const addPolygon = (polygon) => {
+    if (polygon.length < 3) return;
+    for (let q = 1; q < polygon.length - 1; q += 1) {
+      const tri = [polygon[0], polygon[q], polygon[q + 1]];
+      I.push(front(tri[0]), front(tri[1]), front(tri[2]));
+      I.push(back(tri[0]), back(tri[2]), back(tri[1]));
+      for (let e = 0; e < 3; e += 1) {
+        const a = tri[e];
+        const b = tri[(e + 1) % 3];
+        const key = edgeKey(a, b);
+        const old = edges.get(key);
+        if (old) old.count += 1;
+        else edges.set(key, { count: 1, a, b });
+      }
+    }
+  };
+  const mid = (a, b) => {
+    if (a.kind !== 'c' || b.kind !== 'c') throw new Error('contour: arête invalide');
+    const ka = a.i + a.j * cols;
+    const kb = b.i + b.j * cols;
+    const horizontal = a.j === b.j;
+    const ei = horizontal ? Math.min(a.i, b.i) : a.i;
+    const ej = horizontal ? a.j : Math.min(a.j, b.j);
+    const startIsA = a.i === ei && a.j === ej;
+    const startForeground = startIsA ? cutout[ka] : cutout[kb];
+    /* bias < 0,5 rentre le contour dans le sujet ; 0,5 est le point milieu. */
+    const t = startForeground ? bias : 1 - bias;
+    return horizontal ? edge('h', ei, ej, t) : edge('v', ei, ej, t);
+  };
+  const corners = (i, j) => [
+    corner(i, j),
+    corner(i, j + 1),
+    corner(i + 1, j + 1),
+    corner(i + 1, j)
+  ];
+
+  for (let j = 0; j < rows - 1; j += 1) {
+    for (let i = 0; i < cols - 1; i += 1) {
+      const cs = corners(i, j);
+      const mask = cs.map((v) => cutout[v.i + v.j * cols]);
+      const count = mask.reduce((a, b) => a + b, 0);
+      if (!count) continue;
+      if (count === 2 && mask[0] === mask[2] && mask[1] === mask[3] && mask[0] !== mask[1]) {
+        /* Cas ambigu en diagonale : deux triangles séparés évitent de relier
+           artificiellement les deux côtés par le fond. */
+        for (let q = 0; q < 4; q += 1) {
+          if (!mask[q]) continue;
+          const prev = cs[(q + 3) % 4];
+          const next = cs[(q + 1) % 4];
+          addPolygon([mid(prev, cs[q]), cs[q], mid(cs[q], next)]);
+        }
+        continue;
+      }
+      const polygon = [];
+      for (let q = 0; q < 4; q += 1) {
+        const next = (q + 1) % 4;
+        if (mask[q]) polygon.push(cs[q]);
+        if (mask[q] !== mask[next]) polygon.push(mid(cs[q], cs[next]));
+      }
+      addPolygon(polygon);
+    }
+  }
+
+  /* Une arête présente une seule fois dans les polygones avant est une arête
+     de contour. La paroi la parcourt en sens inverse pour fermer le volume. */
+  for (const { count, a, b } of edges.values()) {
+    if (count !== 1) continue;
+    const f0 = rimFront(a);
+    const f1 = rimFront(b);
+    const b0 = rimBack(a);
+    const b1 = rimBack(b);
+    I.push(f1, f0, b0, f1, b0, b1);
+  }
+
+  /* Recentrer sur le sujet sans changer les UV, comme dans l'ancien cutout. */
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let k = 0; k < V.length; k += 3) {
+    minX = Math.min(minX, V[k]);
+    maxX = Math.max(maxX, V[k]);
+    minY = Math.min(minY, V[k + 1]);
+    maxY = Math.max(maxY, V[k + 1]);
+  }
+  const width = maxX - minX;
+  const height = maxY - minY;
+  let meshRatio = ratio;
+  if (width > 1e-6 && height > 1e-6) {
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const scale = 1 / width;
+    for (let k = 0; k < V.length; k += 3) {
+      V[k] = (V[k] - cx) * scale;
+      V[k + 1] = (V[k + 1] - cy) * scale;
+    }
+    meshRatio = height / width;
+  }
+
+  const vertices = new Float32Array(V);
+  const IndexArray = vertices.length / 3 > 65535 ? Uint32Array : Uint16Array;
+  const indices = new IndexArray(I);
+  orientMesh(vertices, indices, vertices.length / 3);
+  const mesh = {
+    cols,
+    rows,
+    ratio: meshRatio,
+    depth,
+    vertices,
+    uvs: new Float32Array(U),
+    normals: new Float32Array(N),
+    mat: new Float32Array(MAT),
+    cutColor,
+    indices,
+    colors: new Uint8ClampedArray(C),
+    ao: new Float32Array(AO),
+    heights: h,
+    vcount: vertices.length / 3,
+    isCutout: true
+  };
+  mesh.thickness = STICKER_T + depth;
+  mesh.zoff = -STICKER_T / 2;
   mesh.normals = recalculateNormals(mesh.vertices, mesh.indices, mesh.vcount, depth);
   const report = meshReport(mesh);
   mesh.open = report.open;

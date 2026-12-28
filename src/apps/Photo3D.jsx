@@ -84,7 +84,10 @@ const VERT = [
   'uniform mat4 uMVP;',
   'uniform mat3 uRot;',
   'uniform float uDepth;',
-  'uniform float uMode;',
+  /* uMode est aussi déclaré dans le fragment shader, dont la précision par
+     défaut est mediump. La même précision des deux côtés évite un échec de
+     link WebGL (et donc une bascule inutile vers le rendu CPU). */
+  'uniform mediump float uMode;',
   'uniform float uYBot;',
   'varying vec2 vUV;',
   'varying float vAO;',
@@ -116,7 +119,7 @@ const VERT = [
 const FRAG = [
   'precision mediump float;',
   'uniform sampler2D uTex;',
-  'uniform float uMode;',
+  'uniform mediump float uMode;',
   'uniform vec3 uCut;',
   'uniform float uCutout;',
   'varying vec2 vUV;',
@@ -386,10 +389,19 @@ export default function Photo3D({ win }) {
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(prog);
-      gl.enableVertexAttribArray(aPos);
-      gl.enableVertexAttribArray(aUV);
+      /* Un attribut activé sans tampon lié fait échouer le drawArrays suivant,
+         même lorsque la branche du shader ne l'utilise pas. On ne laisse donc
+         actif que ce que la passe en cours possède réellement comme tampons. */
+      const attributes = [aPos, aUV, aNrm, aAO, aMat].filter((location) => location >= 0);
+      const enableOnly = (enabled) => {
+        for (const location of attributes) {
+          if (enabled.includes(location)) gl.enableVertexAttribArray(location);
+          else gl.disableVertexAttribArray(location);
+        }
+      };
 
       /* 1) le fond du studio : dégradé radial, sans profondeur */
+      enableOnly([aPos]);
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       gl.disable(gl.BLEND);
@@ -405,6 +417,7 @@ export default function Photo3D({ win }) {
       if (mesh) {
         const yBot = -(mesh.ratio / 2) * Math.cos(v.pitch) - 0.06;
         const ground = camera(aspect, 0, 0, mesh.ratio, v.zoom, mesh.thickness || 0, mesh.zoff || 0);
+        enableOnly([aPos, aUV]);
         gl.enable(gl.DEPTH_TEST);
         gl.depthMask(false);
         gl.enable(gl.BLEND);
@@ -423,6 +436,7 @@ export default function Photo3D({ win }) {
 
       /* 3) l'objet : le relief de la photo, éclairé par le studio */
       if (!buffers || !mesh) return;
+      enableOnly([aPos, aUV, aNrm, aAO, aMat]);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       const { mvp, rot } = camera(
@@ -688,13 +702,16 @@ export default function Photo3D({ win }) {
     const data = rawRef.current;
     if (!data) return;
     const cols = colsRef.current;
-    setMesh(meshFromField(heightField(data, cols, GRID_MAX * GRID_MAX, map)));
-    /* maillage allégé pour le rendu logiciel : l'objet est désormais un volume
-       fermé (face + dos + tranche), soit deux fois plus de sommets que la surface
-       seule. 96² cellules gardent l'image sous la seconde : mesuré 35 ms en
-       médiane et 52 ms au pire, contre 54 / 80 ms à 128. La carte graphique,
-       elle, garde toute la finesse (GRID_MAX). */
-    setCpuMesh(meshFromField(heightField(data, Math.min(CPU_GRID, cols), CPU_GRID * CPU_GRID, map)));
+    const fineMesh = meshFromField(heightField(data, cols, GRID_MAX * GRID_MAX, map));
+    setMesh(fineMesh);
+    /* Pour un sujet détourné, réutiliser le maillage fin dans le repli CPU
+       préserve le contour des jambes et des mains. Il est déjà calculé pour
+       WebGL et contient moins de triangles que la photo entière. Sur la photo
+       entière, la grille allégée reste utilisée pour limiter le coût CPU. */
+    const cpuMesh = fineMesh.isCutout
+      ? fineMesh
+      : meshFromField(heightField(data, Math.min(CPU_GRID, cols), CPU_GRID * CPU_GRID, map));
+    setCpuMesh(cpuMesh);
   };
 
   const aiRunning = aiState === 'queue' || aiState === 'model' || aiState === 'load' || aiState === 'run';
