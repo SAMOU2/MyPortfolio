@@ -478,6 +478,19 @@ try {
       !/sharingan/.test(indexHtml),
     'favicon et icône d’accueil : la photo remplace le Sharingan'
   );
+  const socialDescription = indexHtml.match(
+    /property="og:description"\s+content="([^"]+)"/
+  )?.[1] || '';
+  check(
+    /property="og:image"[^>]*content="https:\/\/samoumegharba\.vercel\.app\/assets\/social-preview\.jpg"/.test(
+      indexHtml
+    ) &&
+      /name="twitter:card"[^>]*content="summary_large_image"/.test(indexHtml) &&
+      socialDescription.includes('Portfolio interactif') &&
+      !/démarrage|demarrage/i.test(socialDescription) &&
+      fs.existsSync('public/assets/social-preview.jpg'),
+    'aperçu LinkedIn : image Open Graph et description dédiée'
+  );
   check(
     !/sharingan\.png/.test(fs.readFileSync('src/apps/About.jsx', 'utf8')) &&
       !/sharingan\.png/.test(fs.readFileSync('src/components/PowerScreen.jsx', 'utf8')) &&
