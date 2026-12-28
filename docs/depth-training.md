@@ -32,6 +32,13 @@ Face. Cette étape concerne le **modèle et ses poids**, pas l'envoi de vos phot
 Pour un travail entièrement hors ligne, télécharger le checkpoint et le processeur
 au préalable, puis passer `--model /chemin/vers/le/dossier`.
 
+## Pré-contrôle RGB-D et provenance
+
+Avant un affinage, le [pré-contrôle RGB-D](rgbd-preflight.md) vérifie les couples
+image/profondeur et distingue les vraies cartes `ground_truth` des pseudo-labels.
+Il ne lance ni téléchargement ni entraînement. Les pseudo-labels ne sont acceptés
+que pour un test `pipeline-smoke` avec `--allow-pseudo` explicite.
+
 ## 2. Préparer des cibles alignées
 
 Il faut des images RGB et des cartes de profondeur **au même pixel et aux mêmes
