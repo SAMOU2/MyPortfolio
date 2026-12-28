@@ -9,6 +9,7 @@ import { parseDuckDuckGo, parseDuckDuckGoLite, parseBing, parseYahoo, parseRss }
 import { ensureGifLoopBytes } from '../src/os/gif.js';
 import {
   heightField,
+  depthCutoutMask,
   meshFromField,
   objFromMesh,
   renderRelief,
@@ -1925,6 +1926,49 @@ try {
           Math.abs(bad.h[8 * 16 + 8] - plain.h[8 * 16 + 8]) < 1e-6 &&
           /connexion/i.test(depthErrorMessage(new TypeError('Failed to fetch'))),
         'Photo 3D : la profondeur du modèle remplace la clarté (distance réelle)'
+      );
+      /* Le cadre IA doit suivre le fond mesuré, pas être forcé au plan 0,5 :
+         sinon il passe devant le sujet et cache son relief. */
+      check(
+        deep.h[0] < 0.05 && Math.max(...deep.h) > 0.25,
+        'Photo 3D : les bords IA ne masquent pas le relief du sujet'
+      );
+
+      /* Le détourage IA produit une silhouette fermée, pas un simple masque
+         graphique. Une carte plate ne doit jamais produire un objet vide. */
+      const cutN = 32;
+      const cutData = new Uint8ClampedArray(cutN * cutN * 4);
+      for (let i = 0; i < cutN * cutN; i += 1) {
+        cutData[i * 4] = 180;
+        cutData[i * 4 + 1] = 180;
+        cutData[i * 4 + 2] = 180;
+        cutData[i * 4 + 3] = 255;
+      }
+      const cutDepth = new Float32Array(cutN * cutN);
+      for (let y = 0; y < cutN; y += 1) {
+        for (let x = 0; x < cutN; x += 1) {
+          const dx = (x - 16) / 10;
+          const dy = (y - 16) / 10;
+          cutDepth[y * cutN + x] = Math.max(0, 1 - Math.hypot(dx, dy));
+        }
+      }
+      const cutField = heightField(
+        { data: cutData, width: cutN, height: cutN },
+        cutN,
+        cutN * cutN,
+        { data: cutDepth, width: cutN, height: cutN }
+      );
+      const cutMesh = meshFromField(cutField);
+      const cutReport = meshReport(cutMesh);
+      check(
+        depthCutoutMask(new Float32Array(16 * 16).fill(2), 16, 16) === null &&
+          !!cutField.cutout &&
+          cutMesh.isCutout === true &&
+          cutMesh.indices.length > 0 &&
+          cutMesh.vcount < 2 * cutN * cutN &&
+          cutReport.open === 0 &&
+          cutReport.flipped === 0,
+        'Photo 3D : le détourage IA produit une silhouette fermée et un repli sûr'
       );
     }
     /* La photo entière est conservée : même un sujet net ne déclenche
